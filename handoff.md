@@ -3848,3 +3848,37 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 3. **斷線降級未演練**（node0 不可達時應 `MISMATCH` + rc=1，屬設計保證）。
 4. **PR #2 無 CI**，僅人工 review（以 `COMMENT` 記錄，GitHub 不允許自我 approve）。
 
+### 2026-12-01（續二）— dsh `ECONNREFUSED` 誤判排除（boot 空窗，**非**整理造成）
+
+**現象**：TP2 `deepseek-vision` 起來後，LAN 內 dsh 報
+`connect ECONNREFUSED 192.168.23.215:1234`；使用者合理懷疑是同日 `~/` 整理造成。
+
+**結論：與整理無關，是容器尚未 listen 的空窗期。** 時間軸即為證據：
+
+| 事件 | 時間（+08:00） |
+|---|---|
+| dsh node 程序啟動（本機 192.168.23.212） | **15:08:26–15:08:35** |
+| `cluster-node0` 容器 `StartedAt` | **15:25:39**（`2026-12-01T07:25:39Z`） |
+| 使用者看到的 `ECONNREFUSED` | 落在这 17 分鐘空窗內；READY 後重試即正常 |
+
+**排除整理的證據**：
+
+| 檢查 | 結果 |
+|---|---|
+| lane 依賴的路徑 | `docker inspect` 的 mount 僅 `docker-stacks/*` 與 `~/.cache/vllm-deepseek-vision-b12x` —— 兩者**全程未觸碰**；搬移的 `~/_archieve`／`~/bench-*.txt`／5 支 script／node1 `~/bin` 均無任何 lane 引用 |
+| LAN 可達 | `Test-NetConnection 192.168.23.215:1234` → **True**（連測 3 次）；`/health` → **200** |
+| 無 key 請求 | `/v1/models` → **401**（正確，代表封包確實抵達伺服器） |
+| dsh 憑證 | `.credentials.yaml` 的 `AEON_VLLM_API_KEY` sha256 前綴 **`25d8882cf9a2af90`** ＝ node0 `cluster.env` 的 `VLLM_API_KEY` |
+| dsh endpoint | `baseURL: http://192.168.23.215:1234/v1`、model `aeon`（`~/.dsh/profiles/web/cordis.patch.yml`） |
+| 網路環境 | 無 proxy（WinHTTP/IE 皆 direct）、防火牆 outbound 全 Allow、無 dsh/node 相關規則 |
+| 伺服器 log | `192.168.23.210` 的 `/v1/models` 回 **200**（LAN 上已有正常 client）；`192.168.23.212` 的 401 是本輪無 key 探測 |
+
+**端到端複驗（從 192.168.23.212、用 dsh 的同一把 key）**：`GET /v1/models` → **200**
+（`id=aeon`、`max_model_len=262144`）；`POST /v1/chat/completions` → **200**、
+`finish_reason=stop`、`content_len=2`。`/version` ＝ `0.1.dev21830+…d20261102`（b12x 11-02）。
+金鑰僅在程序記憶體中使用，未落檔、未輸出。
+
+**操作建議**：b12x 冷啟約 17–25 分鐘，**等 `gb10 use` 報 READY 再開 dsh**；若已先開，
+READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。dsh 的
+`ECONNREFUSED`／`401` 在這種情境下**不代表** lane 壞掉，也不代表節點檔案被動過。
+
