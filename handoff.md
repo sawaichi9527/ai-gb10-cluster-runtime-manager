@@ -3657,3 +3657,64 @@ NONE）→ 因此本次搬移**沒有停服務**。改後以 loader 實跑（`lo
 **尚未做**：真實 boot 驗證（會拆掉 `deepseek-nvfp4`）—— 留給 0.33 campaign 的第一臂
 （舊 image 基準臂）一起驗。
 
+## 2026-11-30 — b12x vLLM 版本查核（未導入 v0.33.0／0.34.0）＋ 每週 rebase 監測
+
+**問題**：三條 DeepSeek lane 共用的 `eugr/spark-vllm-b12x:nightly-20261102` 內部的 vLLM 是哪個
+版本、是否已導入 v0.33.0 或更新版本。
+
+**結論：沒有。** 該 image 是 **fork 自建版**，不是 `vllm-project/vllm` 的任何 release：
+
+| 項目 | 值 | 來源 |
+|---|---|---|
+| vLLM 版本字串 | `0.1.dev21830+g8244d1c44.d20261102` | 2026-11-26 `GET /version` 實測（`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md:28`）；`patches/eugr-spark-vllm-b12x/hotfix-dspark-draft-mxfp4.py:56` 的 `EXPECTED_VLLM_VERSION` |
+| fork／分支 | `local-inference-lab/vllm` @ **`dev/karmic-kraken`** | eugr `build-and-copy.sh`：`EXP_B12X_VLLM_REPO`／`EXP_B12X_VLLM_REF`（torch 2.13.0、FlashInfer `9873d7a3…`） |
+| fork head | `8244d1c`（2026-10-15） | GitHub commits API |
+| **上游 merge-base** | **`0f8fa53a`（2026-09-16）** | GitHub compare API |
+| 落後上游 | v0.31.0 **699**、v0.32.0 **1,512**、**v0.33.0 2,439**、**v0.34.0 3,498** commits（另超前 409） | 同上（`status: diverged`） |
+| Docker Hub | `:latest` ＝ `nightly-20261102`（digest `19ab778d…` ＝我方 pin）；**2026-11-02 之後無新 nightly** | Docker Hub tags API |
+
+`0.1.dev<count>+g<sha>` 是 `setuptools-scm` 在「無可達 tag」時的 fallback，**不是 semver**，不能
+直接與 0.33.0 比大小；判準是 merge-base。也就是說程式碼基準停在 **2026-09-15/16 的上游 main
+（約 v0.30.0 標籤前 6 天）＋ 409 個 fork commit（含選擇性 cherry-pick 回補）**，不是 0.33 樹。
+
+作為對照：上游 v0.33.0 tag commit `4ba787e`（2026-10-31，2026-11-02 發布）、v0.34.0 `62d4bc3`
+（2026-11-14）；27b/35b 的 `0.33.0+aeon.sm121a` 是另一條 image 線，與 b12x 無關。
+
+**與既有記錄一致（本輪是再查核，非變更）**：handoff §2026-11-05 已記錄同一 vLLM 字串與
+「eugr preset 不允許 `--vllm-ref` 指到 v0.33.0」的決策；AGENTS「b12x image pin policy」為同一組
+pin。本輪**未改任何 conf／image／compose**。
+
+**使用者裁示（2026-11-30）**：**等待 eugr 把配方 rebase 到 v0.33.0 或 v0.34.0**（含該版本即可，
+不要求更新版本）再談升版；現行 `nightly-20261102` 凍結不動。
+
+**監測（automation，不在 repo 內）**：`aut_22b9414a1001eRuBbXxrhilif6`「b12x vLLM rebase
+watch (weekly)」—— 每週一 09:00（Asia/Taipei）以 Code Mode 執行（無模型成本）：behind
+v0.33.0／v0.34.0 任一為 **0**（＝完全包含該 release），或 merge-base ≥ `2026-10-31` 即判定
+PASS 並回報；其餘靜默，以 head sha 去重。
+
+### 2026-11-30 session close — Validation evidence
+
+**範圍**：b12x image 的 vLLM 版本查核（唯讀）＋ 每週 rebase 監測 automation 建置。
+**Runtime 變更：無**（未拉 image、未啟停任何 lane、未改 profile／compose／script）。
+**環境**：本機 checkout（Windows，`main` ＝ `origin/main`）；查核對象為 GitHub／Docker Hub 公開
+資料與 2026-11-26 的在線 `/version` 記錄；**node0／node1 未連線**。
+
+| # | 檢查 | 命令／方式 | 時間（CST） | 結果 |
+|---|---|---|---|---|
+| 1 | Repo 狀態 | `git status --short --branch`、`git diff --stat` | 12-01 | **clean**，工作區無未提交變更（本節之前） |
+| 2 | fork head | GitHub `commits/dev%2Fkarmic-kraken` | 11-30 | `8244d1c`（2026-10-15），自 10-15 未前進 |
+| 3 | 上游落差 | GitHub compare ×4（v0.31.0／v0.32.0／v0.33.0／v0.34.0） | 11-30 | merge-base `0f8fa53a`（2026-09-16）、behind 699／1512／**2439**／**3498**、ahead 409 |
+| 4 | 建置配方 | `eugr/spark-vllm-docker` `build-and-copy.sh` 掃描 | 11-30 | `EXP_B12X_VLLM_REPO=local-inference-lab/vllm`、`REF=dev/karmic-kraken`、torch 2.13.0 |
+| 5 | Registry tags | Docker Hub tags API（`eugr/spark-vllm-b12x`，前 15 筆） | 11-30 | 最新 `nightly-20261102`（`19ab778d…`）＝`:latest`；11-02 後無新 tag |
+| 6 | Gate 乾跑 | 以 automation 同邏輯重算（`behind_by` 判準） | 12-01 | `behind33=2439`、`behind34=3498`、`matched=""` → **gate=false**（預期） |
+| 7 | Automation 狀態 | `automation.list` | 12-01 | active、`runCount=0`、nextDue **2026-12-07 09:00 +08:00** |
+| 8 | 換行／編碼 | 本檔位元組掃描（`cr_bytes`／BOM） | 12-01 | **LF only、`cr_bytes=0`、無 BOM**、328,082 B／3,720 行 |
+
+**未驗證（明確範圍）**：
+
+1. **未在線複驗 `/version`** —— 依 2026-11-28 收工狀態兩節點無 lane 在線；字串取自 11-26 的實測
+   記錄與 repo 內的 version pin，本輪未開機驗證。
+2. **未拉新 image、未 boot** —— 本輪無升版動作，digest gate／canary／三 lane gate 全部未觸及。
+3. **三條 b12x lane 目前離線**（`deepseek`／`deepseek-vision`／`deepseek-nvfp4`），
+   `deepseek-nvfp4` 依 11-28 裁示未恢復。
+
