@@ -3801,7 +3801,7 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 | 產物 | 內容 |
 |---|---|
 | `docs/space-rules.md` | 130 行、8,035 B、sha256 `996c7d01…`，與 node0／node1 完全相同；權威仍是節點副本 |
-| `scripts/check-space-rules.sh` | 唯讀比對 repo ↔ node0 ↔ node1 的 sha256；`NODE0=local` 可在 node0 上跑、`SSH_KEY`／`SRC`／`REMOTE_PATH` 可覆寫；mismatch 退出 1 |
+| `scripts/check-space-rules.sh` | 唯讀比對 repo ↔ node0 ↔ node1 的 sha256；`NODE0=local` 可在 node0 上跑；**兩段金鑰分離**（`SSH_KEY` 連 node0、`NODE1_KEY` 在 node0 展開走 CX7）；mismatch 退出 1 |
 | `AGENTS.md` | 2026-12-01 fact 補上「鏡像 + 檢查 + 改動流程」 |
 | `README.md` | §8 文件索引新增一列（鏡像與檢查指令） |
 
@@ -3814,8 +3814,10 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 | 2 | 檢查 script 正向 | node0：`NODE0=local SRC=/tmp/space-rules.md bash /tmp/check-space-rules.sh` | 12-01 11:1x | `node0 SYNC_OK`、`node1 SYNC_OK`、**rc=0** |
 | 3 | 檢查 script 負向 | 對 `/tmp` 副本追加 1 byte 後重跑 | 12-01 11:1x | 兩節點 **MISMATCH**、**rc=1**（真實副本未動；事後 `sha256sum` 仍 `996c7d01…`） |
 | 4 | 檔案模式 | `git ls-files -s scripts/check-space-rules.sh` | 12-01 11:2x | **100755**（與 `bench-*.sh` 同慣例） |
+| 5 | 維護機模式（Windows） | git-bash：`scripts/check-space-rules.sh` | 12-01 11:3x | `node0 SYNC_OK`、`node1 SYNC_OK`、**rc=0** |
+| 6 | 兩段金鑰分離 | 首版把同一把 key 用於 node0 與 CX7 兩段 → 維護機模式必失敗；改為 `SSH_KEY`（node0）＋`NODE1_KEY`（在 node0 展開） | 12-01 11:3x | 修正後 `NODE0=local` 與維護機模式**皆 rc=0** |
 
-**未驗證**：`check-space-rules.sh` 只測過「node0 本機 + CX7 到 node1」這條路徑；
-從 Windows 維護機直連 node0 的模式（`NODE0=eye@…`）**未實測**（Windows 端需 `SSH_KEY` 指向
-`id_gb10_agent`，node1 走 node0 中繼）。
+**兩種執行模式都已實測**：`NODE0=local`（node0 本機 → CX7 → node1）與維護機直連
+（Windows git-bash → node0 → node1，兩段不同金鑰）。**未涵蓋**：node0 不可達時的降級行為
+— 目前設計為 `MISMATCH` ＋ rc=1，不會靜默通過。
 
