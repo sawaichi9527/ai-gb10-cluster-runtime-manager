@@ -3761,6 +3761,11 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 ② 文件已寫死舊路徑 → 用 compat symlink 而非改文件 ③ 多節點差異以表格吸收（node1 無 repo／無 CLI）
 ④ `bin`／`tools` 由 tentative 改成「服務／維護工具／一次性／第三方」四類定案語意。
 
+**已回饋上游**（2026-12-01）：`sawaichi9527/ai-agent-field-notes` PR **#2**
+「0027 field hardening from a two-node cluster」→ **squash merge `f1084cb`**（`main` 線性、
+分支已刪）。回饋內容即上述四點＋第五點「搬 script 不會搬走它寫出的垃圾」
+（`OUT=~/bench-*` 的根因），並附一節「Verification that made the move safe」。
+
 ### 2026-12-01 session close — Validation evidence
 
 **範圍**：兩節點 `~` 根目錄散落物整併 ＋ `space-rules.md` 建立。
