@@ -84,6 +84,15 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   the materialized compose, `patches/` (SYNC_DIRS staging), etc. **Nothing deploys at
   the `~/` root.** Lanes that run BOTH cluster and single (27b/35b) suffix the compose
   `-cluster`/`-single`; cluster-only lanes use `docker-compose.<profile>.yml`.
+- **`~/` root is not a scratch area (2026-12-01).** Ad-hoc agent artefacts (bench logs, one-off
+  scripts, maintenance tooling) go under **`~/Downloads/gb10-workspace/`**, whose
+  `space-rules.md` is the authoritative rulebook for both nodes (`_archive/ bin/ data/ input/
+  output/ projects/ script/ tmp/ tools/`). Three tiers are fixed: **resident service CLI →
+  `~/bin`** (`gb10`/`gb10-single` symlinks into this repo, never moved), **reusable maintenance
+  tool → `gb10-workspace/bin`**, **one-off script → `gb10-workspace/script`**. `~/_archieve` is
+  now a **compat symlink** to `…/gb10-workspace/_archive`, so every documented
+  `~/_archieve/<dir>` restore path still resolves. Never move `~/docker-stacks/`,
+  `~/workspace/ai-gb10-cluster-runtime-manager/` or `~/Downloads/output/` (ComfyUI bind).
 - **deepseek-vision recipe succession (2026-10-09).** `deepseek-vision.conf` now runs
   `eugr/spark-vllm-b12x:nightly-20261102` + `models/deepseek-v4-flash-vision-exp-ablit`
   (upstream vision recipe, native vision — NO `CMD_WRAPPER`/`SYNC_DIRS`/patches;

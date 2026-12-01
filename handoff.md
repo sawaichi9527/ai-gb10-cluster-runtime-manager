@@ -3718,3 +3718,77 @@ PASS 並回報；其餘靜默，以 head sha 去重。
 3. **三條 b12x lane 目前離線**（`deepseek`／`deepseek-vision`／`deepseek-nvfp4`），
    `deepseek-nvfp4` 依 11-28 裁示未恢復。
 
+## 2026-12-01 — 兩節點 `~/` 散落物整併到 `~/Downloads/gb10-workspace/`
+
+**動機**：node0 的 `~` 根目錄長期堆著量測 log 與一次性 script（每次都從 `~` 冒出來），
+node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規則檔」，讓 remote agent 進場
+先讀規則而不是每次猜。前案：`sawaichi9527/ai-agent-field-notes`
+`playbooks/0027-one-central-workspace-under-downloads.md`。
+
+**結構（兩節點相同）**：`~/Downloads/gb10-workspace/{_archive,_archive/broken,bin,data,input,output,output/bench,projects,script,tmp,tools}/` ＋ `space-rules.md`（130 行、8,035 B，sha256 `996c7d01…`，**兩節點逐 byte 相同**）。
+
+**三層語意（使用者 2026-12-01 定案，取代原本含糊的 bin/script）**：
+
+| 層 | 位置 | 實例 |
+|---|---|---|
+| 常駐服務入口 | `~/bin`（**不動**） | `gb10`、`gb10-single` |
+| 維護工具（可重複用） | `…/gb10-workspace/bin` | 目前空（保留） |
+| 一次性 script | `…/gb10-workspace/script` | `garble-soak.sh`、`mm-check.sh`、`render-arch.sh`、`rerun.sh` |
+| 第三方現成工具 | `…/gb10-workspace/tools` | node1 `ffmpeg` |
+
+**搬移（全部 `mv`，未刪除任何資料）**：
+
+| 節點 | 來源 | 目的地 |
+|---|---|---|
+| node0 | `~/bench-{deepseek,nvfp4-run2,nvfp4-run3,vision-run2,vision-run3}-run2-20261102-rerun.txt` | `output/bench/` |
+| node0 | `~/garble-soak.sh`、`~/mm-check.sh`、`~/render-arch.sh`、`~/rerun.sh` | `script/` |
+| node0 | `~/session-close-checks.sh`（BOM+CRLF，`bash` 第 1 行即失敗） | `_archive/broken/`（留證，未修復） |
+| node0/node1 | `~/_archieve/v029-flash-attn-patch-20261127/` | `_archive/` |
+| node1 | `~/bin/ffmpeg.tar.xz`（105 MB）＋ `~/bin/ffmpeg-master-latest-linuxarm64-gpl/`（332 MB） | `tools/` |
+
+**symlink**：`~/_archieve → …/gb10-workspace/_archive`（保住 AGENTS／handoff 記錄的
+`~/_archieve/...` rollback 還原路徑，文件零修改）；`projects/ai-gb10-cluster-runtime-manager →
+~/workspace/…`（canonical repo 不搬）；`output/comfyui → ~/Downloads/output`（ComfyUI bind）。
+
+**唯一內容修改**：`rerun.sh` 第 9 行 `OUT` 由 `~/bench-${LABEL}-rerun.txt` 改為
+`…/gb10-workspace/output/bench/${LABEL}-rerun.txt` —— 這是那 5 個 log 之所以落在 `~` 的根因，
+改完 hash 由 `4dfdf130…` 變 `5818af09…`（預期）；`bash -n` 通過。
+
+**未動**：`~/docker-stacks`（1.6 T 部署合約）、`~/workspace/ai-gb10-cluster-runtime-manager`、
+`~/Downloads/output`（`COMFY_OUTPUT_DIR` 行未變、node1 56 個項目／86 MB 原封不動）、`~/bin`（node0）。
+
+**前案偏離（待回饋 0027）**：① canonical repo 不進 `projects/`（被 `~/bin` symlink 與 AGENTS 釘死）
+② 文件已寫死舊路徑 → 用 compat symlink 而非改文件 ③ 多節點差異以表格吸收（node1 無 repo／無 CLI）
+④ `bin`／`tools` 由 tentative 改成「服務／維護工具／一次性／第三方」四類定案語意。
+
+### 2026-12-01 session close — Validation evidence
+
+**範圍**：兩節點 `~` 根目錄散落物整併 ＋ `space-rules.md` 建立。
+**Runtime 變更：無**（未啟停容器、未改 compose／profile／`.env`）。
+**環境**：node0 `spark-25d5`（10.0.101.101）／node1 `spark-8095`（10.0.101.102）；連線
+`ssh -i ~/.ssh/id_gb10_agent eye@192.168.23.215`，node1 由 node0 走 CX7
+（`ssh -i ~/.ssh/id_gb10_cluster eye@10.0.101.102`）。兩節點 `docker ps -a` 皆 0 容器。
+
+| # | 檢查 | 命令／方式 | 時間（CST） | 結果 |
+|---|---|---|---|---|
+| 1 | 盤點 | 兩節點 `find ~ -maxdepth 1`、`ls -la ~/Downloads ~/bin`、`crontab -l`、`docker ps -a` | 12-01 10:2x | 無 crontab、無容器；node0 5 log＋5 script＋`_archieve`；node1 `bin/` 105 MB ffmpeg |
+| 2 | 引用掃描 | `grep -rn` 5 支 script 於 `~/workspace`、`~/docker-stacks` | 12-01 | **0 引用**；4 支 script 皆絕對 `cd`；`rerun.sh` 寫死 `~/bench-*` |
+| 3 | 搬移前 hash | `sha256sum ~/bench-*.txt ~/*.sh ~/_archieve/*/*.py` | 12-01 10:36 | 11 個檔案已記錄（例 `c179a5ec…`、`e2dc78d8…`） |
+| 4 | 搬移 node0 | `bash /tmp/ws-node0.sh` | 12-01 10:37 | 5 log ＋ 4 script ＋ 1 壞檔 ＋ patch 目錄 **MOVED_OK**；`~/_archieve` rmdir；3 symlink 建立 |
+| 5 | 搬移 node1 | 由 node0 `scp` ＋ `bash /tmp/ws-node1.sh` | 12-01 10:38 | ffmpeg `MOVED_OK 6f68917d…`（105 MB）＋目錄（332 MB）；`~/bin` empty → rmdir；2 symlink |
+| 6 | 檔案完整性 | 搬後 `sha256sum` 比對搬前 | 12-01 10:40 | **11/11 相同**；僅 `rerun.sh` 因 `OUT` 修正變 `5818af09…`（預期） |
+| 7 | script 語法 | `bash -n` × 4（`script/*.sh`） | 12-01 10:40 | **4/4 OK** |
+| 8 | 文件路徑仍可解析 | `readlink ~/_archieve`、`ls -l ~/_archieve/v029-…/flash_attn_029_patched.py` | 12-01 10:40 | symlink → `…/_archive`；檔案 74,137 B、hash `e2dc78d8…` 可讀 |
+| 9 | 服務不受影響 | `~/bin/gb10 list`（node0） | 12-01 10:41 | **rc=0**、19 行、profile 清單正常（含 `deepseek`／`deepseek-nvfp4` 等） |
+| 10 | ComfyUI bind 未動 | `grep COMFY_OUTPUT_DIR …/.env`、`ls ~/Downloads/output` | 12-01 10:41 | 仍為 `/home/eye/Downloads/output`；node1 **56 項／86 MB** 未變 |
+| 11 | 根目錄乾淨度 | `find ~ -maxdepth 1`（兩節點） | 12-01 10:41 | node0 散落檔 **0**（`_archieve` 僅剩 symlink）；node1 `.sh`／`bench-*` **0**、`~/bin` 已移除 |
+| 12 | 規則檔一致 | `sha256sum …/space-rules.md`（兩節點） | 12-01 10:41 | **`996c7d01…` 相同**、130 行、8,035 B |
+| 13 | node1 工具可用 | `tools/ffmpeg-…/bin/ffmpeg -version` | 12-01 10:41 | `N-126342-gf88b741dbf-20260831` 正常執行 |
+
+**未驗證（明確範圍）**：
+
+1. **未啟動任何 lane**，因此「整併後服務仍可 boot」只以 `gb10 list`（rc=0）與「未動
+   `docker-stacks`」間接證明，**不是** boot 證據。
+2. `rerun.sh`／`garble-soak.sh` 等 script **只做語法檢查**，未實際執行（需在線 lane）。
+3. node1 無 repo，故本輪 repo 文件（AGENTS／handoff）同步到 node0 仍是後續 `git pull` 步驟。
+
