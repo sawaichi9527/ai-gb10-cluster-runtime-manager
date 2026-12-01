@@ -501,6 +501,7 @@ compose 檔與 `patches/` staging 都放在該目錄內。`anemll-dspark-vllm-gx
 | **`aeon` 多模態＝client 端宣告**（dsh／OpenCode／hermes） | [`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`](docs/CLIENT_VISION_CAPABILITY_2026-11-26.md) |
 | ADR：27B prefix caching、舊版 README 備份 | [`docs/ADR_2026-09-01_prefix_caching_dflash2.md`](docs/ADR_2026-09-01_prefix_caching_dflash2.md)、[`docs/_archive/README_ARCHIVE_2026-10-22.md`](docs/_archive/README_ARCHIVE_2026-10-22.md) |
 | 交接與逐 session 證據 | [`handoff.md`](handoff.md)、[`AGENTS.md`](AGENTS.md) |
+| 節點側工作區規則（`~/Downloads/gb10-workspace/`） | [`docs/space-rules.md`](docs/space-rules.md)（節點副本為權威、此處為 byte-identical 鏡像）；一致性檢查 `scripts/check-space-rules.sh` |
 
 ## 9. 更新記錄（History）
 

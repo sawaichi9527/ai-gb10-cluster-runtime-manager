@@ -93,6 +93,10 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   now a **compat symlink** to `…/gb10-workspace/_archive`, so every documented
   `~/_archieve/<dir>` restore path still resolves. Never move `~/docker-stacks/`,
   `~/workspace/ai-gb10-cluster-runtime-manager/` or `~/Downloads/output/` (ComfyUI bind).
+  The node copy is authoritative but **versioned as a byte-identical mirror at
+  `docs/space-rules.md`**; `scripts/check-space-rules.sh` compares repo ↔ node0 ↔ node1 by
+  sha256 (`NODE0=local` when run on node0, `SSH_KEY=` to override the key). Edit the repo copy,
+  push it to both nodes, then re-run the check — never edit a node copy directly.
 - **deepseek-vision recipe succession (2026-10-09).** `deepseek-vision.conf` now runs
   `eugr/spark-vllm-b12x:nightly-20261102` + `models/deepseek-v4-flash-vision-exp-ablit`
   (upstream vision recipe, native vision — NO `CMD_WRAPPER`/`SYNC_DIRS`/patches;

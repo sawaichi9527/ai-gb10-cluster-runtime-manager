@@ -3792,3 +3792,30 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 2. `rerun.sh`／`garble-soak.sh` 等 script **只做語法檢查**，未實際執行（需在線 lane）。
 3. node1 無 repo，故本輪 repo 文件（AGENTS／handoff）同步到 node0 仍是後續 `git pull` 步驟。
 
+### 2026-12-01（續）— `space-rules.md` 納入版控（byte-identical 鏡像 ＋ 檢查 script）
+
+**理由**：`space-rules.md` 是節點上的權威規則，但原本只存在節點、無版控 → 無法 review、
+無法追溯「規則何時改過」。改法：repo 內放 **byte-identical 鏡像** `docs/space-rules.md`
+（不重打、直接由 node0 `scp` 回 repo，避免手抄漂移），並加唯讀檢查 script。
+
+| 產物 | 內容 |
+|---|---|
+| `docs/space-rules.md` | 130 行、8,035 B、sha256 `996c7d01…`，與 node0／node1 完全相同；權威仍是節點副本 |
+| `scripts/check-space-rules.sh` | 唯讀比對 repo ↔ node0 ↔ node1 的 sha256；`NODE0=local` 可在 node0 上跑、`SSH_KEY`／`SRC`／`REMOTE_PATH` 可覆寫；mismatch 退出 1 |
+| `AGENTS.md` | 2026-12-01 fact 補上「鏡像 + 檢查 + 改動流程」 |
+| `README.md` | §8 文件索引新增一列（鏡像與檢查指令） |
+
+**改動流程（寫進 AGENTS）**：改 `docs/space-rules.md` → 推到兩節點 → 跑
+`scripts/check-space-rules.sh`；**不要**直接改節點副本（會造成 repo 與現實不一致）。
+
+| # | 檢查 | 命令／方式 | 時間（CST） | 結果 |
+|---|---|---|---|---|
+| 1 | 鏡像取回 | `scp node0:~…/space-rules.md docs/space-rules.md` ＋ sha256 | 12-01 11:0x | **`996c7d01…` 相同**、130 行（非手抄） |
+| 2 | 檢查 script 正向 | node0：`NODE0=local SRC=/tmp/space-rules.md bash /tmp/check-space-rules.sh` | 12-01 11:1x | `node0 SYNC_OK`、`node1 SYNC_OK`、**rc=0** |
+| 3 | 檢查 script 負向 | 對 `/tmp` 副本追加 1 byte 後重跑 | 12-01 11:1x | 兩節點 **MISMATCH**、**rc=1**（真實副本未動；事後 `sha256sum` 仍 `996c7d01…`） |
+| 4 | 檔案模式 | `git ls-files -s scripts/check-space-rules.sh` | 12-01 11:2x | **100755**（與 `bench-*.sh` 同慣例） |
+
+**未驗證**：`check-space-rules.sh` 只測過「node0 本機 + CX7 到 node1」這條路徑；
+從 Windows 維護機直連 node0 的模式（`NODE0=eye@…`）**未實測**（Windows 端需 `SSH_KEY` 指向
+`id_gb10_agent`，node1 走 node0 中繼）。
+
