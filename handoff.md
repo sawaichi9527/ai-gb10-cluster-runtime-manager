@@ -3826,3 +3826,25 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 （Windows git-bash → node0 → node1，兩段不同金鑰）。**未涵蓋**：node0 不可達時的降級行為
 — 目前設計為 `MISMATCH` ＋ rc=1，不會靜默通過。
 
+### 2026-12-01 session close（整併＋鏡像＋回饋）— final state
+
+**範圍**：`~/` 散落物整併、`space-rules.md` 建立與版控鏡像、`check-space-rules.sh`、回饋上游 0027。
+**Runtime 變更：無**（全程未啟停容器、未改 compose／profile／`.env`／權重）。
+**證據**：三段表分別在本節上方（整併 13 項）、§2026-12-01（續）（鏡像 6 項）、§2026-11-30（b12x 8 項）。
+
+| 收工狀態 | 值 |
+|---|---|
+| 本機 / node0 HEAD | **`2093c23`**，兩邊皆 `main...origin/main`、**clean**；Forgejo＝GitHub＝node0 |
+| `check-space-rules.sh`（node0 本機模式） | `node0 SYNC_OK`、`node1 SYNC_OK`、**gate_rc=0**（兩節點 sha256 `996c7d01…` ＝ repo 鏡像） |
+| 容器 | node0 **0**、node1 **0**（三條 b12x lane 離線，`deepseek-nvfp4` 未恢復） |
+| `~` 根目錄散落檔 | node0 **0**、node1 **0**；node1 工作區子目錄 **9** ＋ `space-rules.md` |
+| 外部回饋 | `ai-agent-field-notes` PR **#2** → squash **`f1084cb`**、分支已刪、`main` 線性 |
+| 監測 | `aut_22b9414a1001eRuBbXxrhilif6`，下次 **2026-12-07 09:00 +08:00** |
+
+**未完成／未驗證**：
+
+1. **三條 b12x lane 離線**，本階段無任何 boot 證據；4 支一次性 script 僅 `bash -n`。
+2. **Automation 尚未在真實時間點觸發**（首次 12-07）；gate 僅以乾跑驗證為 `false`。
+3. **斷線降級未演練**（node0 不可達時應 `MISMATCH` + rc=1，屬設計保證）。
+4. **PR #2 無 CI**，僅人工 review（以 `COMMENT` 記錄，GitHub 不允許自我 approve）。
+
