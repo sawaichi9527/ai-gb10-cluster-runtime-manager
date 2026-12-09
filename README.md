@@ -69,6 +69,26 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 
 ### 2.3 同家族對照（同一份權重；非主/備）
 
+#### DeepSeek-V4-Flash（三條 lane：`deepseek` / `deepseek-vision` / `deepseek-nvfp4`）
+
+三條共用同一顆 image（`eugr/spark-vllm-b12x:nightly-20261102`）、同一組契約（262144 ctx · 8 併發 ·
+KV fp8 · `aeon`），差別在 checkpoint 與 DSpark 深度：
+
+| | `deepseek`（主線 fp8） | `deepseek-vision`（原生 vision） | `deepseek-nvfp4`（NVIDIA NVFP4） |
+|---|---|---|---|
+| 權重 | `…0731-dspark-ablit`（166.9 GB） | `…vision-exp-ablit`（167.8 GB） | `DeepSeek-V4-Flash-0731-NVFP4`（~172 GB） |
+| DSpark | k=7 | k=6（probabilistic） | k=5 |
+| decode C1 → C8（Σ · boots） | **45.0 → 122.0**（686.5 · 2） | **33.2 → 92.0**（536.1 · 3） | **45.6 → 128.7**（729.5 · 3） |
+| accept | 31–33 % | ~25 % | ~45 % |
+| prefill 261K／200K | 1947.1／2043 | 1823.7 | —／1984.6 |
+| KV pool | 499,760 tok | 487,718 tok | 439,956 tok |
+| 冷啟 → `/health` | 17m46s | 17m46s | 24m26s |
+| 何時選它 | 一般文字／工具呼叫的主力 | 需要**圖像輸入** | NVFP4 權重、最高 C8 與 KV 較省 |
+
+> 數字為 **2026-11-05 image bump 後的多 boot 複驗**（§12.7；`BENCH_IGNORE_EOS=1`、400 tok、warm）；
+> 三條同 harness，可互比。完整 C1–C8 逐格、accept per-position、prefix-hit 與 soak 見
+> [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) §3／§4／§5／§12。
+
 #### DeepSeek-V4.1-Flash 1017（Mia TensorFold Zig · EAQ v1 · ABLIT）
 
 同一份 `Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw`（39 shards，@ `45ee5d0f`）＋官方
