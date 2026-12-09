@@ -67,7 +67,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 > A/B 專用（`gb10 list` 另列、**不是服務**）：`deepseek-nvfp4-tune`（單旋鈕實驗 lane，會拆掉現役）。
 > `deployed` 只意味「已部署並實測過」，不代表同時在跑；數字口徑與歷史見 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)，跨取樣模式／跨 prefix-caching 狀態**不可直接互比**。
 
-### 2.3 同家族對照（同一份權重；非主/備）
+### 2.3 同家族對照（同一引擎、兩份權重；非主/備）
 
 #### DeepSeek-V4-Flash（三條 lane：`deepseek` / `deepseek-vision` / `deepseek-nvfp4`）
 
@@ -118,28 +118,33 @@ Engram 47/48，套 `drowzeys/keys-…-Abliterated` @ `0bdc2036`（**ABLIT=1**）
 - `gb10 verify-models`：Engram 走 sha256；body 沒有 `SHA256SUMS`，自 2026-12-09 起自動退回
   **39 shards 大小／數量檢查**（`--full` 會註明 bit-level 不可用）。
 
-#### Qwen3.8 Flash-Next 125B NVFP4 stock（`qwen38fn-nvfp4`）
+#### Qwen3.8 Flash-Next 125B NVFP4（同一引擎、兩份權重）
 
 **vLLM 版 `qwen38flash` 已於 2026-12-09 退役**，設定與 patches 封存在
-`_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`；以下只描述現行 TF lane。
-Checkpoint 為 `nvidia/Qwen3.8-Flash-Next-NVFP4` @ `fc694b54`（25 檔 / 124 GiB，兩節點各一份，
-**不可刪**）。
+`_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`；之下兩條都是現行 TF lane，
+engine 同一顆、契約同一份，差別只有 checkpoint（與它的 MTP 來源）。
 
-| | `qwen38fn-nvfp4` |
-|---|---|
-| 引擎 | TensorFold Zig（kit `./start.sh`，MTP drafts） |
-| 啟動方式 | `LAUNCH_STYLE=kit`（`~/docker-stacks/mia-TensorFold-qwen38flashNext`，釘 `dc05c912`（2026-10-26）） |
-| decode C1…C8 | **55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4**（2026-10-22 全掃） |
-| cold prefill 32K/131K/261K | **3,465 / 3,240 / 2,989** |
-| cold boot → `/health` | **1 min 53 s** |
-| 對外契約 | **拒絕** `response_format`／`guided_*`／`logprobs`／`n>1`（HTTP 400）；tools／vision／prompt reuse 正常 |
+| | `qwen38fn-nvfp4`（stock） | `qwen38fn-ablit`（去審查） |
+|---|---|---|
+| checkpoint | `nvidia/Qwen3.8-Flash-Next-NVFP4` @ `fc694b54`（124 GiB / 25 檔，兩節點各一份，**不可刪**） | `dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` @ `be794b99`（126 GiB / 206 shards ＋本地 MTP 重打包） |
+| 去審查 | **否**（官方 NVFP4 量化） | **是**（社群 abliteration；開鎖／紅隊類請求照做，實測無拒絕） |
+| 引擎／image | TensorFold Zig · `tensorfold-qwen38fn:zig-db28187`（kit 釘 `dc05c912`，patches 0010–0012） | **同一顆**（不重建、不重拉） |
+| kit 目錄 | `~/docker-stacks/mia-TensorFold-qwen38fn-nvfp4` | `~/docker-stacks/mia-TensorFold-qwen38fn-ablit` |
+| 契約 | 262144 · 8 併發 · KV fp8 · vision · thinking on · `aeon` · `:1234` | 同 |
+| MTP 來源 | NVIDIA pack 內建 FP8（`model-fp8-mtp-ple`） | 本地重打包 FP8（`scripts/mtp-repack-qwen38fn.py`；acceptance 68.2 %／47.6 %） |
+| decode C1…C8（固定 400） | 55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4 | **67.4 / 108.5 / 158.8 / 204.5 / 257.8 / 290.4 / 329.7 / 380.5**（0 error） |
+| cold prefill 32K/131K/261K | 3,465 / 3,240 / 2,989 | **3,576 / 3,352 / 3,104** |
+| cold boot → `/health` | **1 min 53 s** | 同級（引擎回報 `loaded in 61.1 s`；未單獨計 boot→`/health`） |
+| 對外契約 | **拒絕** `response_format`／`guided_*`／`logprobs`／`n>1`（HTTP 400）；tools／vision／prompt reuse 正常 | 完全相同（同引擎） |
+| 何時用 | 基線、可回報上游的行為、與官方數字對照 | 需要不受拒答影響的紅隊／寫作／agent 流程 |
 
-- 壓力基線（`scripts/bench-soak.py`，C=8 × 1200 s、thinking on）：**893 請求、0 error、0 probe mismatch**、
-  199.9 tok/s、p50 8.3 s／p95 22.7 s；`TF_FLASHNEXT_GRAPH_LOG=1` 的 CUDA-graph 統計**只在 node1**
-  （`docker logs qwen38-fn-tf`），`kit.log` 不會有。
-- TensorFold 讀權重走 HF cache 橋接：`HF_CACHE=~/docker-stacks/models` ＋
-  `hub/models--nvidia--…/snapshots/fc694b54…` 的**相對** symlink（絕對 symlink 在容器內會斷）。
-- 124 GiB checkpoint **永不刪**（兩條 lane 共用）。
+- 兩條**互斥**（同吃 2×GB10、同綁 `:1234`）：`gb10 use qwen38fn-nvfp4` ↔ `gb10 use qwen38fn-ablit`；
+  各有自己的 kit 與 `state/prepared`，**切換不重跑 prepare**。
+- 壓力基線（`scripts/bench-soak.py`，C=8 × 1200 s、thinking on；stock lane 2026-10-22）：**893 請求、
+  0 error、0 probe mismatch**、199.9 tok/s、p50 8.3 s／p95 22.7 s（ablit lane 的 soak 見 §5.6b）。
+  `TF_FLASHNEXT_GRAPH_LOG=1` 的 CUDA-graph 統計**只在 node1**（`docker logs qwen38-fn-tf`），`kit.log` 不會有。
+- 權重都走 HF cache 橋接：`HF_CACHE=~/docker-stacks/models` ＋ `hub/models--<org>--<name>/snapshots/<rev>`
+  的**相對** symlink（絕對 symlink 在容器內會斷）。兩份 checkpoint 各自獨立，**不可互相清理**。
 
 ### 2.4 單節點 runtime（`runtimes.d/`）
 
@@ -149,7 +154,7 @@ Checkpoint 為 `nvidia/Qwen3.8-Flash-Next-NVFP4` @ `fc694b54`（25 檔 / 124 GiB
 | `35b.conf` | 35b | llm（exclusive） | deployed |
 | `comfyui-jdaln.conf` | comfyui-jdaln | image（exclusive） | deployed（Node1 `:8188`）· 詳 **§5.9** |
 
-`deepseek`／`deepseek-vision`／`deepseek-nvfp4`／`qwen38fn-nvfp4`／`mimo26flash`／
+`deepseek`／`deepseek-vision`／`deepseek-nvfp4`／`qwen38fn-nvfp4`／`qwen38fn-ablit`／`mimo26flash`／
 兩條 1017 都是 **cluster-only**（權重或啟動方式放不進單節點）。2026-10-14 退役：`comfyui`（aeon / Flux 2 Dev）
 與 `minimaxh3`（vLLM-API `:8000`），stack 與 image 皆已自 Node1 刪除（`handoff.md`）。
 
