@@ -4129,3 +4129,16 @@ dealignai 是給 vLLM/SGLang 的 pack：MTP 專家 **BF16 打包**（`experts.ga
 
 README（§1／2.2／2.3／5.6b／9）、AGENTS（Fact 改為兩條 Qwen lane ＋ 重打包規則）、
 `docs/BENCHMARKS.md`（§1.1 ＋ 新 §7b）、本節。版本列為 `v2.7.0`（**尚未 tag／Release**）。
+### 6. 決策註記（2026-12-09）— `dsv41flash` 的記憶體取捨：**不改**
+
+使用者問「1M×4 降到 750K×4，或 2.9bpw 降到 2.7bpw，哪個值得」，評估後**兩者都不做**。完整數字見
+`docs/BENCHMARKS.md` §13「記憶體取捨評估」。
+
+- 現況：`model 104.96 GiB`（experts 95.1 GiB/節點、佔 checkpoint 96.7 %）、`used 114.6 GB`、`available 7.2 GiB`。
+- **KV 不是槓桿**：1017 的 KV 是 FP4 壓縮且由 streams 共用，1M 位置總共只有 **~2 GiB**；降到 750K 只省
+  **0.5 GB**，而且入場公式 `POOL/PARALLEL − MAX_TOKENS` 會讓 4 併發的可用 context 變成 0。
+- **2.7bpw 確實能省 7.1 GB**（available 7 → ~14 GB），但要重新量化 FP8 源、重做 `wo_b` ABLIT graft、
+  重跑全套 gate，且**精度損失划不來**（使用者裁定）。
+- **重新評估的觸發條件**：只有「頻繁 OOM」再次出現時。屆時順序是 ①關掉 head 的桌面／sparkDash
+  （Mia 文件：1–2 GB，且那才是決定 pool 上限的因素）②才考慮 2.7bpw（需先做精度 A/B）。
+- 本註記**不動任何設定**：`cluster-profiles.d/dsv41flash.conf`、kit `.env`／`local.sh` 均未修改。
