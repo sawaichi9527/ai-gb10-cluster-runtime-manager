@@ -4172,3 +4172,17 @@ README（§1／2.2／2.3／5.6b／9）、AGENTS（Fact 改為兩條 Qwen lane �
 **教訓（重要）**：`~/.cache/vllm-dsv41-flash-exl3` 的 `du` 顯示 **190 GB**，但它的 `engram-src/` 與
 `models/deepseek-v4.1-flash-1017-engram/` 是**同一 inode 的 hardlink**（links=3），實際只回收 ~55 MB。
 → 之後盤點硬連結目錄時先 `stat -c %i` 比對，或用 `du -l`，不要用 `du` 的數字承諾空間。
+#### 7.1 註記觀察（使用者 2026-12-09）— 兩節點 `models/` 差 ~300 GB
+
+現況：node0 `models/` **1.6 TB**、node1 **1.3 TB**。差額來源（**只觀察，暫不處理**）：
+
+| 項目 | node0 | node1 | 為什麼 |
+|---|---|---|---|
+| 1017 原始 **FP8 基底** `hub/models--deepseek-ai--…-1017` | 190 GB | — | 只在 head 留著（重量化／重新 graft 的來源） |
+| `tensorfold-dsv41` 轉換工作副本 | 232 GB | — | kit 在 head 產生的引擎用副本；worker 用 rsync 過去的那份 |
+| Engram 191 GB | 硬連結（與 `~/.cache/vllm-dsv41-flash-exl3/engram-src` 同 inode，links=3）→ **不重複計** | **實體檔** | node1 沒有那個 cache 目錄，所以計在 `models/` |
+
+- 兩者都是「**可重建但成本高**」：FP8 基底要重下 190 GB；`tensorfold-dsv41` 要重跑轉換。
+- 觸發條件：只有節點空間吃緊（< ~500 GB free）時才重新評估；屆時先刪 node0 的 `tensorfold-dsv41`（可重建），
+  FP8 基底留到「不再做重量化」為止。
+- 量測指令：`du -sh ~/docker-stacks/models/*`，硬連結比對用 `stat -c %i`（`du` 會重複計）。
