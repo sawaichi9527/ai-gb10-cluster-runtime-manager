@@ -225,14 +225,14 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (`response_format`/`guided_*`, `logprobs`, `n>1`) → `qwen38flash`. The TF engine **refuses** those
   three with HTTP 400; tools, vision, prompt reuse and `tool_choice:"required"` work.
   - `LAUNCH_STYLE="kit"`: kit dir `~/docker-stacks/mia-TensorFold-qwen38flashNext/` = an upstream
-    clone of `MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` **pinned at `f8287ef40319` (v1.1)**
+    clone of `MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` **pinned at `dc05c912` (2026-10-26, patches 0010-0012)**
     plus `.env` (mode 600, the only settings source). `KIT_START=./start.sh`, `KIT_STOP=./stop.sh`,
     containers `qwen38-fn-tf` on both ranks. **There is no compose file and there must not be one** —
     rank 1 needs rank 0's rendezvous address and the identical argv on the other node.
-  - Image `ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold:zig-db28187-f3e1300f4f62`
-    (digest `sha256:e188128d…e18c`, arm64). The checkout pin is load-bearing: prepare.sh compares its
-    own `image_hash()` with the image label `tf.patches`; upstream `main` (`6730319e`, "Unreleased")
-    hashes differently and would silently trigger a local Zig build.
+  - Image `ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold:zig-db28187-57a020c8d666`
+    (digest `sha256:ab25d959…efab`, arm64). The checkout pin is load-bearing: prepare.sh compares its
+    own `image_hash()` with the image label `tf.patches`; upstream `main` is `dc05c912`
+    and its hash matches the published tag, so an older pin would silently trigger a local Zig build.
   - **Three things that will bite** (all measured 2026-10-22):
     (a) `cluster-up`'s kit preflight only checks that the conf's `IMAGE` string exists — after a
     `docker pull`, also `docker tag <ref> tensorfold-qwen38fn:zig-db28187` **and** tag the local name
@@ -599,7 +599,7 @@ cluster-profiles.d/
                         #   _overdue_recipe/ (2026-12-09)
   qwen38flash-tensorfold.conf # Qwen3.8 Flash-Next 125B NVFP4 on MiaAI's TensorFold TP2
                              # recipe (LAUNCH_STYLE=kit; registry image
-                             # zig-db28187-f3e1300f4f62; 256K native, no YaRN; 8 at once;
+                             # zig-db28187-57a020c8d666; 256K native, no YaRN; 8 at once;
                              # fp8 KV; vision on) — PEER lane of qwen38flash (see the Fact)
 ```
 

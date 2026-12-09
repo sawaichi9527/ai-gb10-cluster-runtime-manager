@@ -59,7 +59,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | `deepseek-nvfp4` | 同上（digest 雙節點 pin） | `DeepSeek-V4-Flash-0731-NVFP4` ＋ DSpark k=5 | 262144 · 8 · KV fp8 | C1 **45.6** → C8 **128.7**（2.82× · 3 boots）· 200K prefill 1984.6 · **KV 439,956 tok** · 24m46s · 詳 **§5.4** |
 | `deepseek-vision` | 同上 | `…vision-exp-ablit`（原生 vision）＋ DSpark k=6 | 262144 · 8 · KV fp8 | C1 **33.2** → C8 **92.0**（Σ 536.1 · 3 boots）· 261K prefill 1823.7 · **KV 487,718 tok** · 詳 **§5.3** |
 | `qwen38flash` | vLLM · `vllm-openai:qwen38-flash-next` | `qwen3.8-flash-next-nvfp4`（125B）＋ MTP n=3 | 262144 · 8 · KV fp8 | C1 **45.5** → C8 **196.8** · 245K prefill 2592.5 · 13 min 58 s · 詳 **§5.5** |
-| `qwen38flash-tensorfold` | TensorFold · `…tensorfold:zig-db28187-f3e1300f4f62` | 同一份 checkpoint（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
+| `qwen38flash-tensorfold` | TensorFold · `…tensorfold:zig-db28187-57a020c8d666` | 同一份 checkpoint（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
 | `dsv41flash` | Mia TF Zig · `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（自建） | 1017 **EAQ v1** 2.9bpw ＋ Engram 47/48 ＋ **ABLIT** | 1048576 · 4 · vision | C1 **97.3** → C4 **176.9** · 詳 **§5.8** |
 | `dsv41flash-256k8` | 同上（同一 image／checkpoint／ABLIT） | 同上，256K 視窗 × 8 | 262144 · 8 · vision | C1 **97.7** → C8 **187.5** · 200K prefill **2414.9** · 詳 **§5.8** |
@@ -125,7 +125,7 @@ Engram 47/48，套 `drowzeys/keys-…-Abliterated` @ `0bdc2036`（**ABLIT=1**）
 | | `qwen38flash` | `qwen38flash-tensorfold` |
 |---|---|---|
 | 引擎 | vLLM（TP2+EP，MTP n=3，zh draft 詞表、determinism ON） | TensorFold Zig engine（kit `./start.sh`，MTP drafts） |
-| 啟動方式 | `LAUNCH_STYLE=compose` | `LAUNCH_STYLE=kit`（`~/docker-stacks/mia-TensorFold-qwen38flashNext`，釘 v1.1 `f8287ef40319`） |
+| 啟動方式 | `LAUNCH_STYLE=compose` | `LAUNCH_STYLE=kit`（`~/docker-stacks/mia-TensorFold-qwen38flashNext`，釘 `dc05c912`（2026-10-26）） |
 | decode C1…C8 | 45.5 / 78.6 / 102.7 / 145.9 / 119.5 / 158.6 / 177.2 / 196.8（vLLM 09-29） | **55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4**（TF **10-22 全掃**） |
 | 同 session A/B（僅 C1/C2/C4/C8） | 40.6 / 42.0 / 89.5 / 157.6 | 55.0 / 82.5 / 150.3 / 287.2 |
 | cold prefill 32K/131K/261K | 2,770 / 2,809 / 2,559 | **3,465 / 3,240 / 2,989** |
@@ -396,8 +396,8 @@ accept **~45 %**、冷啟 **24m26s**、**KV 439,956 tok（舊 344,195，+27.8 %�
 
 ### 5.6 `qwen38flash-tensorfold` — 同一 checkpoint，TensorFold 引擎
 
-**權重** 同一份 `models/qwen3.8-flash-next-nvfp4`（**零下載、零複製**）· **Kit** `~/docker-stacks/mia-TensorFold-qwen38flashNext/`（上游釘 **v1.1 `f8287ef40319`**，`.env` 600）
-**Image** `ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold:zig-db28187-f3e1300f4f62`（digest `sha256:e188128d…e18c`，arm64）
+**權重** 同一份 `models/qwen3.8-flash-next-nvfp4`（**零下載、零複製**）· **Kit** `~/docker-stacks/mia-TensorFold-qwen38flashNext/`（上游釘 **`dc05c912`（2026-10-26，patches 0010–0012）**，`.env` 600）
+**Image** `ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold:zig-db28187-57a020c8d666`（digest `sha256:ab25d959…efab`，arm64）
 **契約** 262144（YaRN off）· 8 併發 · KV fp8 · vision on · thinking on · `aeon` · `:1234`
 **最新實測**（2026-10-22，固定 400、`BENCH_IGNORE_EOS=1`）C1…C8 = **55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4**（全掃、0 error）；
 同 session A/B 四格 = 55.0 / 82.5 / 150.3 / 287.2；cold prefill 32K/131K/261K = **3465 / 3240 / 2989**、
