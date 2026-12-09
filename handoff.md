@@ -4186,3 +4186,43 @@ README（§1／2.2／2.3／5.6b／9）、AGENTS（Fact 改為兩條 Qwen lane �
 - 觸發條件：只有節點空間吃緊（< ~500 GB free）時才重新評估；屆時先刪 node0 的 `tensorfold-dsv41`（可重建），
   FP8 基底留到「不再做重量化」為止。
 - 量測指令：`du -sh ~/docker-stacks/models/*`，硬連結比對用 `stat -c %i`（`du` 會重複計）。
+### 8. 本次 session 驗證證據（2026-12-09 17:37 CST，session close）
+
+**環境**：node0 `spark-25d5`（192.168.23.215 / 10.0.101.101）、node1 `spark-8095`（10.0.101.102）；
+kernel 7.0.0-1019-nvidia；image `tensorfold-qwen38fn:zig-db28187`（`tf.patches=3dfe459421d5`）與
+`tensorfold-dsv41:exl3-tp2-8a98ae503d85`；現役 lane `dsv41flash`（2.9bpw ＋ ABLIT，1M × 4）。
+repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
+
+#### 8.1 結構檢查（node0，read-only；全部 exit 0）
+
+| 檢查 | 命令 | 結果 |
+|---|---|---|
+| shell 語法 | `bash -n` × `bin/gb10`、`bin/gb10-single`、`scripts/*.sh`、`scripts/cluster-*` | **23 pass / 0 fail** |
+| python 語法 | `python3 -m py_compile scripts/mtp-repack-qwen38fn.py` | OK（rc=0） |
+| profile 載入 | `load_profile`：`qwen38fn-nvfp4`／`qwen38fn-ablit`／`dsv41flash`／`27b`／`deepseek-vision` | **5/5 OK**，KIT_DIR 與 compose lane 都正確 |
+| 註冊表 | `gb10 list` | 10 條服務 lane ＋ 1 條 A/B（`qwen38fn-ablit` 在列） |
+| 狀態面 | `gb10 status` | `ready`；`model: deepseek-v4.1-flash-1017-Abliterated-drowzeys`、`sampling: temperature 1.0 · top_p 1.0 · top_k 20 (argv)`（kit lane 的 `model:` 不再是 `<none>`） |
+| 模型完整性 | `gb10 verify-models qwen38fn-ablit` | 兩節點 **PASS**：207 shards / 132,679,402,170 B |
+| 現役健康 | `curl /health` ＋ `docker ps` | **200**；容器 `dsv41-1017-exl3-tf Up` |
+
+#### 8.2 Runtime 證據（本 session 實跑；artifact 在 node0）
+
+| 項目 | 結果 | 證據檔 |
+|---|---|---|
+| `qwen38fn-ablit` boot gate | READY、`state/kit.qwen38fn-ablit.rc=0`、`/v1/models`=`aeon`、`loaded in 61.1s` | `~/docker-stacks/logs/qwen38fn-ablit/` |
+| C1–C8 全掃（`BENCH_IGNORE_EOS=1`、400 tok） | **67.4 / 108.5 / 158.8 / 204.5 / 257.8 / 290.4 / 329.7 / 380.5**，8 格 `any_errors=0` | `bench-c-full-2026-12-09.txt` |
+| 冷 prefill 32K/131K/261K | **3576.0 / 3352.2 / 3104.1 tok/s** | `bench-ctx-2026-12-09.txt` |
+| soak（C=8 × 1200 s） | **850 請求 / 0 error / 0 probe mismatch**、208.8 tok/s、p50 10.91 s、p95 24.08 s、212 truncated（既定契約） | `soak-2026-12-09.{log,jsonl}` |
+| MTP 正確性 | acceptance 68.2 %（全掃）／47.6 %（混合短題）、`draft == serial`（greedy） | `/metrics` `tensorfold:mtp_*` |
+| 對照（drafts off） | C1 31.3 tok/s → MTP 值 2.1× | 同上 |
+| tool／vision | tool call ✓、圖表判讀 "Line" ✓ | 無獨立 artifact（console 輸出） |
+| 兩節點清理 | `used` node0 2057→**2010 GB**、node1 2041→**1988 GB**；`health=200`、Engram shard 101,535,150,936 B 不變 | §7 |
+
+#### 8.3 未驗證／已知缺口
+
+- `qwen38fn-ablit` **沒有**跑 stock lane 那套完整 A/B（同 session 兩臂對照）；C2–C8 是同一 harness，但跨 session 比較。
+- ablit lane 缺 **261K needle／長文檢索**與 vision 壓測（只做了單張圖判讀）。
+- `scripts/mtp-repack-qwen38fn.py` 的「重新下載後重跑」流程未端到端重測（`MODEL_DIR` 覆寫也未測）。
+- `docker builder prune` 未執行（使用者裁定保留 node1 79.9 GB build cache）；`models/` 300 GB 差異僅註記（§7.1）。
+- 27b／35b／deepseek 三條與 deepseek-vision 本 session 未重測（未變更）。
+- `v2.6.1` 從未打 tag（已被 v2.7.0 取代）。
