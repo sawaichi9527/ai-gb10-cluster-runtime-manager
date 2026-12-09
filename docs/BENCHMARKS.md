@@ -817,3 +817,23 @@ thinking on、effort high(75)。
 | 冷啟 | ~6.4 min | ~5.8 min | **~22 s**（預建後） |
 
 > 口徑不同（舊 lane 為 250 tok、warm、不同 prompt），僅供量級參考。
+
+### DSpark 深度 A/B（2026-12-09）
+
+目的：確認「MTP/DSpark n」是否需要對齊官方（checkpoint `dspark_block_size=5`）。
+
+| 變體 | 啟動方式 | C1 (prose 400 tok) | C4 aggregate | drafted | accepted | rounds | drafts/round | acceptance |
+|---|---|---|---|---|---|---|---|---|
+| 基準（自適應） | `./start.sh` | 65.5 | 106.9 | 832 | 537 | 490 | **1.70** | 64.5 % |
+| 深度 5 | `--speed-up "drafts=5"` | 63.6 | 106.3 | 832 | 537 | 490 | 1.70 | 64.5 % |
+| 關閉校準 | `TF_DS_T25_DRAFT_CAL=0`（+`CAL_LOG=1`） | 65.2 | 106.4 | 832 | 537 | 490 | 1.70 | 64.5 % |
+
+三者的 **drafted/accepted/rounds 完全相同** → 兩個旋鈕都不控制此引擎的草稿深度。
+
+原始碼（bertholomus `deepseek-v41-zig`）確認：深度由 `DepthRule` 依信心與 verify 成本決定
+（`keep(k, run)`：`run^power >= rate × row_cost`），上限 `mtp.max_chain = 15`、`floor=null`、
+`power=2`；沒有環境變數或 CLI 可固定深度。`dspark_block_size=5` 是 draft 區塊大小，不是平均深度。
+廠商自己的量測也是 ~2.2–2.4 tokens/round，與本引擎的自適應行為一致。
+
+另記：量測期間 GPU 時脈 2,405 MHz（max 3,003），高於 recipe 量測用的 2,200 MHz，
+所以與官方 80.7 tok/s 的差距不是時脈；屬 prompt/輸出長度/單次 vs 2-pass mean 的口徑差異。

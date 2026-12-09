@@ -3933,9 +3933,17 @@ READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。ds
 
 ### 未驗證／待辦
 
-1. DSpark 深度對齊：目前引擎自適應 **~3 drafts/round**（`mtp_drafted_total 1523 ÷ decode_rounds 510`，
-   acceptance **86.0 %**），官方 checkpoint `dspark_block_size=5`；`--speed-up "drafts=5"` 與
-   `TF_DS_T25_DRAFT_CAL` 的 A/B 尚未做。
+1. **DSpark 深度（已查核 2026-12-09，結論：沒有靜態 `n` 可對齊）**：引擎的深度是
+   confidence-gated（`zig/src/core/draft_depth.zig`：`keep(k,run)` 只在
+   `run^power >= rate × row_cost` 時保留第 k 個 draft；`depthRule = DepthRule.init(c,
+   mtp.max_chain=15, floor=null, power=2)`），沒有 env/CLI 旋鈕。實測：
+   prose prompt 400 tok → **1.7 drafts/round、acceptance 64.5 %**；
+   code prompt（今日 sweep）→ **~3.0 drafts/round、86 %**。
+   強制測試 `--speed-up "drafts=5"` 與 `TF_DS_T25_DRAFT_CAL=0`：**drafted/accepted/rounds
+   計數完全相同**（832/537/490）→ 兩者都不是此引擎路徑的深度旋鈕。
+   checkpoint 的 `dspark_block_size=5` 是 draft 區塊大小，不是平均深度；強制固定 5 需改引擎
+   原始碼（不建議）。時脈實測 **2405 MHz**（max 3003），高於 recipe 量測的 2,200 MHz，
+   所以 decode 與官方 80.7 的差距不是時脈造成；剩餘差異屬 prompt/長度/單次 vs 2-pass mean 口徑。
 2. 官方 decode 80.7 是 prose／temp 0／2,200 MHz；本輪 C1 用 code prompt，**不同口徑**，不可直接比較。
 3. `gb10 verify-models` 對新 lane 只驗 Engram（模型在 HF hub 版面，無 `BODY_REL`／SHA256SUMS）。
 4. vision／tool-calling 尚未做完整 gate（`/v1/models` 正常、圖片能力由 client 宣告）。
