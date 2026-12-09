@@ -1034,6 +1034,14 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
    `gb10 evict-cache <profile>` **手動指令**而非自動掛進 boot；(b) 任一節點發生統一記憶體耗盡凍結，
    或長 prefill 期間觀測到 `MemAvailable` < ~1 GiB → 設計 memwatch，門檻用實測而非抄上游 6/10 GiB；
    (c) 出現「下載中斷但看起來 ready」→ 才需要 `resolve_snapshot`。
+6. **三條 b12x DeepSeek lane 的退役評估（使用者註記 2026-12-09，未排程）**：
+   `deepseek`／`deepseek-vision`／`deepseek-nvfp4` 目前是 b12x image 的唯一使用者。
+   **若 `dsv41flash`／`dsv41flash-256k8` 在實際使用上一段時間沒有問題**（含 vision、tool-calling、
+   長上下文、agent 流程與 `aeon` client 宣告），可考慮把三條退役，回收權重（~500 GB/節點）、
+   `nightly-20261102` image 與 b12x 相關 cache；設定照慣例封存 `_overdue_recipe/`。
+   **前提**：(a) 1017 lane 的 vision 品質要有 A/B／實測，不能只靠「能跑」；(b) 確認沒有 client
+   依賴 b12x 專有行為（KV fp8 政策、DSpark 深度、`deepseek-nvfp4` 的 NVFP4 權重）；
+   (c) 退役前先量一次三條現行基準，避免之後無法回滾比較。**此項僅註記，不是待辦。**
 
 ### DSV4.1-Flash EXL3 2×GB10 選型查核（2026-09-29，本機）
 
