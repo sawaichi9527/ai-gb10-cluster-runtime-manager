@@ -3947,4 +3947,4 @@ READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。ds
 2. 官方 decode 80.7 是 prose／temp 0／2,200 MHz；本輪 C1 用 code prompt，**不同口徑**，不可直接比較。
 3. `gb10 verify-models` 對新 lane 只驗 Engram（模型在 HF hub 版面，無 `BODY_REL`／SHA256SUMS）。
 4. vision／tool-calling 尚未做完整 gate（`/v1/models` 正常、圖片能力由 client 宣告）。
-5. 版本標記 `v2.6.0` 尚未建立（History 已預留「未發佈」列）。
+5. 版本標記：`v2.6.0`（2026-12-09），annotated tag 的 message 即 Release body（兩端逐字相同）。
