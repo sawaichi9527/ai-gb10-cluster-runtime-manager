@@ -4044,5 +4044,10 @@ patches 0010–0012 修的是真 bug（不是優化）：
 | 文件 | README（§1／2.2／2.3／5.6／7／9）、AGENTS（Fact＋profile registry＋node-local 佈局）、`docs/BENCHMARKS.md`（§1.1、§7）。**日期文件不動**：`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`、`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`、`docs/_archive/*`、`_overdue_recipe/*` 保留舊名（歷史紀錄） |
 | 未來變體 | 每個 checkpoint 變體＝一份自己的 kit clone（`.env` 是唯一設定來源）＋ 一個 `cluster-profiles.d/qwen38fn-<variant>.conf`；仍與所有 TP2 lane 互斥 |
 
-驗證：改名後 `gb10 list` 顯示 `qwen38fn-nvfp4`、`gb10 use qwen38fn-nvfp4` → READY（`/health` 200、
-`/v1/models=aeon`），收尾切回 `dsv41flash`。
+驗證（改名後實跑）：`gb10 list` → `qwen38fn-nvfp4`；`gb10 use qwen38fn-nvfp4` → **READY**、
+`state/kit.qwen38fn-nvfp4.rc=0`、`/health` 200、`/v1/models` = `aeon`（`owned_by: tensorfold`）、
+boot log 顯示 kit 路徑已是 `mia-TensorFold-qwen38fn-nvfp4`；C1 300 tok = 72.7 tok/s、tool call ✓、
+`gb10 smoke` DONE；收尾切回 `dsv41flash` → READY、`/health` 200。
+
+備註：退役 vLLM lane 的 log 目錄 `~/docker-stacks/logs/qwen38flash/`（8 KB，兩檔）留在原處當歷史，
+未併入新目錄。
