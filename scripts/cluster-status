@@ -42,12 +42,47 @@ fi
 NODE0_IMG=""
 NODE0_BODY=""
 NODE0_DRAF=""
+NODE0_SAMPLING=""
 if [[ "${NODE0_UP}" == "up" ]]; then
   NODE0_IMG=$(docker inspect "${NODE0_C}" --format '{{.Config.Image}}' 2>/dev/null || true)
   NODE0_BODY=$(docker inspect "${NODE0_C}" --format '{{range .Mounts}}{{println .Source "=>" .Destination}}{{end}}' 2>/dev/null \
       | awk '$3=="/model"{n=split($1,a,"/"); print a[n]}' || true)
   NODE0_DRAF=$(docker inspect "${NODE0_C}" --format '{{range .Mounts}}{{println .Source "=>" .Destination}}{{end}}' 2>/dev/null \
       | awk '$3=="/drafter"{n=split($1,a,"/"); print a[n]}' || true)
+  # Kit lanes have no /model bind mount: the launcher hands the checkpoint to
+  # the engine as an argument (`<engine> serve <path> ...`). Name that path by
+  # resolving it through the container's mounts, then show a models/ entry
+  # (an HF cache one as org/name), and report the sampling the argv pins.
+  if [[ -z "${NODE0_BODY:-}" ]]; then
+    _spec=$(docker inspect "${NODE0_C}" --format \
+      '{{range .Mounts}}{{.Source}}{{"\t"}}{{.Destination}}{{"\n"}}{{end}}{{range .Config.Cmd}}{{println .}}{{end}}' 2>/dev/null || true)
+    # the launcher's model argument: the first absolute path after `serve`
+    _cpath=$(printf '%s\n' "${_spec}" | awk '/^serve$/{f=1;next} f&&/^\//{print;exit}')
+    if [[ -n "${_cpath:-}" ]]; then
+      # the mount with the longest destination that prefixes it
+      _best=$(printf '%s\n' "${_spec}" | awk -F'\t' -v p="${_cpath}" '
+        { if ($2 != "" && index(p, $2) == 1 && length($2) > m) { m = length($2); s = $1; d = $2 } }
+        END { if (m) printf "%s\t%s", s, d }')
+      if [[ -n "${_best:-}" ]]; then
+        _cpath="${_best%%$'\t'*}${_cpath#"${_best#*$'\t'}"}"
+      fi
+      _rel=${_cpath##*/models/}
+      if [[ "${_rel}" == hub/models--*--* ]]; then
+        _org=${_rel#hub/models--}; _org=${_org%%--*}
+        _nm=${_rel#hub/models--*--}; _nm=${_nm%%/*}
+        NODE0_BODY="${_org}/${_nm}"
+      else
+        NODE0_BODY=${_rel%%/*}
+      fi
+    fi
+    _t=$(printf '%s\n' "${_spec}" | awk '/^--temperature$/{getline; print; exit}')
+    _p=$(printf '%s\n' "${_spec}" | awk '/^--top-p$/{getline; print; exit}')
+    _k=$(printf '%s\n' "${_spec}" | awk '/^--top-k$/{getline; print; exit}')
+    if [[ -n "${_t:-}${_p:-}${_k:-}" ]]; then
+      NODE0_SAMPLING="temperature ${_t:-?} · top_p ${_p:-?} · top_k ${_k:-?}"
+    fi
+    unset _spec _cpath _best _rel _org _nm _t _p _k
+  fi
 fi
 
 # --- Node0 KV / world size from the vLLM log (short lines only) ---
@@ -129,6 +164,7 @@ if [[ "${NODE0_UP}" == "up" ]]; then
   echo "  image:   ${NODE0_IMG:-<unknown>}"
   echo "  model:   ${NODE0_BODY:-<none>}"
   [[ -n "${NODE0_DRAF:-}" ]] && echo "  drafter: ${NODE0_DRAF}"
+  [[ -n "${NODE0_SAMPLING:-}" ]] && echo "  sampling: ${NODE0_SAMPLING} (argv)"
   if [[ -n "${WORLD:-}" ]]; then
     echo "  world:   ${WORLD#world_size=} GPUs (TP2)"
   fi
