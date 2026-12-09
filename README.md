@@ -514,7 +514,7 @@ compose 檔與 `patches/` staging 都放在該目錄內。`anemll-dspark-vllm-gx
 | **27B/35B 換代 0.33 ＋ drafter A/B ＋ 決策與清理** | [`docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md`](docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md) |
 | **`aeon` 多模態＝client 端宣告**（dsh／OpenCode／hermes） | [`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`](docs/CLIENT_VISION_CAPABILITY_2026-11-26.md) |
 | ADR：27B prefix caching、舊版 README 備份 | [`docs/ADR_2026-09-01_prefix_caching_dflash2.md`](docs/ADR_2026-09-01_prefix_caching_dflash2.md)、[`docs/_archive/README_ARCHIVE_2026-12-09.md`](docs/_archive/README_ARCHIVE_2026-12-09.md)（本次重寫前）、[`docs/_archive/README_ARCHIVE_2026-10-22.md`](docs/_archive/README_ARCHIVE_2026-10-22.md)（v1.x） |
-| **1017 換配方（Mia TF Zig + EAQ v1 + ABLIT）** | [`handoff.md`](handoff.md) `## 2026-12-09`、[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) §10 |
+| **1017 換配方（Mia TF Zig + EAQ v1 + ABLIT）** | [`handoff.md`](handoff.md) `## 2026-12-09`、[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) §13 |
 | 交接與逐 session 證據 | [`handoff.md`](handoff.md)、[`AGENTS.md`](AGENTS.md) |
 | 節點側工作區規則（`~/Downloads/gb10-workspace/`） | [`docs/space-rules.md`](docs/space-rules.md)（節點副本為權威、此處為 byte-identical 鏡像）；一致性檢查 `scripts/check-space-rules.sh` |
 

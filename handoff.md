@@ -915,7 +915,7 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
   `dsv41flash`（1M×4）與 `dsv41flash-256k8`（256K×8），都已整合進 `gb10`、互斥、可獨立切換
   （切換不重跑 prepare，~38 s READY）。實測：C1 97.3 → C8 187.5 tok/s（256K 形）、200K prefill
   2,414.9、同 prompt 重送 1.08 s（cached 198,656 tok）；去審查探針無拒答；DSpark 深度為信心
-  自適應（無靜態 n）。詳見 `## 2026-12-09` 章節與 `docs/BENCHMARKS.md` §10。
+  自適應（無靜態 n）。詳見 `## 2026-12-09` 章節與 `docs/BENCHMARKS.md` §13。
 - ~~**qwen38flash 的 TensorFold TP2 候選 lane**~~（**已完成 2026-10-22**：`qwen38flash-tensorfold`
   已上線為正式對等 lane，`CONTEXT=262144`（1M/YaRN 未啟用，刻意）、A/B 與驗收證據見
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。原本的「權重預設重下」假設**已被推翻**：
@@ -3913,7 +3913,7 @@ READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。ds
 | max_tokens | `dsv41flash` **262144**（官方 ≥256K）；`dsv41flash-256k8` **65536**（8×64K ≈ pool） |
 | API | `:1234`、model id `aeon`、`API_KEY=1`（key 檔 `~/docker-stacks/config/tf-api-key`，內容＝`VLLM_API_KEY`） |
 
-### 量測（固定 prompt、200 tok、thinking off、temp 0；見 `docs/BENCHMARKS.md` §10）
+### 量測（固定 prompt、200 tok、thinking off、temp 0；見 `docs/BENCHMARKS.md` §13）
 
 - `dsv41flash`（1M×4）：C1 97.3／C2 117.5／C3 142.8／C4 176.9
 - `dsv41flash-256k8`（256K×8）：97.7／118.1／143.1／177.5／184.1／186.0／185.2／**187.5**

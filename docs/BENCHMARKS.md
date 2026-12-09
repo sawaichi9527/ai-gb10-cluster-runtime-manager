@@ -1,10 +1,12 @@
 # BENCHMARKS — 量測總覽與歷史
 
 本檔是 `README.md` 的**詳細數據附錄**：README 只留每個模型最新一次量測，這裡保留完整表格、
-A/B 對決、噪聲底、量測協定與歷史數字。原始舊版 README（v1.x）另存於
-[`docs/_archive/README_ARCHIVE_2026-10-22.md`](_archive/README_ARCHIVE_2026-10-22.md)。
+A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
+[`docs/_archive/README_ARCHIVE_2026-12-09.md`](_archive/README_ARCHIVE_2026-12-09.md)（v2.5.0 時代）與
+[`docs/_archive/README_ARCHIVE_2026-10-22.md`](_archive/README_ARCHIVE_2026-10-22.md)（v1.x）。
 
-**最後整理：2026-10-22（v2.0.0）。** 表格後的日期＝該次量測日期，不是文件更新日期。
+**最後整理：2026-12-09（v2.6.0）。** 表格後的日期＝該次量測日期，不是文件更新日期。
+**章節分「現行」與「歷史」**：歷史章節保留原始數字與決策，**不可當成現行 lane 的效能引用**。
 
 ---
 
@@ -47,22 +49,33 @@ A/B 對決、噪聲底、量測協定與歷史數字。原始舊版 README（v1.
 
 ## 1. Lane 索引
 
+### 1.1 現行 lane（2026-12-09）
+
 | lane | 最新量測 | 本檔章節 | 證據 |
 |---|---|---|---|
-| `27b` / `35b` | 2026-09-19 | §2 | handoff 09-19 |
-| `deepseek` | 2026-11-05（image bump） | §3、**§12** | `docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/deepseek-b12x-recipe-ab-2026-10-09/`（舊 image）＋ §12（新 image） |
+| `27b` / `35b` | 2026-11-28（0.33 補測收束） | §2（§2.3 換代、§2.4 drafter、§2.5 single） | `docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md` |
+| `deepseek` | 2026-11-05（image bump） | §3.2、**§12** | `docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/deepseek-b12x-recipe-ab-2026-10-09/`（舊 image）＋ §12（新 image） |
 | `deepseek-vision` | 2026-11-05（image bump） | §4、**§12** | `docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/vision-b12x-recipe-ab-2026-10-09/`（舊）＋ §12 |
 | `deepseek-nvfp4` | 2026-11-05（image bump） | §5、**§12** | `docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md`、`docs/evidence/nvfp4-ab-2026-10-08/`（舊）＋ §12 |
-| `qwen38flash` | 2026-09-29 | §6 | `docs/QWEN38_FLASH_NEXT_TP2_COMPOSE_2026-09-20.md`、`docs/QWEN38FLASH_DRAFT_VOCAB_AB_2026-10-21.md` |
+| `qwen38flash` | 2026-10-21（draft 詞表 A/B） | §6 | `docs/QWEN38_FLASH_NEXT_TP2_COMPOSE_2026-09-20.md`、`docs/QWEN38FLASH_DRAFT_VOCAB_AB_2026-10-21.md` |
 | `qwen38flash-tensorfold` | 2026-10-22 | §7 | `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` |
-| `mimo26flash` | 2026-10-03／05 | §8 | `docs/MIMO26FLASH_TP2_2026-10-03.md` |
-| `dsv41flash-exl3-vllm` / `dsv41flash-tensorfold` | 2026-10-20／21 | §9 | `docs/evidence/dsv41-1017-validation-2026-10-21/` |
-| 已評估不採用 | — | §10 | `docs/DSV41_FLASH_EXL3_2X_SPARK_EVAL_2026-09-29.md` |
+| `mimo26flash` | 2026-10-22（warm 補測） | §8 | `docs/MIMO26FLASH_TP2_2026-10-03.md` |
+| **`dsv41flash` / `dsv41flash-256k8`** | **2026-12-09** | **§13** | 本檔 §13（C1–C8 全掃、200K prefill、快取、DSpark 深度 A/B） |
 
-**量測覆蓋範圍**：**10 條服務 lane ＋ 27B/35B 單節點都有完整 C1–C8**（2026-10-22 補測；§2.1、§2.2）。
-三種協定**不可互比**：① `27b`/`35b`/`qwen38flash`/`qwen38flash-tensorfold`/`mimo26flash` = `ignore_eos`
-400 tok、預設取樣；② 兩條 1017 = `ignore_eos` 250 tok、temp 0、thinking off；③ 2026-09-19 舊記錄 =
-2048 tok、非定長。
+### 1.2 歷史／已退役（保留原始數字，勿當現行引用）
+
+| 項目 | 量測日期 | 本檔章節 | 說明 |
+|---|---|---|---|
+| `dsv41flash-exl3-vllm` / `dsv41flash-tensorfold` | 2026-10-20／21 | §9 | **2026-12-09 退役**（vLLM kit／Python TF 0.6.0），由 §13 取代 |
+| `deepseek` 舊配方（官方 fp8 ＋ Anemll） | 2026-10-06／07 | §3.1 | 2026-10-09 配方繼承，封存 `_overdue_recipe/` |
+| `27b` / `35b` 首發、`mimo26flash` 首發 | 2026-09-19／10-03 | §2.2、§8.2 | 協定不同（2048 tok／非定長），不可與現行互比 |
+| 已評估、未採用（DSV4.1-Flash EXL3 等） | 2026-09-29 | §10 | 選型記錄 |
+| 證據檔位置總表 | — | §11 | JSONL／log 路徑 |
+
+**量測覆蓋範圍**：10 條現行服務 lane ＋ 27B/35B 單節點都有完整 C1–C8（2026-10-22 補測；§2.1、§2.2）。
+**四種協定不可互比**：① `27b`/`35b`/`qwen38flash`/`qwen38flash-tensorfold`/`mimo26flash` = `ignore_eos`
+400 tok、預設取樣；② **現行 1017（§13）** = 固定 200 tok、temp 0、thinking off；③ 退役 1017（§9）=
+`ignore_eos` 250 tok、temp 0；④ 2026-09-19 舊記錄 = 2048 tok、非定長。
 
 ---
 
@@ -545,10 +558,10 @@ node0 兩臂各 `--reps 6`（每個 C 覆蓋 6 個 prompt，避免 C=1 永遠只
 
 ---
 
-## 9. 1017 兩條 lane（`dsv41flash-exl3-vllm` / `dsv41flash-tensorfold`）
+## 9. 1017 舊配方（`dsv41flash-exl3-vllm` / `dsv41flash-tensorfold`）— **歷史，2026-12-09 退役**
 
-> **歷史（2026-12-09 退役）**：兩條舊 lane 由 `dsv41flash`（1M×4）與 `dsv41flash-256k8`
-> （256K×8）取代（Mia TF Zig + EAQ v1 + ABLIT），見 §10。以下數字保留作對照。
+> **退役（2026-12-09）**：這兩條由 `dsv41flash`（1M×4）與 `dsv41flash-256k8`（256K×8）取代
+> （Mia TF Zig + EAQ v1 + ABLIT），**現行數據見 §13**。以下數字保留作對照。
 
 `docs/evidence/dsv41-1017-validation-2026-10-21/`（JSONL：prefill／conc／tools／soak）。
 
@@ -751,12 +764,12 @@ N 次完整 boot（每次 8 格 ×3 次取中位），再對 **boot 取中位**�
 
 ---
 
-## 10. 1017 新配方：Mia TensorFold Zig + EAQ v1 + ABLIT（2026-12-09）
+## 13. 1017 現行配方：Mia TensorFold Zig + EAQ v1 + ABLIT（2026-12-09）
 
-取代 §9 的兩條舊 lane。設定：Mia recipe `c7f2b851`、EAQ v1 `45ee5d0f`（39 shards）、
-Engram 47/48（既有副本 hardlink，未重下）、`ABLIT=1`（overlay `0bdc2036`）、
-image `tensorfold-dsv41:exl3-tp2-8a98ae503d85`。取樣：temp 1.0、top_p 1.0、top_k 20；
-thinking on、effort high(75)。
+取代 §9 的兩條舊 lane（舊配方；數字僅供對照）。設定：Mia recipe `c7f2b851`、
+EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重下）、
+`ABLIT=1`（overlay `0bdc2036`）、image `tensorfold-dsv41:exl3-tp2-8a98ae503d85`。
+取樣：temp 1.0、top_p 1.0、top_k 20；thinking on、effort high(75)。
 
 ### 量測協定
 
