@@ -1042,6 +1042,7 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
    **前提**：(a) 1017 lane 的 vision 品質要有 A/B／實測，不能只靠「能跑」；(b) 確認沒有 client
    依賴 b12x 專有行為（KV fp8 政策、DSpark 深度、`deepseek-nvfp4` 的 NVFP4 權重）；
    (c) 退役前先量一次三條現行基準，避免之後無法回滾比較。**此項僅註記，不是待辦。**
+7. **Qwen4 換代追蹤（使用者註記 2026-12-09）**：35B（`Qwen/Qwen4-35B-A3B`）已於 2026-12-06/08 釋出；`Qwen/Qwen4-27B` repo 已建立但尚未放檔（預期 1–2 週）。追蹤重點：AEON／eugr image 是否支援 `qwen4_moe`、NVFP4／uncensored 權重是否出現、內建 MTP 的 spec-decode 支援。**現有 image 都早於 Qwen4，尚不可換。**
 
 ### DSV4.1-Flash EXL3 2×GB10 選型查核（2026-09-29，本機）
 
@@ -3960,3 +3961,40 @@ READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。ds
 5. 版本標記：`v2.6.0`（2026-12-09），annotated tag 的 message 即 Release body（兩端逐字相同）。
 6. README 於同日重寫（校正 v2.6.0 現況、1017 兩個 serving shape、verify-models 新 gate）；
    舊版封存 docs/_archive/README_ARCHIVE_2026-12-09.md（538 行，除標頭外未改）。
+
+## 2026-12-09（續）— 預備目標盤點：qwen38flash-tensorfold 落後上游；Qwen4 換代前置
+
+### 1. `qwen38flash-tensorfold` 不是最新 Mia 配方
+
+| 項目 | 現況 | 上游 |
+|---|---|---|
+| kit pin | **v1.1 `f8287ef40319`** | HEAD **`dc05c912`（2026-10-26）**，多 4 個 commit |
+| 內容 | — | patches **0010–0012**（engine）＋ changelog/credits |
+| image | `…:zig-db28187-f3e1300f4f62`（digest `sha256:e188128d…`） | 新 tag **`zig-db28187-57a020c8d666`**（digest `sha256:ab25d959…`）已存在；**`latest` 仍指舊的 f3e1300f** |
+| Zig / TF_REF | 0.17.0 / `db28187`（branch `zig-flashnext`） | 不變 |
+
+patches 0010–0012 修的是真 bug（不是優化）：
+- **0010**：full prompt cache 下 `endPass` **segfault**，且 rank 1 會保留 rank 0 已釋放的 state（#9）
+- **0011**：一 rank 拒絕 prefill、另一 rank 已 admit → 兩 rank 一起 exit（#6）
+- **0012**：rank 0 在寫長 batch record 前先 publish（#3）
+
+→ 升級路徑＝kit pin 到 `dc05c912` ＋ `IMAGE` 換 `57a020c8d666`；因為改引擎，需重跑
+`exact`／soak／長上下文 gate。
+
+**模型本身未去審查**：`nvidia/Qwen3.8-Flash-Next-NVFP4` 是官方 `Qwen/Qwen3.8-Flash-Next`
+（Apache-2.0）的 NVIDIA NVFP4 量化，無 abliteration；社群有 uncensored 變體，本 lane 沒用。
+
+### 2. Qwen4 換代前置（35B 已釋出、27B 待釋出）
+
+- **`Qwen/Qwen4-35B-A3B`**（Apache-2.0，2026-12-06/08）：35B/A3B ＋ **20B n-gram embedding**
+  ＋ **2B MTP**、vision encoder、**原生 1M context**、hybrid linear attention（Gated DeltaNet）
+  ＋ sparse attention；MTP 於 2026-12-07 更新（主權重不變）。官方另有 FP8；社群 NVFP4 已出現。
+  建議取樣（官方卡）：thinking `temperature 1.0 / top_p 0.95 / top_k 20`；
+  non-thinking `0.7 / 0.80 / 20` ＋ `presence_penalty 1.5`；`reasoning_effort` 預設 high。
+- **`Qwen/Qwen4-27B`**：HF repo 已存在但**無任何檔案/tag** → 尚未釋出（符合「1–2 週」）。
+- **目前沒有可用的 runtime image**：aeon `2026-11-23-v0.33.0`、eugr b12x 最新 `nightly-20261102`
+  都早於 Qwen4（12-06）；`qwen4_moe` 是新架構，需等新 image（或自建）。
+- **換代清單（未來）**：新 image 支援 `qwen4_moe` → NVFP4／uncensored 權重（對應現有
+  aeon-ultimate／heretic 兩條線）→ 內建 MTP（**不再外掛 DFlash2**）→ profile 取樣照官方 →
+  1M context 與 seqs 契約 → single／TP2 各一份 compose（或 kit）→ 全 gate（smoke／C1–C8／
+  prefill／soak／vision／tools）。**27B 的 drafter 路線要重新選**（Qwen4 自帶 MTP）。
