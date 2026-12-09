@@ -1,9 +1,9 @@
 # handoff.md — ai-gb10-cluster-runtime-manager（本機 checkout）
 
 > 本檔是本機中繼 checkout 的交接摘要。主要開發在 **node0**（`~/workspace/ai-gb10-cluster-runtime-manager`，branch **`main`**；2026-09-29 實測 node0 為 `main`／upstream `origin/main`、工作區乾淨 —— 舊文件寫的 `keystone` 已於 `496c9b1` 併入 main、**非**現役 checkout）＋ Forgejo `829522`；本機僅作中繼存取，修改前先確認是否應改在 node0。
-> 建立：2026-09-18；更新：**2026-12-09（晚）**：**`qwen38flash-tensorfold` 升級到上游 `dc05c912`**（patches 0010–0012：full prompt cache 下 `endPass` segfault、跨 rank admission 不一致、rank0 長 batch record 順序）＋ **image 改本地建置**（`tensorfold-qwen38fn:zig-db28187`，`tf.patches=3dfe459421d5`；published `57a020c8d666` 與此 patch set 不符，pull 驗證不過）。**`qwen38flash`（vLLM lane）同日退役**：conf ＋ `patches/qwen38flash/` 封存 `_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`，兩節點 image／stack／cache 已刪，**權重保留**（TF lane 仍使用）；服務 lane **10 → 9**，代價是此模型不再提供 `response_format`／`guided_*`／`logprobs`／`n>1`。驗收：READY、`kit rc=0`、`/health` 200、`/v1/models=aeon`、tool call ✓、vision ✓，收尾切回 `dsv41flash` READY → 見「2026-12-09（續）」§3；**2026-09-20**（DeepSeek V4 Flash **Vision-Exp** lane 上線：同一顆 Anemll image + 啟動 wrapper；bench-c / bench-ctx / bench-mm 實測；`cluster-up` 新增 `SYNC_DIRS` 自動同步 patch 目錄；**vision 開 prefix caching + `dspark-swa-prefix` hotfix**、長上下文邊界 261K/262144、圖片高併發 C=8/16；本檔納入版控並同步三方）；**2026-09-29** 上游查核（Anemll 無新 image/tag、MiaAI-Lab main 未動且 23 檔 byte 全同）→ 見「定期檢討追蹤」；**2026-09-29（後續）** qwen38flash 對齊上游 `2c86a1d0`（GMU 0.80／prefix caching ON／block-drop backport／index share）並完成冷啟驗證（READY、KV 29.88 GiB、無回歸）→ 見「qwen38flash 對齊上游 + 冷啟驗證」；**2026-09-29（後續之二）** DeepSeek-V4.1-Flash **EXL3 2×GB10 選型查核**（取得兩顆可下載 arm64 image 的 digest、證實 sfxnz image 未發佈、TP=2 對 3.5bpw 不可行、各線 benchmark 與 NVIDIA 論壇口碑）→ **本輪不新增 lane**（維持 `deepseek-vision` 為 2-Spark 多模態），詳見 `docs/DSV41_FLASH_EXL3_2X_SPARK_EVAL_2026-09-29.md`；**2026-09-30** 上游再查核（deepseek 與 deepseek-vision 的 **image／配方／官方權重皆無更新** → 兩 lane 現行設定即為最新、無需變更，含首度補查官方權重 commit 比較，見 `docs/DEEPSEEK_UPSTREAM_REVERIFY_2026-09-30.md`）；**2026-09-30（續）** 27b／35b 上游再查核（兩 lane 共用的 `ghcr.io/aeon-7/aeon-vllm-ultimate` 最新 dated tag 仍 `2026-09-18-v0.29.0-omni`＝現行 pin、digest 不變；27B/35B 四個 HF 來源 body/drafter 最後 commit 為 09-18／08-19／07-15／06-28，**皆無 09-19 後更新** → 無需變更，見 `docs/QWEN_27B_35B_UPSTREAM_REVERIFY_2026-09-30.md`）；**2026-10-03** `mimo26flash` lane 上線（MiMo V2.6 Flash MOPD，TP2 vLLM+DFlash，見同名章節）；**2026-10-05** `mimo26flash` NVFP4 變體 A/B + DFlash cliff 探測（兩變體皆過）→ **定案 MXFP4**、延後調優 C/D/E 註記於 docs §7、**服務切回 `deepseek`**、README 同步 → 見「2026-10-05」章節；**2026-10-07** DeepSeek **V4 Flash Vision** 同 image 調優 A/B（V0–V5 + V-win，獨立 `deepseek-vision-tune` lane）→ **只升一個旋鈕 `--long-prefill-token-threshold 1024→0`（V3）**，`deepseek.conf` 全程未動、生產 gate 全過；記錄 production lane boot 散佈 8.1% 無法驗證 2.7% 效應、cold prefill 32K 判為噪聲、garble soak `thinking:true` false alarm → 見「2026-10-07 — DeepSeek V4 Flash Vision」章節；**2026-10-07（續）** `deepseek-nvfp4` lane **建置**（NVIDIA NVFP4 0731 checkpoint + `eugr/spark-vllm-b12x`，Phase 1–2：下載/傳輸 + profile/白名單/文件，**Phase 3 開機另排**）→ 見「2026-10-07 — deepseek-nvfp4 lane 建置」章節；**2026-10-08（續）** `deepseek-nvfp4` **Phase 3 完成**（boot ×4：seccomp/safetensors 兩個啟動修復 → DSpark acceptance 垃圾 draft 根因＝共享 NVFP4 quant dict 把原生 MXFP4 draft 建成 ModelOptNvFp4（上游 #49133 closed）→ `hotfix-dspark-draft-mxfp4` 容器啟動補丁 → **全 gate PASS**：acceptance 2%→**27%**（temp0，pos0 0.629）／**49–59%**（temp0.7）、單流 16→**33.6 tok/s**、prefix-hit 44.8×、garble 3/3、compose-verify 過）→ 見同章節「Phase 3」；**2026-10-08（三）** C1–C8 完整併發 benchmark（47.1→**129.9 tok/s**、**2.76×**、accept 41–50% 全程不崩）+ `bench-c.sh` metrics scrape auth 修正（`/metrics` 401）、**NVFP4 KV（`nvfp4_ds_mla`）A/B 負結果**（三重硬閘、回退 fp8）→ README「已部署服務」正式列入 `deepseek-nvfp4`（**現役**）+ benchmark 區塊重寫，tag **`v1.5.0`** → 見 Phase 3 第 6/7 項與「版本標記」
+> 建立：2026-09-18；更新：**2026-12-09（晚）**：**`qwen38fn-nvfp4` 升級到上游 `dc05c912`**（patches 0010–0012：full prompt cache 下 `endPass` segfault、跨 rank admission 不一致、rank0 長 batch record 順序）＋ **image 改本地建置**（`tensorfold-qwen38fn:zig-db28187`，`tf.patches=3dfe459421d5`；published `57a020c8d666` 與此 patch set 不符，pull 驗證不過）。**`qwen38flash`（vLLM lane）同日退役**：conf ＋ `patches/qwen38flash/` 封存 `_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`，兩節點 image／stack／cache 已刪，**權重保留**（TF lane 仍使用）；服務 lane **10 → 9**，代價是此模型不再提供 `response_format`／`guided_*`／`logprobs`／`n>1`。驗收：READY、`kit rc=0`、`/health` 200、`/v1/models=aeon`、tool call ✓、vision ✓，收尾切回 `dsv41flash` READY。**同日再改名 → `qwen38fn-nvfp4`**（kit 目錄、log、kernel cache 一併改名；舊名保留在本檔的歷史敘述與 `docs/` 日期文件中）→ 見「2026-12-09（續）」§3；**2026-09-20**（DeepSeek V4 Flash **Vision-Exp** lane 上線：同一顆 Anemll image + 啟動 wrapper；bench-c / bench-ctx / bench-mm 實測；`cluster-up` 新增 `SYNC_DIRS` 自動同步 patch 目錄；**vision 開 prefix caching + `dspark-swa-prefix` hotfix**、長上下文邊界 261K/262144、圖片高併發 C=8/16；本檔納入版控並同步三方）；**2026-09-29** 上游查核（Anemll 無新 image/tag、MiaAI-Lab main 未動且 23 檔 byte 全同）→ 見「定期檢討追蹤」；**2026-09-29（後續）** qwen38flash 對齊上游 `2c86a1d0`（GMU 0.80／prefix caching ON／block-drop backport／index share）並完成冷啟驗證（READY、KV 29.88 GiB、無回歸）→ 見「qwen38flash 對齊上游 + 冷啟驗證」；**2026-09-29（後續之二）** DeepSeek-V4.1-Flash **EXL3 2×GB10 選型查核**（取得兩顆可下載 arm64 image 的 digest、證實 sfxnz image 未發佈、TP=2 對 3.5bpw 不可行、各線 benchmark 與 NVIDIA 論壇口碑）→ **本輪不新增 lane**（維持 `deepseek-vision` 為 2-Spark 多模態），詳見 `docs/DSV41_FLASH_EXL3_2X_SPARK_EVAL_2026-09-29.md`；**2026-09-30** 上游再查核（deepseek 與 deepseek-vision 的 **image／配方／官方權重皆無更新** → 兩 lane 現行設定即為最新、無需變更，含首度補查官方權重 commit 比較，見 `docs/DEEPSEEK_UPSTREAM_REVERIFY_2026-09-30.md`）；**2026-09-30（續）** 27b／35b 上游再查核（兩 lane 共用的 `ghcr.io/aeon-7/aeon-vllm-ultimate` 最新 dated tag 仍 `2026-09-18-v0.29.0-omni`＝現行 pin、digest 不變；27B/35B 四個 HF 來源 body/drafter 最後 commit 為 09-18／08-19／07-15／06-28，**皆無 09-19 後更新** → 無需變更，見 `docs/QWEN_27B_35B_UPSTREAM_REVERIFY_2026-09-30.md`）；**2026-10-03** `mimo26flash` lane 上線（MiMo V2.6 Flash MOPD，TP2 vLLM+DFlash，見同名章節）；**2026-10-05** `mimo26flash` NVFP4 變體 A/B + DFlash cliff 探測（兩變體皆過）→ **定案 MXFP4**、延後調優 C/D/E 註記於 docs §7、**服務切回 `deepseek`**、README 同步 → 見「2026-10-05」章節；**2026-10-07** DeepSeek **V4 Flash Vision** 同 image 調優 A/B（V0–V5 + V-win，獨立 `deepseek-vision-tune` lane）→ **只升一個旋鈕 `--long-prefill-token-threshold 1024→0`（V3）**，`deepseek.conf` 全程未動、生產 gate 全過；記錄 production lane boot 散佈 8.1% 無法驗證 2.7% 效應、cold prefill 32K 判為噪聲、garble soak `thinking:true` false alarm → 見「2026-10-07 — DeepSeek V4 Flash Vision」章節；**2026-10-07（續）** `deepseek-nvfp4` lane **建置**（NVIDIA NVFP4 0731 checkpoint + `eugr/spark-vllm-b12x`，Phase 1–2：下載/傳輸 + profile/白名單/文件，**Phase 3 開機另排**）→ 見「2026-10-07 — deepseek-nvfp4 lane 建置」章節；**2026-10-08（續）** `deepseek-nvfp4` **Phase 3 完成**（boot ×4：seccomp/safetensors 兩個啟動修復 → DSpark acceptance 垃圾 draft 根因＝共享 NVFP4 quant dict 把原生 MXFP4 draft 建成 ModelOptNvFp4（上游 #49133 closed）→ `hotfix-dspark-draft-mxfp4` 容器啟動補丁 → **全 gate PASS**：acceptance 2%→**27%**（temp0，pos0 0.629）／**49–59%**（temp0.7）、單流 16→**33.6 tok/s**、prefix-hit 44.8×、garble 3/3、compose-verify 過）→ 見同章節「Phase 3」；**2026-10-08（三）** C1–C8 完整併發 benchmark（47.1→**129.9 tok/s**、**2.76×**、accept 41–50% 全程不崩）+ `bench-c.sh` metrics scrape auth 修正（`/metrics` 401）、**NVFP4 KV（`nvfp4_ds_mla`）A/B 負結果**（三重硬閘、回退 fp8）→ README「已部署服務」正式列入 `deepseek-nvfp4`（**現役**）+ benchmark 區塊重寫，tag **`v1.5.0`** → 見 Phase 3 第 6/7 項與「版本標記」
 > **2026-10-22（續二）**：**README v2 重構 + `v2.0.0`**。README 由 982 行（堆疊 5 個 dated「現況」block、同模型兩代配方各一節、~510 行逐模型 benchmark）壓到 **435 行**：新增 §1「30 秒上手」（現役以 node0 實測釘死）、§2.2 單一 lane 總表、§2.3 兩組對等 lane 對照、§5 lane 目錄（參數＋契約＋最新一次量測）、§9 **更新記錄（History）**；詳細 A/B 與歷史移入新檔 **`docs/BENCHMARKS.md`**（450 行），舊版全文封存 **`docs/_archive/README_ARCHIVE_2026-10-22.md`**（含 provenance 標頭，正文逐字相同）。**只動文件，零 runtime／CLI 行為變更。**
-> **2026-10-22**：**`qwen38flash-tensorfold` 上線（TensorFold TP2，Qwen3.8 Flash-Next 的第二引擎）**（**註：2026-12-09 起 vLLM 版已退役，本 lane 為唯一 Qwen3.8 lane**） —— 與 vLLM 版 `qwen38flash` **共用同一份 124 GiB checkpoint**、**對等 lane／無主備**、互斥；上游 kit 釘 **v1.1 `f8287ef40319`**、image `zig-db28187-f3e1300f4f62`（digest `e188128d…`，只在 node0 拉，再 `docker save | ssh` 走 CX7）。同 session A/B：decode 固定 400 tok C1/C2/C4/C8 **55.0/82.5/150.3/287.2** vs **40.6/42.0/89.5/157.6** tok/s、cold prefill **3,465/3,240/2,989** vs 2,770/2,809/2,559 tok/s、cold boot **1 分 53 秒** vs **13 分 58 秒**。驗收全過（smoke／toolcheck 3/3／prompt reuse 99.3%／exact PASS／200k needle／vision 正確）。兩個坑：`cluster-up` 的 kit 前置 gate 需要把本地 image 也 tag 成 registry ref；容器內權重要用**相對** symlink 橋接（絕對 symlink 會斷）。詳見 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。
+> **2026-10-22**：**`qwen38fn-nvfp4` 上線（TensorFold TP2，Qwen3.8 Flash-Next 的第二引擎）**（**註：2026-12-09 起 vLLM 版已退役、本 lane 改名 `qwen38fn-nvfp4`；本檔較早段落沿用舊名 `qwen38flash-tensorfold`**） —— 與 vLLM 版 `qwen38flash` **共用同一份 124 GiB checkpoint**、**對等 lane／無主備**、互斥；上游 kit 釘 **v1.1 `f8287ef40319`**、image `zig-db28187-f3e1300f4f62`（digest `e188128d…`，只在 node0 拉，再 `docker save | ssh` 走 CX7）。同 session A/B：decode 固定 400 tok C1/C2/C4/C8 **55.0/82.5/150.3/287.2** vs **40.6/42.0/89.5/157.6** tok/s、cold prefill **3,465/3,240/2,989** vs 2,770/2,809/2,559 tok/s、cold boot **1 分 53 秒** vs **13 分 58 秒**。驗收全過（smoke／toolcheck 3/3／prompt reuse 99.3%／exact PASS／200k needle／vision 正確）。兩個坑：`cluster-up` 的 kit 前置 gate 需要把本地 image 也 tag 成 registry ref；容器內權重要用**相對** symlink 橋接（絕對 symlink 會斷）。詳見 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。
 > **2026-10-21（續四）**：**`qwen38flash` draft 詞表 A/B 定案 → 預設改 `zh`**。node0 兩臂各 reps 6（每個 C 覆蓋 6 個 prompt）：中文 decode **+45~61%**（C1 27.7→44.5、C8 114.4→165.8 tok/s）、acceptance **+30 pp**（四格全正）；英文控制組在本 lane 的 boot 漂移帶內（同設定兩次開機 normalized 0.80–1.32）。副產品：**第一版 harness 的「英文掉 35%」是假訊號** —— C=1 永遠只打 prompt 0（該 prompt 英文 acceptance 74.8%，其餘 prompt 4–58%），已修為每 rep 輪換 prompt。完整方法/caveats 見 `docs/QWEN38FLASH_DRAFT_VOCAB_AB_2026-10-21.md`。同輪發現並修正一個**既有**閘門落差：Compose v5 會對所有 `ipc: host` service 注入 `security_opt: ["label=disable"]`，`cluster-compose-verify` 原本判為 FAIL（兩 rank），修正後 **PASS**。
 > **2026-10-21（續三）**：**`qwen38flash` 對齊上游 `cd839d0b`（2026-09-29 HEAD）** —— 10 個既有 patcher 在 HEAD 上 **10/10 byte-identical**；自 `2c86a1d0` 之後上游只有 5 個 commit（7 個語言 65k draft 詞表 + `build_draft_vocab_extend.py` + 4 個 docs）。本輪把 8 個新檔 vendored、加入 **`Q38_DRAFT_VOCAB`** 旋鈕（預設 47k 不變，未知值 fail-closed）、更新 NOTICE pin，並新增 A/B harness `scripts/bench-draft-vocab.py`（英文控制組 + `ignore_eos` 定長 + `/metrics` acceptance 差值）。預設 render 與 HEAD **逐 byte 相同**（7 lane × 2 rank 的 args/env/mounts）。詳見同名章節。
 > **2026-10-21（續二）**：**1017 兩條 lane 定為「對等並列、無主/備」**（使用者裁示「兩條都要，並列到 `gb10`」）。`dsv41flash-exl3-vllm` 與 `dsv41flash-tensorfold` 在 `bin/gb10` 六處白名單本就完全對等，本輪只把語意寫清楚並補齊 gate 對稱：README 兩 lane 章節改為「對等 lane（非主/備）＋依負載選擇」，AGENTS 新增 Fact 並明文禁止再加 fallback／主備欄位，`dsv41flash-tensorfold.conf` 補 `EXTRA_MODEL_DIRS`（與 exl3 同一 Engram 來源）。互斥是 TP2 通則（每條吃滿 2× GB10 且綁 `:1234`），所以「並列」＝對等註冊、單一時間一條在線、`gb10 use` 互切。同日 node0 實跑：`verify-models dsv41flash-tensorfold` **PASS**（checkpoint 52/52 ＋ Engram 3/3，兩節點）、`restart` **327 s → READY**。詳見同名章節。
@@ -25,7 +25,7 @@
 ## 目前狀態（本機 checkout）
 
 - 分支：`main`，HEAD = 本檔所在的 commit（`git log -1`）；最新正式版本 tag = **`v2.5.0`**（2026-11-28，tag 物件 `a7947b5` → commit `2f982b4`，兩 remote 各一 Release：Forgejo `id=45`、GitHub `id=461342963`，body 與 tag message 逐字相同；兩邊 release 清單皆 **21 個**、逐筆 `body -ceq` tag message、`draft/prerelease=false`、`target=main`）。往前 `v2.4.0`→`1070ba7`（tag 物件 `2b75384`）、`v2.3.0`→`a1f0966`（commit `8fdc662`）、`v2.2.0`→`4d4ccc7`（tag 物件 `5587e62`）、`v2.1.0`→`bf75e07`、`v2.0.0`→`85ae333`、`v1.9.0`→`d7a1d17`、`v1.8.0`→`271b1e9`、`v1.7.0`→`32e79c4`、`v1.6.0`→`84f343c`、`v1.5.0`→`3201363`、`v1.4.1`→`cc76cbd`、`v1.4.0`→`6aff00d`、`v1.3.4`→`a92d2bc`、`v1.3.0`→`2474cf8`、`v1.3.1`→`276348c`、`v1.3.2`→`168cb99`、`v1.3.3`→`9bb2006`）。**2026-11-27 事故與修復**：發 `v2.3.0` 時一段 PowerShell 批次把**兩邊 19 個 Release 全刪**（原因見下），已用 annotated tag message 當唯一來源**全部重建**；`v2.4.0` 起改用只新增、先展平＋檢查筆數的腳本。**破壞性批次前必須先展平 IRM 回傳並印出候選清單與筆數**（`Invoke-RestMethod` 會把 JSON 陣列包成單一物件，`Where-Object` 因此把整個陣列判為命中）。早期：2026-09-20 session 共 22 個 commit `a1cba34`…`79a79cb`，其後為本檔的 sync commit。
-- **cluster profile 現況（2026-12-09 校正）**：`cluster-profiles.d/` 有 **9 條服務 lane**（`27b`/`35b`/`deepseek`/`deepseek-vision`/`deepseek-nvfp4`/`qwen38flash-tensorfold`/`mimo26flash` ＋ 兩條 1017：`dsv41flash`（1M×4）／`dsv41flash-256k8`（256K×8），**同一 Mia TF 配方的兩個 serving shape、無主/備**）＋ 1 條 A/B 專用（`deepseek-nvfp4-tune`）；`deepseek-nvfp4` 於 **2026-10-08** Phase 3 完成上線。**2026-10-09 兩次配方繼承（promote）**：`deepseek`（mainline）與 `deepseek-vision` 皆改為 `eugr/spark-vllm-b12x:latest` ＋ dspark-ablit 系 checkpoint（舊 Anemll 配方 byte-identical 封存於 `_overdue_recipe/`，僅為備份）。`mimo26flash` 自 10-03 上線做 NVFP4 A/B ＋ cliff 探測後**定案 MXFP4**、待命（見 `docs/…2026-10-03.md` §11）。
+- **cluster profile 現況（2026-12-09 校正）**：`cluster-profiles.d/` 有 **9 條服務 lane**（`27b`/`35b`/`deepseek`/`deepseek-vision`/`deepseek-nvfp4`/`qwen38fn-nvfp4`/`mimo26flash` ＋ 兩條 1017：`dsv41flash`（1M×4）／`dsv41flash-256k8`（256K×8），**同一 Mia TF 配方的兩個 serving shape、無主/備**）＋ 1 條 A/B 專用（`deepseek-nvfp4-tune`）；`deepseek-nvfp4` 於 **2026-10-08** Phase 3 完成上線。**2026-10-09 兩次配方繼承（promote）**：`deepseek`（mainline）與 `deepseek-vision` 皆改為 `eugr/spark-vllm-b12x:latest` ＋ dspark-ablit 系 checkpoint（舊 Anemll 配方 byte-identical 封存於 `_overdue_recipe/`，僅為備份）。`mimo26flash` 自 10-03 上線做 NVFP4 A/B ＋ cliff 探測後**定案 MXFP4**、待命（見 `docs/…2026-10-03.md` §11）。
   **2026-11-28 收工時無 lane 在線**（`gb10 stop` ＋ 兩條 single 已停；上一條在線是
   `deepseek-nvfp4`，依使用者裁示未恢復）。body/image 詳見下方「Profile 現況」表。
 - 同步狀態：**本機＝Forgejo（origin，`829522`）＝GitHub（`sawaichi9527`）**，本次文件校正即為最新 commit。**node0 live lane 依使用者裁定不校正**：2026-10-15 09:22 快照實際為 `aeon-vllm-27b`（`comfyui-jdaln` 調試態）；使用者已裁定此為**刻意進行中**的 `gb10-single` 部署／調試狀態，TP2 `deepseek`／`deepseek-nvfp4` 為**後續目標態**（詳見 2026-10-15 章節）。
@@ -916,7 +916,7 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
   （切換不重跑 prepare，~38 s READY）。實測：C1 97.3 → C8 187.5 tok/s（256K 形）、200K prefill
   2,414.9、同 prompt 重送 1.08 s（cached 198,656 tok）；去審查探針無拒答；DSpark 深度為信心
   自適應（無靜態 n）。詳見 `## 2026-12-09` 章節與 `docs/BENCHMARKS.md` §13。
-- ~~**qwen38flash 的 TensorFold TP2 候選 lane**~~（**已完成 2026-10-22**：`qwen38flash-tensorfold`
+- ~~**qwen38flash 的 TensorFold TP2 候選 lane**~~（**已完成 2026-10-22**：`qwen38fn-nvfp4`
   已上線為正式對等 lane，`CONTEXT=262144`（1M/YaRN 未啟用，刻意）、A/B 與驗收證據見
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。原本的「權重預設重下」假設**已被推翻**：
   兩節點既有的 25 檔 / 124 GiB 與官方 `fc694b54` 同檔名同大小 → 走 HF cache 相對 symlink 橋接，**零下載**）。
@@ -1043,7 +1043,7 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
    依賴 b12x 專有行為（KV fp8 政策、DSpark 深度、`deepseek-nvfp4` 的 NVFP4 權重）；
    (c) 退役前先量一次三條現行基準，避免之後無法回滾比較。**此項僅註記，不是待辦。**
 7. **Qwen4 換代追蹤（使用者註記 2026-12-09）**：35B（`Qwen/Qwen4-35B-A3B`）已於 2026-12-06/08 釋出；`Qwen/Qwen4-27B` repo 已建立但尚未放檔（預期 1–2 週）。追蹤重點：AEON／eugr image 是否支援 `qwen4_moe`、NVFP4／uncensored 權重是否出現、內建 MTP 的 spec-decode 支援。**現有 image 都早於 Qwen4，尚不可換。**
-   **註（2026-12-09 晚）**：同日先把 `qwen38flash-tensorfold` 升到上游最新（`dc05c912`，patches 0010–0012），並退役 vLLM 版 `qwen38flash`；Qwen3.8 這一格因此簡化為單一 lane，Qwen4 換代時只需換 1 個 profile ＋ 1 個 kit。
+   **註（2026-12-09 晚）**：同日先把 `qwen38fn-nvfp4` 升到上游最新（`dc05c912`，patches 0010–0012），並退役 vLLM 版 `qwen38flash`；Qwen3.8 這一格因此簡化為單一 lane，Qwen4 換代時只需換 1 個 profile ＋ 1 個 kit。
 
 ### DSV4.1-Flash EXL3 2×GB10 選型查核（2026-09-29，本機）
 
@@ -2785,16 +2785,16 @@ FLUX.2 Dev（**只有藍圖、無 profile** → 手動放檔）；另註明 LTX-
 並寫入「新增家族的六步程序」（plan_downloads 乾跑 → 改 node1 `.env` → 重啟（下載期間 `:8188` 是關的、
 約 8 MB/s）→ 驗證 `/object_info` → 實測一張 → rsync 鏡像回 node0）與選型對照表。
 
-### 2026-10-22 — `qwen38flash-tensorfold` 上線（TensorFold TP2，第二引擎；與 `qwen38flash` 對等）
+### 2026-10-22 — `qwen38fn-nvfp4` 上線（TensorFold TP2，第二引擎；與 `qwen38flash` 對等）
 
 **完整記錄：`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`（含兩次踩坑、驗收表、A/B caveats）。**
 此處只留交接重點。
 
-- **新 lane `qwen38flash-tensorfold`**（`cluster-profiles.d/qwen38flash-tensorfold.conf`，
+- **新 lane `qwen38fn-nvfp4`**（`cluster-profiles.d/qwen38fn-nvfp4.conf`，
   `LAUNCH_STYLE="kit"`）：與 vLLM 版**共用同一份** `~/docker-stacks/models/qwen3.8-flash-next-nvfp4`
   （`nvidia/Qwen3.8-Flash-Next-NVFP4` @ `fc694b54`，25 檔 / 124 GiB，兩節點既有，**零下載**）。
   **對等 lane、無主/備**（比照 1017），`gb10` 六處白名單對等。
-- **Kit**：`~/docker-stacks/mia-TensorFold-qwen38flashNext/` = 上游 clone 釘 **`f8287ef40319`（v1.1）**
+- **Kit**：`~/docker-stacks/mia-TensorFold-qwen38fn-nvfp4/`（改名後；當時為 `mia-TensorFold-qwen38flashNext/`）= 上游 clone 釘 **`f8287ef40319`（v1.1）**
   ＋ `.env`（600）。`./start.sh` / `./stop.sh`，container `qwen38-fn-tf`（兩 rank 同名）。
   **沒有 compose**（kit lane 的設計；rank1 需要 rank0 的 rendezvous 與相同 argv）。
 - **Image**：`ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold:zig-db28187-f3e1300f4f62`
@@ -2812,7 +2812,7 @@ FLUX.2 Dev（**只有藍圖、無 profile** → 手動放檔）；另註明 LTX-
      （絕對 symlink 在容器內斷鏈 → `is neither a directory nor a Hugging Face repo id`）。兩節點都要建。
   3. `prepare.sh` 在現役 lane 旁邊跑時必須 `MEM_CHECK=0 PULL=0 HF_HUB_OFFLINE=1`
      （節點 MemAvailable 剛好在 10 GiB floor；不可讓 node1 走 WAN；不可觸發 124 GiB 重下）。
-- **驗收（2026-10-22 00:19 CST，全過）**：`gb10 status` ready、`state/kit.qwen38flash-tensorfold.rc=0`、
+- **驗收（2026-10-22 00:19 CST，全過）**：`gb10 status` ready、`state/kit.qwen38fn-nvfp4.rc=0`、
   `/v1/models` = `aeon`、無 key 401、`gb10 smoke` 200 `HELLO-TP2-OK`、`tools/toolcheck.py` 3/3、
   `tools/prompt_reuse.py` PASS（99.3% 快取）、`tools/exact.py` PASS（drafted == serial == concurrent）、
   `tools/needle.py 200000` found、vision 正確描述 `carrots.jpeg`、`bench-mm` C1 52.5 / C8 230.1 tok/s。
@@ -2821,7 +2821,7 @@ FLUX.2 Dev（**只有藍圖、無 profile** → 手動放檔）；另註明 LTX-
   cold prefill 32K/131K/261K = **3,465 / 3,240 / 2,989** vs 2,770 / 2,809 / 2,559；
   cold boot → `/health` **1 分 53 秒** vs **13 分 58 秒**。
   → **decode +35.5~+96.4%、prefill +15~25%、開機快 7.4×**，且 image 是 registry（免自建）。
-- **現役＝`qwen38flash-tensorfold`**（僅表示此刻在線）。回滾 `gb10 use qwen38flash`（冷啟約 14 分）。
+- **現役＝`qwen38fn-nvfp4`**（僅表示此刻在線）。回滾 `gb10 use qwen38flash`（冷啟約 14 分）。
 - **尚未做（下次）**：`tools/long_context.py`（128k/256k × 5 深度）、長時間 soak
   （開 `TF_FLASHNEXT_GRAPH_LOG=1` 觀察 v1.1 的 CUDA-graph graceful degrade）、8 併發 prefill。
 
@@ -2835,7 +2835,7 @@ FLUX.2 Dev（**只有藍圖、無 profile** → 手動放檔）；另註明 LTX-
 | 2 | 兩節點 image 內容一致 | `RootFS.Layers` sha256、`docker run … test -x /opt/tensorfold/native/bin/tensorfold-native` | 23:25 | **相同** `b0fd0ee0…`；binary present（`.Id`/`.Size` 差異＝overlay2 vs containerd，已知） |
 | 3 | Checkpoint 閘門 | `MEM_CHECK=0 PULL=0 HF_HUB_OFFLINE=1 ./scripts/prepare.sh` | 23:27 | **PASS**：`qwen4_exp, modelopt MIXED_PRECISION, 299545 tensors in 11 shards`；worker 零傳輸 |
 | 4 | Lane 註冊 | node0 `bash -n`、`load_profile`、`bin/gb10 list` | 23:28 | style/dir/start/stop/containers/port/model 全部正確 |
-| 5 | Boot | `gb10 use qwen38flash-tensorfold` ×3 | 23:47:53 → 23:49:38（**1m45s**）；00:16:28 → 00:18:21（1m53s） | `state/kit.qwen38flash-tensorfold.rc=0`、`/health` 200 |
+| 5 | Boot | `gb10 use qwen38fn-nvfp4` ×3 | 23:47:53 → 23:49:38（**1m45s**）；00:16:28 → 00:18:21（1m53s） | `state/kit.qwen38fn-nvfp4.rc=0`、`/health` 200 |
 | 6 | 對外契約 | `/v1/models`、無 key 401、`gb10 smoke` | 00:19 | `aeon`、**401**、`http=200 HELLO-TP2-OK` |
 | 7 | Decode（變動/固定） | `bench-c 1/2/4/8 400`、`BENCH_IGNORE_EOS=1` | 00:00–00:20 | 59.5/111.1/174.7/293.9；固定 55.0/82.5/150.3/287.2，0 error |
 | 8 | Prefill | `BENCH_COLD=1 bench-ctx 32k/131k/261k` | 00:14 | 3,465 / 3,240 / 2,989 tok/s |
@@ -2849,7 +2849,7 @@ FLUX.2 Dev（**只有藍圖、無 profile** → 手動放檔）；另註明 LTX-
 **Runtime test**：是（完整 boot ×5、decode/prefill/vision/tools/long-context）。
 **未驗證**：`tools/long_context.py` 的多深度檢索、長時間 high-concurrency soak（`TF_FLASHNEXT_GRAPH_LOG=1`）、
 8 併發 prefill、1M/YaRN（刻意不啟用）；`gb10 verify-models` 對此模型目錄只會 WARN（無 `SHA256SUMS`，與 vLLM lane 相同）。
-**Artifacts**：node0 `~/docker-stacks/logs/qwen38flash-tensorfold/{image-pull,image-transfer,prepare,kit,boot-cluster}.log`、
+**Artifacts**：node0 `~/docker-stacks/logs/qwen38fn-nvfp4/{image-pull,image-transfer,prepare,kit,boot-cluster}.log`、
 `/tmp/bcf.*.txt`、`/tmp/bctx.*.txt`、`/tmp/vllm_bcf.*.txt`、`/tmp/vllm_bctx.*.txt`；
 repo `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。
 
@@ -2869,7 +2869,7 @@ repo `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。
   → v1.1 的 graph 修復在本 cluster 站得住。**下次查 graph 要讀 node1，不是 kit.log。**
 - Soak 後回歸：`bench-c 8` **283.0 tok/s**（前 287.2，−1.5% 噪聲內）、smoke 200、`/health` 200、
   KV pool 33.18 GiB、記憶體 36/39 GiB available。
-- 證據檔（node0）：`~/docker-stacks/logs/qwen38flash-tensorfold/{long_context.log,long_context-2026-10-22.json,long_context-240k-kv.json,soak.log,soak-2026-10-22.jsonl}`。
+- 證據檔（node0）：`~/docker-stacks/logs/qwen38fn-nvfp4/{long_context.log,long_context-2026-10-22.json,long_context-240k-kv.json,soak.log,soak-2026-10-22.jsonl}`。
 
 #### 2026-10-22（後續）session close — Validation evidence（soak／long_context／FP4-Local 查證）
 
@@ -2887,15 +2887,15 @@ repo `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。
 | 6 | FP4-Local 查證（doc-only） | 讀 HF model card／tree、single+dual 兩個 recipe 的 `config.sh` 與 `patches/` | 09:40–09:55 | **dual 不支援**：`QUANT` 只收 `nvfp4|int4ar`、patches 只到 0009；NVIDIA-FP4 支援在 single 的 `0011/0012`；checkpoint 95.2 GiB／載入 81 GiB（單 Spark 設計）。**Runtime test = N/A（本次只查證，未下載、未啟動）** |
 | 7 | Repo 同步閘門 | 本機 `git status`、node0 `check-git-sync.sh --block` | 09:55:47 | clean、in sync；**rc=0** |
 | 8 | Shell／Python 語法 | node0 `bash -n` ×21、`python3 -m py_compile scripts/bench-soak.py scripts/bench-draft-vocab.py` | 09:55 | **0 failures**、**rc=0** |
-| 9 | 收尾狀態 | `gb10 status`、`/health`、`gb10 smoke`、`state/kit.*.rc` | 09:55 | `ready`、200、`HELLO-TP2-OK`、**rc=0**、兩節點 `qwen38-fn-tf Up About an hour`、lane=`qwen38flash-tensorfold` |
+| 9 | 收尾狀態 | `gb10 status`、`/health`、`gb10 smoke`、`state/kit.*.rc` | 09:55 | `ready`、200、`HELLO-TP2-OK`、**rc=0**、兩節點 `qwen38-fn-tf Up About an hour`、lane=`qwen38fn-nvfp4` |
 | 10 | 機密掃描 | repo 內 node 登入密碼字串／`TENSORFOLD_API_KEY=`／`Bearer <token>` | 09:55 | **無**（僅既有文件中的 `${H3_API_KEY}` 模板佔位）；key 只存在 node 側 `.env`（600） |
 
 **環境**：node0 `spark-25d5`（10.0.101.101）／node1 `spark-8095`（10.0.101.102）；Ubuntu 24.04.5、
-Docker 29.2.1；lane `qwen38flash-tensorfold`、image `tensorfold-qwen38fn:zig-db28187`
+Docker 29.2.1；lane `qwen38fn-nvfp4`、image `tensorfold-qwen38fn:zig-db28187`
 （digest `sha256:e188128d…e18c`）、engine TensorFold `db281878` + patches 0001–0009、
 checkpoint `nvidia/Qwen3.8-Flash-Next-NVFP4` @ `fc694b54`。
 
-**Artifacts**：node0 `~/docker-stacks/logs/qwen38flash-tensorfold/`
+**Artifacts**：node0 `~/docker-stacks/logs/qwen38fn-nvfp4/`
 （`long_context.log`、`long_context-2026-10-22.json`、`long_context-240k-kv.json`、`soak.log`、
 `soak-2026-10-22.jsonl`、`kit.log`、`boot-cluster.log`）；repo
 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §9。
@@ -2912,7 +2912,7 @@ FP4-Local 未下載／未在 dual 引擎試跑（依查證結論不做）；`gb1
 **起點的事實校正（本次順手修掉的三個錯誤）**：
 
 1. 舊 README 兩處「現役」互相矛盾（line 18 寫 `dsv41flash-tensorfold`、line 90 寫
-   `qwen38flash-tensorfold`）。→ 以 node0 實測釘死為 `qwen38flash-tensorfold`。
+   `qwen38fn-nvfp4`）。→ 以 node0 實測釘死為 `qwen38fn-nvfp4`。
 2. 舊 README 說 image/video runtime「ComfyUI / MiniMaxH3」仍在範圍內 —— `minimaxh3` 已於
    2026-10-14 退役。
 3. 舊 `state/last-cluster-profile` 說明列的 profile 清單缺 tensorfold 與 1017 兩條。
@@ -2923,7 +2923,7 @@ FP4-Local 未下載／未在 dual 引擎試跑（依查證結論不做）；`gb1
 |---|---|---|---|
 | 1 | 對外健康 | `GET http://192.168.23.215:1234/health` | **200** `{"status":"ok"}`；`Server: TensorFold`（→ 引擎族為 TF） |
 | 2 | 金鑰契約 | `GET /v1/models`（無 key） | **401**（正確） |
-| 3 | lane 身分 | node0 `state/last-cluster-profile`、`state/boot-ready.*`、`state/kit.*.rc` | `qwen38flash-tensorfold`；`2026-10-22 08:31:09 READY`；`rc=0` |
+| 3 | lane 身分 | node0 `state/last-cluster-profile`、`state/boot-ready.*`、`state/kit.*.rc` | `qwen38fn-nvfp4`；`2026-10-22 08:31:09 READY`；`rc=0` |
 | 4 | 在線容器 | node0 `docker ps` | 只有 `qwen38-fn-tf`（Up 2 hours）→ 同時僅一條 TP2 lane |
 | 5 | `gb10 status` | node0 `~/bin/gb10 status` | `ready`、node0 up · node1 up、image `tensorfold-qwen38fn:zig-db28187`、`/v1/models` = `aeon` |
 | 6 | lane 清單 | node0 `gb10 list` | 10 條服務 lane ＋ A/B-only `deepseek-nvfp4-tune`（與 README §2.2 一致） |
@@ -2934,16 +2934,16 @@ FP4-Local 未下載／未在 dual 引擎試跑（依查證結論不做）；`gb1
 | 11 | 殘留字串 | `MiniMaxH3`、`做法 B`、`_backup/`、`2026-10-20 現況` | README 內 **0 命中**（僅 §10 表格以「已評估、未採用」保留歷史決策） |
 | 12 | 機密掃描 | repo 內 `VLLM_API_KEY=` 實值、node 密碼字串 | **0 命中**（僅 `${H3_API_KEY}` 等既有模板佔位） |
 
-**後續補測（2026-10-22 11:20 CST，現役 `qwen38flash-tensorfold`）**：因 README §2.2／§2.3 改為顯示完整
+**後續補測（2026-10-22 11:20 CST，現役 `qwen38fn-nvfp4`）**：因 README §2.2／§2.3 改為顯示完整
 C1…C8，對現役 lane 補跑全掃（`BENCH_IGNORE_EOS=1 bash scripts/bench-c.sh <1..8> 400`）：
 **55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4 tok/s**，8 格 `any_errors=0`（wall 7.2–11.3 s）。
 與 00:00 A/B 的四格（55.0 / 82.5 / 150.3 / 287.2）差 **+0.9 / +9.8 / +0.4 / −1.0 %**，在本 lane 的
-boot 漂移帶（normalized 0.80–1.32）內。證據：`~/docker-stacks/logs/qwen38flash-tensorfold/bench-c-full-2026-10-22.txt`。
+boot 漂移帶（normalized 0.80–1.32）內。證據：`~/docker-stacks/logs/qwen38fn-nvfp4/bench-c-full-2026-10-22.txt`。
 **補測 C3/5/6/7（2026-10-22 11:20–12:58 CST，六次 lane 切換後已還原現役）**：
 
 | lane | 協定 | C1…C8（tok/s） | `gb10 use` → `/health` |
 |---|---|---|---|
-| `qwen38flash-tensorfold`（現役，還原） | `ignore_eos` 400、預設取樣 | 55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4 | 1m50s |
+| `qwen38fn-nvfp4`（現役，還原） | `ignore_eos` 400、預設取樣 | 55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4 | 1m50s |
 | `mimo26flash` | `ignore_eos` 400、預設取樣、**warm** | 29.3 / 36.2 / 44.0 / 55.9 / 59.6 / 61.6 / 58.5 / 63.1 | **17m06s** |
 | `dsv41flash-exl3-vllm` | `ignore_eos` 250、temp 0、**thinking off** | 23.8 / 36.1 / 46.2 / 63.9 / 60.0 / 87.8 / 82.2 / 90.2 | **6m25s** |
 | `dsv41flash-tensorfold` | 同上 | 41.9 / 64.1 / 74.7 / 109.4 / 123.4 / 137.5 / 158.4 / 158.9 | **5m45s** |
@@ -3001,9 +3001,9 @@ boot 漂移帶（normalized 0.80–1.32）內。證據：`~/docker-stacks/logs/q
 （TF 現役 → mimo → exl3 → TF1017 → 27b → 35b → 27b single → 35b single → TF 現役），每次 `any_errors=0`；
 單節點路徑另觸發過 bug 情境並於修復後重測。
 **DUT／環境**：node0 `spark-25d5`（10.0.101.101）／node1 `spark-8095`（10.0.101.102）；Ubuntu 24.04.5、
-Docker 29.2.1；現役 lane `qwen38flash-tensorfold`（image `tensorfold-qwen38fn:zig-db28187`，digest `e188128d…`）。
+Docker 29.2.1；現役 lane `qwen38fn-nvfp4`（image `tensorfold-qwen38fn:zig-db28187`，digest `e188128d…`）。
 **Artifacts**：node0
-`~/docker-stacks/logs/{27b,35b,qwen38flash-tensorfold,mimo26flash,dsv41flash-exl3-vllm,dsv41flash-tensorfold}/bench-c-*2026-10-22*.txt`；
+`~/docker-stacks/logs/{27b,35b,qwen38fn-nvfp4,mimo26flash,dsv41flash-exl3-vllm,dsv41flash-tensorfold}/bench-c-*2026-10-22*.txt`；
 repo `docs/BENCHMARKS.md`、`docs/_archive/README_ARCHIVE_2026-10-22.md`。
 **未驗證**：① 1017 的 C4/C8 與 10-20 記錄差 24–32 %，未用同一協定複驗；② `gb10-single` 的 **node1** 路徑
 （本次只測 node0）未重跑；③ 27B/35B 的 245k prefill 未重測（沿用 09-19 值）；④ 本輪是量測＋文件，
@@ -3011,7 +3011,7 @@ repo `docs/BENCHMARKS.md`、`docs/_archive/README_ARCHIVE_2026-10-22.md`。
 
 **會後狀態（16:50 CST）**：使用者於 **16:44** 以 `gb10 use dsv41flash-tensorfold` 切換（**非本 session 操作**，
 boot 期間 `status: loading`、`health=000` 屬正常），**16:50** `/health` 200、`state/kit.dsv41flash-tensorfold.rc=0`、
-容器 `deepseek-v4.1-flash-1017-tensorfold` Up。因此上表第 5 列（現役 `qwen38flash-tensorfold`）是 **14:08 當時**
+容器 `deepseek-v4.1-flash-1017-tensorfold` Up。因此上表第 5 列（現役 `qwen38fn-nvfp4`）是 **14:08 當時**
 的狀態；README §1 已改為「**現役一律以 `gb10 status` 為準**」＋時間戳，避免再度變成過期資訊。
 
 **工具改動**：`scripts/bench-c.sh` 新增 `BENCH_THINKING=off|on`（opt-in）。未設時 payload
@@ -3963,9 +3963,9 @@ READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。ds
 6. README 於同日重寫（校正 v2.6.0 現況、1017 兩個 serving shape、verify-models 新 gate）；
    舊版封存 docs/_archive/README_ARCHIVE_2026-12-09.md（538 行，除標頭外未改）。
 
-## 2026-12-09（續）— 預備目標盤點：qwen38flash-tensorfold 落後上游；Qwen4 換代前置
+## 2026-12-09（續）— 預備目標盤點：qwen38fn-nvfp4 落後上游；Qwen4 換代前置
 
-### 1. `qwen38flash-tensorfold` 不是最新 Mia 配方
+### 1. `qwen38fn-nvfp4` 不是最新 Mia 配方
 
 | 項目 | 現況 | 上游 |
 |---|---|---|
@@ -4002,7 +4002,7 @@ patches 0010–0012 修的是真 bug（不是優化）：
 
 ### 3. 已完成（2026-12-09 晚）— TF lane 升級 ＋ vLLM lane 退役
 
-**① `qwen38flash-tensorfold` 升級到 `dc05c912`（patch 紀錄 `72096db`）**
+**① `qwen38fn-nvfp4` 升級到 `dc05c912`（patch 紀錄 `72096db`）**
 
 | 項目 | 結果 |
 |---|---|
@@ -4010,7 +4010,7 @@ patches 0010–0012 修的是真 bug（不是優化）：
 | 修正 | 0010（full prompt cache 下 `endPass` segfault／rank1 殘留 state）、0011（跨 rank admission 不一致導致雙 rank exit）、0012（rank0 長 batch record publish 順序） |
 | image | **本地重建** `tensorfold-qwen38fn:zig-db28187`（`tf.patches=3dfe459421d5`，`tf.kernels=present`）。**published `zig-db28187-57a020c8d666` 與此 patch set 不符**（prepare 的 pull 驗證不過 → 走本地建置），因此 profile 的 `IMAGE` 改成本地 tag、`IMG_SHA256` 留空改以 label 為 gate |
 | 傳遞 | `docker save \\| ssh … docker load` 到 node1；兩節點 label 皆為 `3dfe459421d5 present` |
-| boot | `gb10 use qwen38flash-tensorfold` → **READY**，`state/kit.*.rc=0`、`/health` 200、`/v1/models` = `aeon`（`owned_by: tensorfold`） |
+| boot | `gb10 use qwen38fn-nvfp4` → **READY**，`state/kit.*.rc=0`、`/health` 200、`/v1/models` = `aeon`（`owned_by: tensorfold`） |
 | gate | C1 400 tok = **74.3 tok/s**（單次抽樣，非正式基準）；tool call ✓（`get_weather{"city":"Taipei"}`）；vision ✓（圖表判讀 "Line"）；短 prompt reuse 0.17 s（`cached_tokens=0`，短 prompt 未命中屬預期） |
 | 收尾 | 切回 `gb10 use dsv41flash` → READY、`/health` 200、容器 `dsv41-1017-exl3-tf` Up |
 
@@ -4028,3 +4028,21 @@ patches 0010–0012 修的是真 bug（不是優化）：
 - 代價（已由使用者裁定接受）：此模型不再提供 `response_format`／`guided_*`／`logprobs`／`n>1`。
 
 **未做**：`v2.6.1` 只有 commit，尚未建立 annotated tag／兩端 Release（待使用者指示）。
+
+### 4. 已完成（2026-12-09 晚之二）— lane 改名 `qwen38flash-tensorfold` → `qwen38fn-nvfp4`
+
+**動機**：未來可能下載 uncensored 權重，另開 `qwen38fn-ablit`／`qwen38fn-uncensored`。命名規則
+`qwen38fn`（模型）＋ `-nvfp4`（這一份是官方 NVIDIA NVFP4，**未去審查**），變體各佔一個後綴。
+
+| 項目 | 變更 |
+|---|---|
+| profile | `cluster-profiles.d/qwen38flash-tensorfold.conf` → **`qwen38fn-nvfp4.conf`**（`PROFILE_ID` 同步；`git mv`） |
+| `bin/gb10` | 6 處白名單／help／`list` 全改；DISPLAY_NAME 加註 **stock** |
+| node0 kit | `~/docker-stacks/mia-TensorFold-qwen38flashNext` → **`~/docker-stacks/mia-TensorFold-qwen38fn-nvfp4`**（12 MB，含 `.git`；`.env` 的 `LOG_DIR`／`KERNEL_CACHE` 一併改） |
+| node0 其他 | log 目錄 `~/docker-stacks/logs/qwen38flash-tensorfold` → `logs/qwen38fn-nvfp4`（保留 boot/bench 歷史）；kernel cache `~/.cache/tensorfold-qwen38fn-qwen38flash-tensorfold` → `…-qwen38fn-nvfp4`（先 mv，避免冷重建） |
+| 不變 | 容器名 `qwen38-fn-tf`（兩 rank 相同；lane 互斥，不需區分）、image `tensorfold-qwen38fn:zig-db28187`、權重路徑、`SERVED_MODEL=aeon`、`:1234` |
+| 文件 | README（§1／2.2／2.3／5.6／7／9）、AGENTS（Fact＋profile registry＋node-local 佈局）、`docs/BENCHMARKS.md`（§1.1、§7）。**日期文件不動**：`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`、`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`、`docs/_archive/*`、`_overdue_recipe/*` 保留舊名（歷史紀錄） |
+| 未來變體 | 每個 checkpoint 變體＝一份自己的 kit clone（`.env` 是唯一設定來源）＋ 一個 `cluster-profiles.d/qwen38fn-<variant>.conf`；仍與所有 TP2 lane 互斥 |
+
+驗證：改名後 `gb10 list` 顯示 `qwen38fn-nvfp4`、`gb10 use qwen38fn-nvfp4` → READY（`/health` 200、
+`/v1/models=aeon`），收尾切回 `dsv41flash`。

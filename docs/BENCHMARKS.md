@@ -57,7 +57,7 @@ A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
 | `deepseek` | 2026-11-05（image bump） | §3.2、**§12** | `docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/deepseek-b12x-recipe-ab-2026-10-09/`（舊 image）＋ §12（新 image） |
 | `deepseek-vision` | 2026-11-05（image bump） | §4、**§12** | `docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/vision-b12x-recipe-ab-2026-10-09/`（舊）＋ §12 |
 | `deepseek-nvfp4` | 2026-11-05（image bump） | §5、**§12** | `docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md`、`docs/evidence/nvfp4-ab-2026-10-08/`（舊）＋ §12 |
-| `qwen38flash-tensorfold` | 2026-10-22 | §7 | `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` |
+| `qwen38fn-nvfp4`（原名 `qwen38flash-tensorfold`） | 2026-10-22 | §7 | `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` |
 | `mimo26flash` | 2026-10-22（warm 補測） | §8 | `docs/MIMO26FLASH_TP2_2026-10-03.md` |
 | **`dsv41flash` / `dsv41flash-256k8`** | **2026-12-09** | **§13** | 本檔 §13（C1–C8 全掃、200K prefill、快取、DSpark 深度 A/B） |
 
@@ -66,14 +66,14 @@ A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
 | 項目 | 量測日期 | 本檔章節 | 說明 |
 |---|---|---|---|
 | `dsv41flash-exl3-vllm` / `dsv41flash-tensorfold` | 2026-10-20／21 | §9 | **2026-12-09 退役**（vLLM kit／Python TF 0.6.0），由 §13 取代 |
-| `qwen38flash`（vLLM） | 2026-10-21 | §6 | **2026-12-09 退役**，由 `qwen38flash-tensorfold`（§7）承接 |
+| `qwen38flash`（vLLM） | 2026-10-21 | §6 | **2026-12-09 退役**，由 `qwen38fn-nvfp4`（§7）承接 |
 | `deepseek` 舊配方（官方 fp8 ＋ Anemll） | 2026-10-06／07 | §3.1 | 2026-10-09 配方繼承，封存 `_overdue_recipe/` |
 | `27b` / `35b` 首發、`mimo26flash` 首發 | 2026-09-19／10-03 | §2.2、§8.2 | 協定不同（2048 tok／非定長），不可與現行互比 |
 | 已評估、未採用（DSV4.1-Flash EXL3 等） | 2026-09-29 | §10 | 選型記錄 |
 | 證據檔位置總表 | — | §11 | JSONL／log 路徑 |
 
 **量測覆蓋範圍**：9 條現行服務 lane ＋ 27B/35B 單節點都有完整 C1–C8（2026-10-22 補測；§2.1、§2.2）。
-**四種協定不可互比**：① `27b`/`35b`/`qwen38flash-tensorfold`/`mimo26flash` = `ignore_eos`
+**四種協定不可互比**：① `27b`/`35b`/`qwen38fn-nvfp4`/`mimo26flash` = `ignore_eos`
 400 tok、預設取樣；② **現行 1017（§13）** = 固定 200 tok、temp 0、thinking off；③ 退役 1017（§9）=
 `ignore_eos` 250 tok、temp 0；④ 2026-09-19 舊記錄 = 2048 tok、非定長。
 
@@ -474,7 +474,7 @@ node0 兩臂各 `--reps 6`（每個 C 覆蓋 6 個 prompt，避免 C=1 永遠只
 
 ---
 
-## 7. `qwen38flash-tensorfold` — 同一 checkpoint，TensorFold 引擎（2026-10-22）
+## 7. `qwen38fn-nvfp4`（原 `qwen38flash-tensorfold`）— 同一 checkpoint，TensorFold 引擎（2026-10-22）
 
 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。
 
@@ -486,11 +486,11 @@ node0 兩臂各 `--reps 6`（每個 C 覆蓋 6 個 prompt，避免 C=1 永遠只
 
 8 格 `any_errors=0`（wall 7.2–11.3 s、各 400 tok）。與 00:00 的 A/B 四格（55.0 / 82.5 / 150.3 / 287.2）
 相差 **+0.9 / +9.8 / +0.4 / −1.0 %**，在本 lane 的 boot 漂移帶（normalized 0.80–1.32）內。
-證據：node0 `~/docker-stacks/logs/qwen38flash-tensorfold/bench-c-full-2026-10-22.txt`。
+證據：node0 `~/docker-stacks/logs/qwen38fn-nvfp4/bench-c-full-2026-10-22.txt`（改名前的同名舊目錄亦為 `logs/qwen38flash-tensorfold/`）。
 
 ### 7.2 同 session 引擎 A/B（2026-10-22 00:00–00:20）同 session、同 payload 的引擎 A/B：
 
-| | `qwen38flash-tensorfold`（TF） | `qwen38flash`（vLLM） | Δ |
+| | `qwen38fn-nvfp4`（TF） | `qwen38flash`（vLLM，已退役） | Δ |
 |---|---|---|---|
 | decode C1/C2/C4/C8（固定 400） | **55.0 / 82.5 / 150.3 / 287.2** | 40.6 / 42.0 / 89.5 / 157.6 | **+35.5 ~ +96.4 %** |
 | cold prefill 32K/131K/261K | **3465 / 3240 / 2989** | 2770 / 2809 / 2559 | **+15 ~ +25 %** |

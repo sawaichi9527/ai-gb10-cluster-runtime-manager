@@ -38,7 +38,7 @@ gb10 - DGX Spark GB10 2-node cluster (TP2) helper
 
   gb10 list
   gb10 use <profile>          # 27b (default) | 35b | deepseek | deepseek-nvfp4 | deepseek-vision
-                              #   | qwen38flash-tensorfold | mimo26flash
+                              #   | qwen38fn-nvfp4 | mimo26flash
                               #   | dsv41flash (1M×4) | dsv41flash-256k8 (256K×8)
   gb10 start <profile>        # same as use (cluster profiles are exclusive)
   # A/B evaluation only (NOT services): deepseek-nvfp4-tune
@@ -60,7 +60,7 @@ Boot is backgrounded by default: `use/start` returns immediately,
 boot continues in the background.  Poll status with `gb10 status`,
 or foreground-wait with `gb10 wait <profile>`.
 
-Auto-protection: `use/start 27b|35b|deepseek|deepseek-nvfp4|deepseek-vision|deepseek-nvfp4-tune|qwen38flash-tensorfold|mimo26flash|dsv41flash|dsv41flash-256k8` frees node1
+Auto-protection: `use/start 27b|35b|deepseek|deepseek-nvfp4|deepseek-vision|deepseek-nvfp4-tune|qwen38fn-nvfp4|mimo26flash|dsv41flash|dsv41flash-256k8` frees node1
 of any active single-node runtime (gb10-single free node1) before TP2
 comes up.  Placeholder profiles (PLACEHOLDER=true, not in the boot set)
 short-circuit in gb10 itself: they print "not deployed yet" and never
@@ -70,7 +70,7 @@ Single-node runtimes are managed with the sibling command: gb10-single
 HELP
 }
 
-PROFILES_BY_NAME="27b:35b:deepseek:deepseek-nvfp4:deepseek-vision:deepseek-nvfp4-tune:qwen38flash-tensorfold:mimo26flash:dsv41flash:dsv41flash-256k8"
+PROFILES_BY_NAME="27b:35b:deepseek:deepseek-nvfp4:deepseek-vision:deepseek-nvfp4-tune:qwen38fn-nvfp4:mimo26flash:dsv41flash:dsv41flash-256k8"
 
 valid_profile(){
   case ":$PROFILES_BY_NAME:" in
@@ -134,7 +134,7 @@ case "${1:-help}" in
     echo "  deepseek        DeepSeek-V4-Flash-0731 (fp8 DSpark mainline, 256K)"
     echo "  deepseek-nvfp4  DeepSeek-V4-Flash-0731-NVFP4 (eugr b12x runtime, 256K)"
     echo "  deepseek-vision  DeepSeek-V4-Flash-Vision-EXP-ablit (eugr b12x, multimodal, 256K)"
-    echo "  qwen38flash-tensorfold  Qwen3.8 Flash-Next 125B NVFP4 (TensorFold TP2, 256K)"
+    echo "  qwen38fn-nvfp4  Qwen3.8 Flash-Next 125B NVFP4 stock (TensorFold TP2, 256K)"
     echo "  mimo26flash     MiMo V2.6 Flash MOPD (vLLM TP2 + DFlash, 256K)"
     echo "  dsv41flash     DeepSeek-V4.1-Flash-1017 EAQ 2.9bpw (Mia TF + ABLIT, 1M × 4)"
     echo "  dsv41flash-256k8  DeepSeek-V4.1-Flash-1017 EAQ 2.9bpw (Mia TF + ABLIT, 256K × 8)"
@@ -154,7 +154,7 @@ case "${1:-help}" in
     P="${2:-27b}"
     valid_profile "$P" || die "unknown profile: $P"
     case "$P" in
-      27b|35b|deepseek|deepseek-nvfp4|deepseek-vision|deepseek-nvfp4-tune|qwen38flash-tensorfold|mimo26flash|dsv41flash|dsv41flash-256k8)
+      27b|35b|deepseek|deepseek-nvfp4|deepseek-vision|deepseek-nvfp4-tune|qwen38fn-nvfp4|mimo26flash|dsv41flash|dsv41flash-256k8)
         # prevent concurrent boots (any cluster profile shares port 1234 + GPUs)
         if cluster_boot_alive; then
           pid="$(cat "$(ls -t "${STATE}"/boot-cluster.*.pid 2>/dev/null | head -n1)")"
@@ -236,7 +236,7 @@ case "${1:-help}" in
     P="${2:-$(cat "${STATE}/last-cluster-profile" 2>/dev/null || echo 27b)}"
     valid_profile "$P" || die "unknown profile: $P"
     case "$P" in
-      27b|35b|deepseek|deepseek-nvfp4|deepseek-vision|deepseek-nvfp4-tune|qwen38flash-tensorfold|mimo26flash|dsv41flash|dsv41flash-256k8)
+      27b|35b|deepseek|deepseek-nvfp4|deepseek-vision|deepseek-nvfp4-tune|qwen38fn-nvfp4|mimo26flash|dsv41flash|dsv41flash-256k8)
         _kill_boot
         down
         # launch background boot (same as use|start, except the teardown just

@@ -80,7 +80,7 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   the image source: `aeon-vllm-ultimate` (27b/35b), `anemll-dspark-vllm-gx10` (deepseek),
   `eugr-spark-vllm-b12x` (deepseek-nvfp4), `eugr-spark-vllm-b12x-vision`
   (deepseek-vision, since 2026-10-09; the retired `anemll-dspark-vllm-gx10-miaFlaver`
-  is history), `mia-TensorFold-qwen38flashNext` (qwen38flash-tensorfold; the vLLM lane's
+  is history), `mia-TensorFold-qwen38fn-nvfp4` (qwen38fn-nvfp4; the vLLM lane's
   `mia-vllm-openai-qwen38flashNext` was deleted with the lane on 2026-12-09). A stack dir holds
   the materialized compose, `patches/` (SYNC_DIRS staging), etc. **Nothing deploys at
   the `~/` root.** Lanes that run BOTH cluster and single (27b/35b) suffix the compose
@@ -218,7 +218,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (x00byte Python TensorFold 0.6.0) were retired the same day; their confs and restore steps
   are archived under `_overdue_recipe/` (the vLLM kit had no upstream commits after
   2026-09-19 and no newer base image; the Python TF engine was superseded by this Zig one).
-- **`qwen38flash-tensorfold` is the ONLY Qwen3.8 Flash-Next lane (vLLM lane retired 2026-12-09).**
+- **`qwen38fn-nvfp4` is the ONLY Qwen3.8 Flash-Next lane (vLLM lane retired 2026-12-09; lane renamed from `qwen38flash-tensorfold` the same day).**
+  The name is `qwen38fn` (Qwen3.8 Flash-Next) + `-nvfp4` (the stock NVIDIA pack, **not** abliterated);
+  the suffix exists so a future uncensored variant can open its own sibling lane (`qwen38fn-ablit` /
+  `qwen38fn-uncensored`) with its own kit clone and `.env`. Siblings are still TP2 lanes, so they are
+  mutually exclusive with each other and with everything else on `:1234`.
   The checkpoint (`~/docker-stacks/models/qwen3.8-flash-next-nvfp4`, `nvidia/…-NVFP4` @ `fc694b54`,
   25 files / 124 GiB on BOTH nodes) is **never deletable as "residue"** — this lane reads it.
   The vLLM lane (`qwen38flash`, TP2+EP MTP3) was retired on 2026-12-09: its conf and the vendored
@@ -226,7 +230,9 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   its image/cache were deleted. Consequence: the repo no longer offers vLLM-only request fields
   (`response_format`/`guided_*`, `logprobs`, `n>1`) for this model; the TF engine **refuses** those
   three with HTTP 400. tools, vision, prompt reuse and `tool_choice:"required"` work.
-  - `LAUNCH_STYLE="kit"`: kit dir `~/docker-stacks/mia-TensorFold-qwen38flashNext/` = an upstream
+  - `LAUNCH_STYLE="kit"`: kit dir `~/docker-stacks/mia-TensorFold-qwen38fn-nvfp4/` (named per lane, NOT per
+    upstream repo, because a sibling checkpoint lane needs its own clone: `.env` is the only settings
+    source) = an upstream
     clone of `MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` **pinned at `dc05c912` (2026-10-26, patches 0010-0012)**
     plus `.env` (mode 600, the only settings source). `KIT_START=./start.sh`, `KIT_STOP=./stop.sh`,
     containers `qwen38-fn-tf` on both ranks. **There is no compose file and there must not be one** —
@@ -597,12 +603,14 @@ cluster-profiles.d/
                         #   MAX_TOKENS passed on KIT_START (see the Fact above); the earlier
                         #   dsv41flash-exl3-vllm / dsv41flash-tensorfold are archived under
                         #   _overdue_recipe/ (2026-12-09)
-  qwen38flash-tensorfold.conf # Qwen3.8 Flash-Next 125B NVFP4 on MiaAI's TensorFold TP2
-                             # recipe (LAUNCH_STYLE=kit; locally built image
-                             # tensorfold-qwen38fn:zig-db28187, tf.patches=3dfe4594;
-                             # 256K native, no YaRN; 8 at once; fp8 KV; vision on)
-                             # — the ONLY Qwen lane since the vLLM one was retired
-                             #   (2026-12-09, archived under _overdue_recipe/)
+  qwen38fn-nvfp4.conf      # Qwen3.8 Flash-Next 125B NVFP4 **stock** (not abliterated) on
+                           # MiaAI's TensorFold TP2 recipe (LAUNCH_STYLE=kit; locally built
+                           # image tensorfold-qwen38fn:zig-db28187, tf.patches=3dfe4594;
+                           # 256K native, no YaRN; 8 at once; fp8 KV; vision on)
+                           # — the ONLY Qwen lane since the vLLM one was retired
+                           #   (2026-12-09, archived under _overdue_recipe/); renamed from
+                           #   qwen38flash-tensorfold so a future qwen38fn-ablit /
+                           #   qwen38fn-uncensored lane has its own naming space
 ```
 
 Key rules:
