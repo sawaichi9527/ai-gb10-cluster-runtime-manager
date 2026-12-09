@@ -527,11 +527,22 @@ if missing:
     print("FAIL: %s — %d/%d shards missing or empty: %s"%(d,len(missing),len(shards),", ".join(missing[:3]))); sys.exit(1)
 if total:
     slack=max(64*1024*1024, len(shards)*4*1024*1024)
-    if ssum < total:
-        print("FAIL: %s — %d shards total %d B < index total_size %d B (truncated?)"%(d,len(shards),ssum,total)); sys.exit(1)
+    # A pack whose index total_size is a few hundred bytes above the shard files is
+    # metadata drift, not a truncation (measured: dealignai Qwen3.8-Flash-Next
+    # ABLITERATED-NVFP4, 473 B over 135 GB, every shard byte-identical to the Hub).
+    # Keep the lower bound tight (1 MiB) so a real truncation still fails, and say
+    # so in the PASS line when it fires.
+    note=""
+    short=total-ssum
+    if short > 1024*1024:
+        print("FAIL: %s — %d shards total %d B < index total_size %d B (short by %d B: truncated?)"%(d,len(shards),ssum,total,short)); sys.exit(1)
+    if 0 < short <= 1024*1024:
+        note=" [index total_size %d B above the shards: metadata drift]"%(short)
     if ssum > total + slack:
         print("FAIL: %s — %d shards total %d B exceeds index total_size %d B + %d (wrong revision?)"%(d,len(shards),ssum,total,slack)); sys.exit(1)
-print("PASS: %s — %d shards, %d B (index total_size %s)"%(d,len(shards),ssum,total if total else "n/a"))
+else:
+    note=""
+print("PASS: %s — %d shards, %d B (index total_size %s)%s"%(d,len(shards),ssum,total if total else "n/a",note))
 sys.exit(0)'
 
 verify_model_checksum(){
