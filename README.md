@@ -59,7 +59,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | `deepseek-nvfp4` | 同上（digest 雙節點 pin） | `DeepSeek-V4-Flash-0731-NVFP4` ＋ DSpark k=5 | 262144 · 8 · KV fp8 | C1 **45.6** → C8 **128.7**（2.82× · 3 boots）· 200K prefill 1984.6 · **KV 439,956 tok** · 24m46s · 詳 **§5.4** |
 | `deepseek-vision` | 同上 | `…vision-exp-ablit`（原生 vision）＋ DSpark k=6 | 262144 · 8 · KV fp8 | C1 **33.2** → C8 **92.0**（Σ 536.1 · 3 boots）· 261K prefill 1823.7 · **KV 487,718 tok** · 詳 **§5.3** |
 | `qwen38fn-nvfp4` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建） | Qwen3.8 Flash-Next 125B NVFP4 **stock**（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
-| `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同一份權重的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **64.9** · 快檢 C2 117.1／C4 202.4／C8 352.9 · MTP acceptance 47.6 % · 詳 **§5.6b** |
+| `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
 | `dsv41flash` | Mia TF Zig · `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（自建） | 1017 **EAQ v1** 2.9bpw ＋ Engram 47/48 ＋ **ABLIT** | 1048576 · 4 · vision | C1 **97.3** → C4 **176.9** · 詳 **§5.8** |
 | `dsv41flash-256k8` | 同上（同一 image／checkpoint／ABLIT） | 同上，256K 視窗 × 8 | 262144 · 8 · vision | C1 **97.7** → C8 **187.5** · 200K prefill **2414.9** · 詳 **§5.8** |
@@ -417,9 +417,11 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   與 NVIDIA pack 的張量數相同）。
 - **踩過的坑**：`weight_scale_inv` 存的是 **`amax/448`（引擎相乘）**，不是倒數；第一版存成倒數 → 可載入但
   **acceptance 0 %**、C1 反而變慢（28.5）。修正後 scale 分佈與 NVIDIA pack **逐位相同**（0.000161171／0.000213623／0.000305176）。
-- **實測（2026-12-09 快檢，非 bench harness）**：MTP acceptance **611/1283 = 47.6 %**、`draft==serial`（greedy 逐字相同）；
-  **C1 64.9 tok/s**（drafts off 時 31.3）；wall-clock 聚合 C2 117.1／C4 202.4／C8 352.9 tok/s；tool call ✓、vision ✓、
-  去審查實測（開鎖教學）**不再拒絕**。
+- **實測（2026-12-09，正式 harness、`BENCH_IGNORE_EOS=1` 固定 400 tok）**：C1…C8 =
+  **67.4 / 108.5 / 158.8 / 204.5 / 257.8 / 290.4 / 329.7 / 380.5**（0 error）；對照同引擎 stock lane 是
+  55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4（C8 **+34 %**）。cold prefill 32K/131K/261K =
+  **3576 / 3352 / 3104**；MTP acceptance 全掃期間 **68.2 %**（混合短題 47.6 %）、`draft==serial`；
+  C1 若關掉 drafts 只有 31.3 tok/s（MTP 在此 lane 值 **2.1×**）。tool call ✓、vision ✓、去審查（開鎖教學）**不再拒絕**。
 - 注意：checkpoint 是**本地修改過**的（多一個檔、少兩顆張量）；重新下載後要再跑一次 repack，
   boot gate 會以 `MissingTensor`／`unused checkpoint tensor` 明確擋下未處理的 pack。
 

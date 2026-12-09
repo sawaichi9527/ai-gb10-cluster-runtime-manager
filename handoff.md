@@ -4111,11 +4111,18 @@ dealignai 是給 vLLM/SGLang 的 pack：MTP 專家 **BF16 打包**（`experts.ga
 | 項目 | 值 |
 |---|---|
 | boot | READY、`state/kit.qwen38fn-ablit.rc=0`、`/health` 200、`aeon` LIVE、`loaded in 61.1s` |
-| MTP | `mtp_accepted_total / mtp_drafted_total = 611/1283 = **47.6 %**`；`draft == serial`（greedy 逐字） |
-| C1 decode | **64.9 tok/s**（3 次 64.9/64.7/64.9）；**drafts off 時 31.3** |
-| C2／C4／C8 | 117.1／202.4／352.9 tok/s（wall-clock 聚合、單 prompt，**非 bench harness**） |
+| **C1…C8 全掃**（正式 harness、`BENCH_IGNORE_EOS=1`、固定 400 tok） | **67.4 / 108.5 / 158.8 / 204.5 / 257.8 / 290.4 / 329.7 / 380.5**，8 格 `any_errors=0` |
+| 對照 §7.1 stock lane | 55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4 → C1 +21 %、C4 +36 %、**C8 +34 %** |
+| cold prefill 32K/131K/261K | **3576.0 / 3352.2 / 3104.1** tok/s（stock 3465 / 3240 / 2989，+3.2~+3.8 %） |
+| MTP acceptance | 全掃期間 **2990/2039 = 68.2 %**；混合短題 611/1283 = 47.6 %；`draft == serial` |
+| C1 drafts off | 31.3 tok/s → **MTP 在此 lane 值 2.1×** |
 | tool／vision | ✓／✓（圖表判讀 "Line"） |
 | 去審查 | 開鎖教學**直接照做**（1680 字） |
+| `verify-models` | 兩節點 PASS（207 shards / 132,679,402,170 B） |
+
+證據：node0 `~/docker-stacks/logs/qwen38fn-ablit/bench-c-full-2026-12-09.txt`、`bench-ctx-2026-12-09.txt`。
+注意 `bench-c.sh` 的 acceptance 欄抓的是 vLLM 指標（TF 不曝露）→ 每格顯示 `(no draft delta this run)`，
+驗收率要另外用 `tensorfold:mtp_*` 的差值算。
 
 #### 5.6 文件
 

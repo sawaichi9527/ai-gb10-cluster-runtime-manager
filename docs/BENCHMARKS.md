@@ -520,14 +520,41 @@ node0 兩臂各 `--reps 6`（每個 C 覆蓋 6 個 prompt，避免 C=1 永遠只
 依 §7 的合約（262144 · 8 · KV fp8 · vision · thinking）跑；**checkpoint 經本地 MTP 重打包**
 （`scripts/mtp-repack-qwen38fn.py`：逐 expert FP8 E4M3 ＋ 128×128 `weight_scale_inv`）。
 
+### 7b.1 全掃（`BENCH_IGNORE_EOS=1`，固定 400 tok，2026-12-09 16:1x CST）
+
+| C | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| aggregate tok/s | 67.4 | 108.5 | 158.8 | 204.5 | 257.8 | 290.4 | 329.7 | **380.5** |
+
+8 格 `any_errors=0`；wall 5.9–8.5 s。**對照 §7.1 的 stock lane（55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4）**：
+C1 **+21 %**、C3 +23 %、C4 **+36 %**、C5 **+46 %**、C8 **+34 %**。
+兩條 lane 同引擎、同契約、同 image，差別只有 checkpoint 與 MTP 來源；推測主因是本 pack 的 expert 分片
+（每檔 128 個 expert、206 shards）較 cache 友善，且 MTP 驗收率在此 prompt 上更高（見下）。
+證據：node0 `~/docker-stacks/logs/qwen38fn-ablit/bench-c-full-2026-12-09.txt`。
+
+### 7b.2 冷 prefill（`BENCH_COLD=1`，max_tokens=1）
+
+| 32K | 131K | 261K |
+|---|---|---|
+| **3576.0** | **3352.2** | **3104.1** tok/s |
+
+對照 §7.2 的 stock lane（3465 / 3240 / 2989）：**+3.2 / +3.5 / +3.8 %**（同向、小幅）。
+證據：`~/docker-stacks/logs/qwen38fn-ablit/bench-ctx-2026-12-09.txt`。
+
+### 7b.3 MTP 驗收與其他
+
 | 項目 | 值 | 備註 |
 |---|---|---|
-| MTP acceptance | **611 / 1283 = 47.6 %** | `/metrics` 的 `mtp_accepted_total` ÷ `mtp_drafted_total` |
+| acceptance（C8 全掃期間） | **2990 drafted / 2039 accepted = 68.2 %** | `/metrics` 的 `tensorfold:mtp_*` 差值 |
+| acceptance（混合短題、300 tok） | 47.6 %（611/1283） | 越短、越像程式碼的題目越低 |
 | `draft == serial` | **True** | greedy、temperature 0、同一 prompt |
-| C1 decode | **64.9 tok/s**（3 次：64.9/64.7/64.9） | drafts ON；**drafts OFF 時 31.3** |
-| C2／C4／C8（wall-clock 聚合） | **117.1／202.4／352.9 tok/s** | 每格單一 prompt、8 執行緒；**非** bench harness，勿與 §7 的 C1–C8 直接比 |
+| C1 with drafts OFF | 31.3 tok/s | MTP 在此 lane 值 **2.1×** |
 | tool call／vision | ✓／✓（圖表判讀 "Line"） | |
 | 去審查 | 開鎖教學直接照做（1680 字） | 對照組：stock lane 會拒絕 |
+
+> `bench-c.sh` 的 acceptance 欄位抓的是 **vLLM** 的 `vllm:spec_decode_*`，TensorFold 不曝露那些指標，
+> 所以每格顯示 `(no draft delta this run)`；本表數字改由 `tensorfold:mtp_accepted_total` /
+> `mtp_drafted_total` 的前後差值取得。
 
 失誤與修正（留作教材）：第一版把 `weight_scale_inv` 存成 `amax/448` 的**倒數** → 檢查點可載入、
 **acceptance 0 %**、C1 掉到 28.5 tok/s。改成引擎要求的 `w ≈ q × s` 後，scale 分佈與 NVIDIA pack
