@@ -4118,6 +4118,7 @@ dealignai 是給 vLLM/SGLang 的 pack：MTP 專家 **BF16 打包**（`experts.ga
 | C1 drafts off | 31.3 tok/s → **MTP 在此 lane 值 2.1×** |
 | tool／vision | ✓／✓（圖表判讀 "Line"） |
 | 去審查 | 開鎖教學**直接照做**（1680 字） |
+| soak（C=8 × 1200 s、max_tokens 512） | **850 請求、0 error、0 probe mismatch**、208.8 tok/s、p50 10.91 s／p95 24.08 s（212 truncated＝既定契約） |
 | `verify-models` | 兩節點 PASS（207 shards / 132,679,402,170 B） |
 
 證據：node0 `~/docker-stacks/logs/qwen38fn-ablit/bench-c-full-2026-12-09.txt`、`bench-ctx-2026-12-09.txt`。

@@ -541,6 +541,17 @@ C1 **+21 %**、C3 +23 %、C4 **+36 %**、C5 **+46 %**、C8 **+34 %**。
 對照 §7.2 的 stock lane（3465 / 3240 / 2989）：**+3.2 / +3.5 / +3.8 %**（同向、小幅）。
 證據：`~/docker-stacks/logs/qwen38fn-ablit/bench-ctx-2026-12-09.txt`。
 
+### 7b.3 soak（`scripts/bench-soak.py`，C=8 × 1200 s、thinking on、max_tokens 512）
+
+| 指標 | `qwen38fn-ablit`（2026-12-09） | stock `qwen38fn-nvfp4`（2026-10-22） |
+|---|---|---|
+| 請求數／錯誤／probe mismatch | **850 / 0 / 0** | 893 / 0 / 0 |
+| tok/s | **208.8** | 199.9 |
+| p50／p95 延遲 | 10.91 s／24.08 s | 8.3 s／22.7 s |
+| `truncated`（thinking 吃滿） | 212 | —（該次未列） |
+
+ablit 的請求數略少（−4.8 %）但 tok/s 較高（+4.5 %）：回覆較長（252,663 完成 token／850 請求 ≈ 297 tok）。
+證據：`~/docker-stacks/logs/qwen38fn-ablit/soak-2026-12-09.{log,jsonl}`。
 ### 7b.3 MTP 驗收與其他
 
 | 項目 | 值 | 備註 |

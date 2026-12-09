@@ -427,6 +427,8 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   55.5 / 90.6 / 129.0 / 150.9 / 176.7 / 212.6 / 246.9 / 284.4（C8 **+34 %**）。cold prefill 32K/131K/261K =
   **3576 / 3352 / 3104**；MTP acceptance 全掃期間 **68.2 %**（混合短題 47.6 %）、`draft==serial`；
   C1 若關掉 drafts 只有 31.3 tok/s（MTP 在此 lane 值 **2.1×**）。tool call ✓、vision ✓、去審查（開鎖教學）**不再拒絕**。
+  壓力基線（`scripts/bench-soak.py`，C=8 × 1200 s、thinking on、max_tokens 512）：**850 請求、0 error、
+  0 probe mismatch**、208.8 tok/s、p50 10.9 s／p95 24.1 s（212 個 `truncated` 是 thinking 吃滿預算的既定契約）。
 - 注意：checkpoint 是**本地修改過**的（多一個檔、少兩顆張量）；重新下載後要再跑一次 repack，
   boot gate 會以 `MissingTensor`／`unused checkpoint tensor` 明確擋下未處理的 pack。
 
