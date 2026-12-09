@@ -183,7 +183,7 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `scripts/cluster-up` renders `docker-compose.yml` per launch from the same profile data
   (`build_vllm_args`/`build_docker_env`); the old docker-run branch was removed. The
   default `LAUNCH_STYLE` is `compose`. A profile may instead declare
-  `LAUNCH_STYLE="kit"` (added 2026-10-20 for `dsv41flash-exl3-vllm`), meaning it names
+  `LAUNCH_STYLE="kit"` (added 2026-10-20 for the now-retired 1017 vLLM kit), meaning it names
   its own two-node launcher via `KIT_DIR`/`KIT_START`/`KIT_STOP` (and
   `KIT_HEAD_CONTAINER`/`KIT_WORKER_CONTAINER` for status); `cluster-up` then runs that
   launcher, waits for `/health` and writes the ready marker, skipping the compose render,
@@ -204,18 +204,19 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   TP2 lane, and these hosts run apparmor+seccomp only (no SELinux) so it is a no-op.
   Do not "fix" that by declaring `SECURITY_OPT=("label=disable")` in profiles — that
   would change every render; keep the tolerance in the verifier.
-- **The two 1017 lanes are PEERS, not primary/backup (user decision 2026-10-21).**
-  `dsv41flash-exl3-vllm` (MiaAI vLLM kit) and `dsv41flash-tensorfold` (TensorFold TP2) are
-  both first-class lanes: identical registration in `bin/gb10` (usage ×2,
-  `PROFILES_BY_NAME`, `list`, `use|start`, `restart`), the same 1017 weights + Engram, and
-  the same external id `aeon`. Pick per workload — decode / high concurrency → TensorFold,
-  long prefill (≥128K) or a registry image instead of the self-built one → the vLLM kit.
-  "現役" in the docs only ever means "the lane that is live right now". They are mutually
-  exclusive exactly like every other TP2 lane (each consumes both GB10s and binds `:1234`;
-  `gb10-boot-cluster` always runs `cluster-down` + frees the singles first), so do NOT add a
-  "fallback" placeholder, a `--force` guard, or any primary/secondary profile field. Both are
-  `LAUNCH_STYLE="kit"`, so `cluster-compose-verify` skips them and their boot gate is
-  `state/kit.<profile>.rc` (exit code) + `/health` — never "is the launcher process alive".
+- **The two 1017 lanes are SERVING SHAPES of one recipe (decision 2026-12-09).**
+  `dsv41flash` (1M × 4) and `dsv41flash-256k8` (256K × 8) run the SAME Mia TensorFold
+  Zig recipe (`MiaAI-Lab/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks` @ `c7f2b851`), the same
+  EAQ v1 checkpoint, the same abliterated tree (`ABLIT=1`) and the same locally built image
+  (`tensorfold-dsv41:exl3-tp2-8a98ae503d85`). They differ only in `CONTEXT`/`PARALLEL`/
+  `MAX_TOKENS`, which each profile passes as an env prefix on `KIT_START`. They are mutually
+  exclusive like every TP2 lane (both consume both GB10s and bind `:1234`), and switching
+  does NOT re-run prepare (`prepared_state` excludes those knobs) — a switch is ~20-30 s.
+  Both are first class: no "fallback"/primary-secondary field, and the external id stays
+  `aeon`. The earlier `dsv41flash-exl3-vllm` (Mia vLLM kit) and `dsv41flash-tensorfold`
+  (x00byte Python TensorFold 0.6.0) were retired the same day; their confs and restore steps
+  are archived under `_overdue_recipe/` (the vLLM kit had no upstream commits after
+  2026-09-19 and no newer base image; the Python TF engine was superseded by this Zig one).
 - **`qwen38flash` (vLLM) and `qwen38flash-tensorfold` (TensorFold) are PEER lanes (2026-10-22).**
   Same checkpoint (`~/docker-stacks/models/qwen3.8-flash-next-nvfp4`, `nvidia/…-NVFP4` @ `fc694b54`,
   25 files / 124 GiB on BOTH nodes — **never delete it as "residue"**, both lanes read it), different
@@ -267,21 +268,22 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
 - **Thinking is ON by default on the 1017 lanes (effort 75) — keep it that way (user decision 2026-10-21).**
   The downside is budget, not correctness: a small `max_tokens` is consumed entirely by
   reasoning and the response comes back with `finish_reason=length` and **empty `content`**
-  (measured 2/20 at 256 tokens on dsv41flash-tensorfold). Do not disable thinking on the
+  (measured 2/20 at 256 tokens on the retired 1017 TF lane; the new lanes ship
+  `MAX_TOKENS` 262144 / 65536 for exactly this reason). Do not disable thinking on the
   service side; clients that need formatted output must allow ≥1024 tokens (or send
   `chat_template_kwargs: {"thinking": false}` themselves). `scripts/bench-1017.py` does the
   latter by default (`--thinking` restores the long path) because a validation run measures
   the format contract, not reasoning.
 - **`aeon` is THE external model id (aligned 2026-10-21).** Clients never need to know which
-  runtime is live: compose lanes default to `SERVED_MODEL=aeon`, and both 1017 confs now
-  declare `SERVED_MODEL="aeon"`. The vLLM kit lane needed a node-side change too —
-  `~/docker-stacks/mia-vllm-dsv41flash/.env` `SERVED_MODEL_NAME=aeon` (was the backend name,
-  which made `model=aeon` a 404; the pre-change copy is `.env.bak-20261021-134817`).
-  `dsv41flash-tensorfold` accepts any id and still *advertises* `deepseek-flash` on
-  `/v1/models` because the name is baked into the vendored upstream server (no knob; do not
-  patch third-party code for it) — both ids answer, prefer `aeon`.
+  runtime is live: compose lanes default to `SERVED_MODEL=aeon`, and both 1017 profiles declare
+  `SERVED_MODEL="aeon"`. The Mia TF recipe serves `aeon` natively (`SERVED_NAME=aeon` in its
+  `scripts/local.sh`), so `/v1/models` advertises it as-is. (The retired vLLM kit needed a
+  node-side `SERVED_MODEL_NAME=aeon` fix, and the retired Python TF lane advertised
+  `deepseek-flash` because the name was baked into the vendored server — both are gone.)
   Key parsing note: `cluster.env` holds `export VLLM_API_KEY=...` and mentions the same name
   in a comment first, so any parser must skip `#` lines and let the **last** assignment win.
+  The 1017 lanes reuse that key: `~/docker-stacks/config/tf-api-key` (mode 600) holds it for
+  the kit's `API_KEY_FILE`.
 - **Image input is a CLIENT declaration; `aeon` cannot advertise it (established 2026-11-26).**
   vLLM's `/v1/models` has no capability field (only `id/root/max_model_len/permission`), and the
   three clients in use never ask the endpoint: dsh (pi-ai) resolves `input` → bundled catalog →
@@ -588,12 +590,13 @@ cluster-profiles.d/
   mimo26flash.conf      # MiMo V2.6 Flash MOPD (MXFP4) TP2 + in-checkpoint DFlash
   deepseek-nvfp4-tune.conf  # single-knob A/B lane for deepseek-nvfp4 (NOT a service;
                             # also has a .conf.base sibling)
-  dsv41flash-exl3-vllm.conf # DeepSeek-V4.1-Flash-1017 EXL3 2.9bpw via the MiaAI-Lab
-                            # kit (LAUNCH_STYLE=kit; SPEC_METHOD=none; 256K/8)
-  dsv41flash-tensorfold.conf # the same 1017 checkpoint on TensorFold TP2 (self-built
-                             # image; LAUNCH_STYLE=kit; drafts off; 256K/8)
-                            # ^ the two 1017 lanes above are PEER lanes: neither is a
-                            #   backup of the other (see the Fact above)
+  dsv41flash.conf       # DeepSeek-V4.1-Flash-1017 EAQ v1 2.9bpw via Mia's TensorFold
+                        # Zig recipe (LAUNCH_STYLE=kit; ABLIT=1; 1M × 4; max_tokens 262144)
+  dsv41flash-256k8.conf # the same recipe/checkpoint/ABLIT, 256K × 8 (max_tokens 65536)
+                        # ^ the two 1017 lanes above differ ONLY in CONTEXT/PARALLEL/
+                        #   MAX_TOKENS passed on KIT_START (see the Fact above); the earlier
+                        #   dsv41flash-exl3-vllm / dsv41flash-tensorfold are archived under
+                        #   _overdue_recipe/ (2026-12-09)
   qwen38flash-tensorfold.conf # Qwen3.8 Flash-Next 125B NVFP4 on MiaAI's TensorFold TP2
                              # recipe (LAUNCH_STYLE=kit; registry image
                              # zig-db28187-f3e1300f4f62; 256K native, no YaRN; 8 at once;

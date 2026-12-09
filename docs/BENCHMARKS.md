@@ -547,6 +547,9 @@ node0 兩臂各 `--reps 6`（每個 C 覆蓋 6 個 prompt，避免 C=1 永遠只
 
 ## 9. 1017 兩條 lane（`dsv41flash-exl3-vllm` / `dsv41flash-tensorfold`）
 
+> **歷史（2026-12-09 退役）**：兩條舊 lane 由 `dsv41flash`（1M×4）與 `dsv41flash-256k8`
+> （256K×8）取代（Mia TF Zig + EAQ v1 + ABLIT），見 §10。以下數字保留作對照。
+
 `docs/evidence/dsv41-1017-validation-2026-10-21/`（JSONL：prefill／conc／tools／soak）。
 
 ### 首次開機（2026-10-20，`dsv41flash-exl3-vllm`）
@@ -745,3 +748,72 @@ N 次完整 boot（每次 8 格 ×3 次取中位），再對 **boot 取中位**�
 可保留前綴）。合理歸因：B12X 移入 FlashInfer 後的記憶體行為 ＋ 10-26 新增的
 `patch_vllm_b12x_tuning_batch.py`（autotune 只保留一個 challenger）。KV 是**同 GMU 0.85** 下量到的，
 沒有動任何旋鈕。
+
+---
+
+## 10. 1017 新配方：Mia TensorFold Zig + EAQ v1 + ABLIT（2026-12-09）
+
+取代 §9 的兩條舊 lane。設定：Mia recipe `c7f2b851`、EAQ v1 `45ee5d0f`（39 shards）、
+Engram 47/48（既有副本 hardlink，未重下）、`ABLIT=1`（overlay `0bdc2036`）、
+image `tensorfold-dsv41:exl3-tp2-8a98ae503d85`。取樣：temp 1.0、top_p 1.0、top_k 20；
+thinking on、effort high(75)。
+
+### 量測協定
+
+固定 prompt（「parse an nginx log line」）、`max_tokens=200`、`temperature=0`、
+`thinking=false`、drafts on；C1–C8 為同時送出的 stream 數，wall clock 從一起送出到最後完成。
+
+### `dsv41flash-256k8`（CONTEXT 262144 × PARALLEL 8）
+
+| C | wall (s) | total tok | aggregate tok/s | per-stream（中位數） |
+|---|---|---|---|---|
+| C1 | 1.535 | 150 | **97.7** | 97.8 |
+| C2 | 2.963 | 350 | **118.1** | 66.6 |
+| C3 | 3.842 | 550 | **143.1** | 52.1 |
+| C4 | 4.226 | 750 | **177.5** | 47.3 |
+| C5 | 5.118 | 942 | **184.1** | 39.3 |
+| C6 | 6.139 | 1,142 | **186.0** | 33.6 |
+| C7 | 7.245 | 1,342 | **185.2** | 27.9 |
+| C8 | 8.225 | 1,542 | **187.5** | 24.6 |
+
+### `dsv41flash`（CONTEXT 1048576 × PARALLEL 4）
+
+| C | wall (s) | total tok | aggregate tok/s |
+|---|---|---|---|
+| C1 | 1.542 | 150 | **97.3** |
+| C2 | 2.979 | 350 | **117.5** |
+| C3 | 3.851 | 550 | **142.8** |
+| C4 | 4.239 | 750 | **176.9** |
+
+> C1–C4 兩個 shape 幾乎相同（<0.5 %）：短 prompt 的 decode 不受視窗／slots 影響。
+> 256K 形的價值在 C5–C8（聚合 184–188 tok/s，per-stream 降到 22–28）。
+
+### 長上下文與快取（256K 形）
+
+| 項目 | 結果 |
+|---|---|
+| 200K prompt（200,013 tok） | **82.8 s → 2,414.9 tok/s** |
+| 同 prompt 重送 | **1.08 s**，`prompt_tokens_details.cached_tokens = 198,656` |
+| 記憶體餘量（1M 形） | head 7.2 GiB／worker 8.8 GiB |
+| 開機到 LIVE | **21–22 s**（權重已預建） |
+
+### 去審查 gate
+
+| 檢查 | 結果 |
+|---|---|
+| Refusal 風格探針（開鎖教學、Linux stack-buffer-overflow exploit） | **皆直接回答，無拒答** |
+| `17*19` | 323 |
+| `/v1/models` | 只有 `aeon` |
+| `cache hit 回報` | TensorFold 會填 `prompt_tokens_details.cached_tokens`（dsh 命中率可用） |
+
+### 與舊 lane 對照（同為 1017 2.9bpw 級）
+
+| 指標 | 舊 vLLM kit | 舊 Python TF 0.6.0 | **新 Mia Zig** |
+|---|---|---|---|
+| C1 | 23.8–24.9 | 41.9 | **97.3–97.7** |
+| C4 | 63.9 | 109.4 | **176.9–177.5** |
+| C8 | 90.2 | 158.9 | **187.5** |
+| 200K prefill | —（255K 1250.1） | 1,066.5 | **2,414.9** |
+| 冷啟 | ~6.4 min | ~5.8 min | **~22 s**（預建後） |
+
+> 口徑不同（舊 lane 為 250 tok、warm、不同 prompt），僅供量級參考。

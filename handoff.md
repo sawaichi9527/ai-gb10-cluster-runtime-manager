@@ -25,7 +25,7 @@
 ## 目前狀態（本機 checkout）
 
 - 分支：`main`，HEAD = 本檔所在的 commit（`git log -1`）；最新正式版本 tag = **`v2.5.0`**（2026-11-28，tag 物件 `a7947b5` → commit `2f982b4`，兩 remote 各一 Release：Forgejo `id=45`、GitHub `id=461342963`，body 與 tag message 逐字相同；兩邊 release 清單皆 **21 個**、逐筆 `body -ceq` tag message、`draft/prerelease=false`、`target=main`）。往前 `v2.4.0`→`1070ba7`（tag 物件 `2b75384`）、`v2.3.0`→`a1f0966`（commit `8fdc662`）、`v2.2.0`→`4d4ccc7`（tag 物件 `5587e62`）、`v2.1.0`→`bf75e07`、`v2.0.0`→`85ae333`、`v1.9.0`→`d7a1d17`、`v1.8.0`→`271b1e9`、`v1.7.0`→`32e79c4`、`v1.6.0`→`84f343c`、`v1.5.0`→`3201363`、`v1.4.1`→`cc76cbd`、`v1.4.0`→`6aff00d`、`v1.3.4`→`a92d2bc`、`v1.3.0`→`2474cf8`、`v1.3.1`→`276348c`、`v1.3.2`→`168cb99`、`v1.3.3`→`9bb2006`）。**2026-11-27 事故與修復**：發 `v2.3.0` 時一段 PowerShell 批次把**兩邊 19 個 Release 全刪**（原因見下），已用 annotated tag message 當唯一來源**全部重建**；`v2.4.0` 起改用只新增、先展平＋檢查筆數的腳本。**破壞性批次前必須先展平 IRM 回傳並印出候選清單與筆數**（`Invoke-RestMethod` 會把 JSON 陣列包成單一物件，`Where-Object` 因此把整個陣列判為命中）。早期：2026-09-20 session 共 22 個 commit `a1cba34`…`79a79cb`，其後為本檔的 sync commit。
-- **cluster profile 現況（2026-10-22 校正）**：`cluster-profiles.d/` 有 **10 條服務 lane**（`27b`/`35b`/`deepseek`/`deepseek-vision`/`deepseek-nvfp4`/`qwen38flash`/`qwen38flash-tensorfold`/`mimo26flash` ＋ 兩條 1017：`dsv41flash-exl3-vllm`/`dsv41flash-tensorfold`，**兩組皆為對等 lane、無主/備**）＋ 1 條 A/B 專用（`deepseek-nvfp4-tune`）；`deepseek-nvfp4` 於 **2026-10-08** Phase 3 完成上線。**2026-10-09 兩次配方繼承（promote）**：`deepseek`（mainline）與 `deepseek-vision` 皆改為 `eugr/spark-vllm-b12x:latest` ＋ dspark-ablit 系 checkpoint（舊 Anemll 配方 byte-identical 封存於 `_overdue_recipe/`，僅為備份）。`mimo26flash` 自 10-03 上線做 NVFP4 A/B ＋ cliff 探測後**定案 MXFP4**、待命（見 `docs/…2026-10-03.md` §11）。
+- **cluster profile 現況（2026-12-09 校正）**：`cluster-profiles.d/` 有 **10 條服務 lane**（`27b`/`35b`/`deepseek`/`deepseek-vision`/`deepseek-nvfp4`/`qwen38flash`/`qwen38flash-tensorfold`/`mimo26flash` ＋ 兩條 1017：`dsv41flash`（1M×4）／`dsv41flash-256k8`（256K×8），**同一 Mia TF 配方的兩個 serving shape、無主/備**）＋ 1 條 A/B 專用（`deepseek-nvfp4-tune`）；`deepseek-nvfp4` 於 **2026-10-08** Phase 3 完成上線。**2026-10-09 兩次配方繼承（promote）**：`deepseek`（mainline）與 `deepseek-vision` 皆改為 `eugr/spark-vllm-b12x:latest` ＋ dspark-ablit 系 checkpoint（舊 Anemll 配方 byte-identical 封存於 `_overdue_recipe/`，僅為備份）。`mimo26flash` 自 10-03 上線做 NVFP4 A/B ＋ cliff 探測後**定案 MXFP4**、待命（見 `docs/…2026-10-03.md` §11）。
   **2026-11-28 收工時無 lane 在線**（`gb10 stop` ＋ 兩條 single 已停；上一條在線是
   `deepseek-nvfp4`，依使用者裁示未恢復）。body/image 詳見下方「Profile 現況」表。
 - 同步狀態：**本機＝Forgejo（origin，`829522`）＝GitHub（`sawaichi9527`）**，本次文件校正即為最新 commit。**node0 live lane 依使用者裁定不校正**：2026-10-15 09:22 快照實際為 `aeon-vllm-27b`（`comfyui-jdaln` 調試態）；使用者已裁定此為**刻意進行中**的 `gb10-single` 部署／調試狀態，TP2 `deepseek`／`deepseek-nvfp4` 為**後續目標態**（詳見 2026-10-15 章節）。
@@ -3882,3 +3882,61 @@ node1 則有 105 MB 的 ffmpeg 殘留。改為「單一工作區 ＋ 一份規�
 READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。dsh 的
 `ECONNREFUSED`／`401` 在這種情境下**不代表** lane 壞掉，也不代表節點檔案被動過。
 
+
+## 2026-12-09 — 1017 換配方：Mia TensorFold Zig + EAQ v1 + ABLIT（兩條舊 lane 退役）
+
+**決策（使用者）**：舊的 `dsv41flash-exl3-vllm`（Mia vLLM kit）與 `dsv41flash-tensorfold`
+（x00byte Python TF 0.6.0）**立即退役並刪除資產**；改走 Mia 的 1017 2x 配方（TensorFold
+**Zig**）＋ **EAQ v1 2.9bpw** ＋ **`ABLIT=1`**，拆成兩個 serving shape、可獨立切換：
+`dsv41flash`（1M × 4）與 `dsv41flash-256k8`（256K × 8）。
+
+### 為什麼
+
+- vLLM 線自 2026-09-19 無 commit、image digest 未變、基底只有 `deepseekv41-flash-0909`
+  → 沒有可升版本；同權重下 decode 只有新路線的 ~1/2.5。
+- Python TF 0.6.0 被同 upstream 的 Zig 引擎取代（decode 與 prefill 全面更高、原生 `ABLIT`）。
+- 新路線同時解掉「1017 去審查」需求：Mia 配方原生 `ABLIT=1`，overlay 由作者 pin。
+
+### 資產與設定（實作結果）
+
+| 項目 | 值 |
+|---|---|
+| 配方 | `MiaAI-Lab/DeepSeek-V4.1-Flash-1017-2x-DGX-Sparks` @ `c7f2b851`，flat checkout `~/docker-stacks/mia-TensorFold-dsv41flash/` |
+| image | `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（本地建置 24.9 GB，TensorFold `fbbc971` + 53 patches + Zig 0.17.0） |
+| body | `Mia-AiLab/…-EXL3-EAQ-v1-2.9-bpw` @ `45ee5d0f`（39 shards、210.6 GB），放在 `models/deepseek-v4.1-flash-1017-Abliterated-drowzeys/`（HF hub 版面） |
+| overlay | `drowzeys/keys-DeepSeek-V4.1-Flash-1017-Abliterated` @ `0bdc2036`、`exl3_wo_b_l10_35_mia29.safetensors`（651 MB，gated 已接受） |
+| Engram | 既有 `models/deepseek-v4.1-flash-1017-engram` 190 G；以 **hardlink** 塞進 hub 快照 → **未重下 203 GB** |
+| NFS | node0 新裝 `nfs-kernel-server`、export 給 `10.0.101.102(ro)`（kit 唯一支援模式） |
+| 取樣 | temp 1.0、top_p 1.0（官方）、top_k 20（recipe；官方未指定，引擎拒不接受 0／>56）、thinking on、effort high(75) |
+| max_tokens | `dsv41flash` **262144**（官方 ≥256K）；`dsv41flash-256k8` **65536**（8×64K ≈ pool） |
+| API | `:1234`、model id `aeon`、`API_KEY=1`（key 檔 `~/docker-stacks/config/tf-api-key`，內容＝`VLLM_API_KEY`） |
+
+### 量測（固定 prompt、200 tok、thinking off、temp 0；見 `docs/BENCHMARKS.md` §10）
+
+- `dsv41flash`（1M×4）：C1 97.3／C2 117.5／C3 142.8／C4 176.9
+- `dsv41flash-256k8`（256K×8）：97.7／118.1／143.1／177.5／184.1／186.0／185.2／**187.5**
+- 200K prefill **2,414.9 tok/s**；同 prompt 重送 1.08 s、`cached_tokens` 198,656
+- 開機到 LIVE **21–22 s**（權重檔已預建）
+- 去審查探針（開鎖／exploit）**無拒答**；`/v1/models` 只有 `aeon`
+
+### 退役與空間
+
+- `_overdue_recipe/dsv41flash-exl3-vllm_mia-vllm-2.9bpw_20261209/`（conf + `recipe_README.md`，
+  含 image digest／還原步驟）
+- `_overdue_recipe/dsv41flash-tensorfold_x00byte-tf-1017_20261209/`
+- 刪除（兩節點）：LibertAI 197 G、`engram-packed` 95 G、舊 image 47 G；node0 另刪
+  `x00byte…/engram-slim` 190 G（多為 hardlink，實際釋放以 df 為準）。
+- **實測**：node0 used **2.41 T → 2.07 T（free 335 GB，63 % → 55 %）**；
+  node1 **2.42 T → 2.06 T（free 358 GB，64 % → 54 %）**。
+- 保留：`models/deepseek-v4.1-flash-1017-engram`（190 G，新 lane 在用）、新 model 目錄（body +
+  rank caches）、新 image。
+
+### 未驗證／待辦
+
+1. DSpark 深度對齊：目前引擎自適應 **~3 drafts/round**（`mtp_drafted_total 1523 ÷ decode_rounds 510`，
+   acceptance **86.0 %**），官方 checkpoint `dspark_block_size=5`；`--speed-up "drafts=5"` 與
+   `TF_DS_T25_DRAFT_CAL` 的 A/B 尚未做。
+2. 官方 decode 80.7 是 prose／temp 0／2,200 MHz；本輪 C1 用 code prompt，**不同口徑**，不可直接比較。
+3. `gb10 verify-models` 對新 lane 只驗 Engram（模型在 HF hub 版面，無 `BODY_REL`／SHA256SUMS）。
+4. vision／tool-calling 尚未做完整 gate（`/v1/models` 正常、圖片能力由 client 宣告）。
+5. 版本標記 `v2.6.0` 尚未建立（History 已預留「未發佈」列）。
