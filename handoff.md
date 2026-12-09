@@ -4142,3 +4142,33 @@ README（§1／2.2／2.3／5.6b／9）、AGENTS（Fact 改為兩條 Qwen lane �
 - **重新評估的觸發條件**：只有「頻繁 OOM」再次出現時。屆時順序是 ①關掉 head 的桌面／sparkDash
   （Mia 文件：1–2 GB，且那才是決定 pool 上限的因素）②才考慮 2.7bpw（需先做精度 A/B）。
 - 本註記**不動任何設定**：`cluster-profiles.d/dsv41flash.conf`、kit `.env`／`local.sh` 均未修改。
+### 7. 已完成（2026-12-09 晚之四）— 兩節點退役殘留清理（回收 ~100 GB）
+
+盤點依據：以 `cluster-profiles.d/*.conf`＋`runtimes.d/*.conf` 的引用為準，逐一確認「無 profile 引用、無容器
+（含 stopped）使用」才動；三個 image 都先用 `docker manifest inspect` 驗證上游仍可拉取。
+
+| 項目 | node0 | node1 |
+|---|---|---|
+| `used` 前 → 後 | 2057 → **2010 GB**（−47） | 2041 → **1988 GB**（−53） |
+| images | 14 → 11（144.7 → 103.8 GB） | 16 → 9（−102 GB，含 50.5 GB dangling） |
+
+**刪除**
+- image：`ghcr.io/miaai-lab/…tensorfold:zig-db28187-f3e1300f4f62`（舊 v1.1；ghcr digest `sha256:e188128d…`）、
+  `ghcr.io/anemll/dspark-vllm-gx10:0.1.1`（封存備份配方）、`vllm/vllm-openai:deepseekv4-flash-vision`
+  （配方繼承前、且在 GB10 engine init 失敗過）、`ghcr.nju.edu.cn/tonyd2wild/…`（只 untag，保留 `ghcr.io/tonyd2wild/…`）
+- model：`qwen3.8-27b-dflash2`（舊 z-lab drafter，27b 已用 `-aeon`）、`qwen3.6-35b-a3b-dflash-zlab-backup-20260910`（node1）
+- cache／殘留：`~/.cache/vllm-dsv41-flash-exl3`、`~/.cache/vllm-deepseek-vision-tune`（root-owned，sudo 清）、
+  node1 `~/docker-stacks/mia-vllm-openai-qwen38flashNext`、兩節點 `~/.cache/pip`
+- volume（node1）：`deepseek41-1017-tf-cache`（268 MB，退役 x00byte Python TF lane 殘留、0 links）
+
+**保留（有理由）**
+- **Build cache：node1 79.9 GB 刻意保留**（使用者裁定，供未來新 TF 版本／配方重建加速；node0 僅 2.5 GB）。
+- node1 `dsv41-1017-exl3-hf` volume（現役容器使用中）、`~/.cache/dsv41-tensorfold` 99 GB（現役 rank cache）。
+- node0 `comfyui-dgx-spark` 235 GB（failover mirror）＋ image、`nvcr.io/nvidia/pytorch:26.07-py3`（TF 重建 base）、
+  `alpine`／`busybox`、`tonyd2wild-vllm-mimo26flash` 96 MB。
+
+**驗證**：node0 `health=200`、node1 容器 `Up`；`models/…-engram/model-00047` 仍為 101,535,150,936 B；node1 `dsv41-tensorfold` 99 GB 在。
+
+**教訓（重要）**：`~/.cache/vllm-dsv41-flash-exl3` 的 `du` 顯示 **190 GB**，但它的 `engram-src/` 與
+`models/deepseek-v4.1-flash-1017-engram/` 是**同一 inode 的 hardlink**（links=3），實際只回收 ~55 MB。
+→ 之後盤點硬連結目錄時先 `stat -c %i` 比對，或用 `du -l`，不要用 `du` 的數字承諾空間。
