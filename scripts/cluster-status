@@ -79,9 +79,21 @@ if [[ "${NODE0_UP}" == "up" ]]; then
     _p=$(printf '%s\n' "${_spec}" | awk '/^--top-p$/{getline; print; exit}')
     _k=$(printf '%s\n' "${_spec}" | awk '/^--top-k$/{getline; print; exit}')
     if [[ -n "${_t:-}${_p:-}${_k:-}" ]]; then
-      NODE0_SAMPLING="temperature ${_t:-?} · top_p ${_p:-?} · top_k ${_k:-?}"
+      NODE0_SAMPLING="temperature ${_t:-?} · top_p ${_p:-?} · top_k ${_k:-?} (argv)"
     fi
-    unset _spec _cpath _best _rel _org _nm _t _p _k
+    # Kit lanes that pass no sampling flags serve the checkpoint's own
+    # generation_config; the engine prints what it settled on, and whether MTP
+    # drafts are on, in its "serving <name> ... (sampling: ..., drafts: ...)" line.
+    if [[ -z "${NODE0_SAMPLING:-}" ]]; then
+      _line=$(docker logs --tail 400 "${NODE0_C}" 2>/dev/null \
+        | grep -aoE 'sampling: [^;]*; drafts: [a-z]+' | tail -1 || true)
+      if [[ -n "${_line:-}" ]]; then
+        NODE0_SAMPLING="${_line/sampling: /} (engine log)"
+        NODE0_SAMPLING=$(printf '%s' "${NODE0_SAMPLING}" \
+          | sed -E 's/; drafts: / · drafts /; s/, / · /g')
+      fi
+    fi
+    unset _spec _cpath _best _rel _org _nm _t _p _k _line 2>/dev/null || true
   fi
 fi
 
@@ -164,7 +176,7 @@ if [[ "${NODE0_UP}" == "up" ]]; then
   echo "  image:   ${NODE0_IMG:-<unknown>}"
   echo "  model:   ${NODE0_BODY:-<none>}"
   [[ -n "${NODE0_DRAF:-}" ]] && echo "  drafter: ${NODE0_DRAF}"
-  [[ -n "${NODE0_SAMPLING:-}" ]] && echo "  sampling: ${NODE0_SAMPLING} (argv)"
+  [[ -n "${NODE0_SAMPLING:-}" ]] && echo "  sampling: ${NODE0_SAMPLING}"
   if [[ -n "${WORLD:-}" ]]; then
     echo "  world:   ${WORLD#world_size=} GPUs (TP2)"
   fi

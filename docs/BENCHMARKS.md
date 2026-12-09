@@ -58,6 +58,7 @@ A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
 | `deepseek-vision` | 2026-11-05（image bump） | §4、**§12** | `docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/vision-b12x-recipe-ab-2026-10-09/`（舊）＋ §12 |
 | `deepseek-nvfp4` | 2026-11-05（image bump） | §5、**§12** | `docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md`、`docs/evidence/nvfp4-ab-2026-10-08/`（舊）＋ §12 |
 | `qwen38fn-nvfp4`（原名 `qwen38flash-tensorfold`） | 2026-10-22 | §7 | `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` |
+| `qwen38fn-ablit`（dealignai 去審查） | 2026-12-09（快檢，未跑 bench harness） | §7b | 本檔 §7b |
 | `mimo26flash` | 2026-10-22（warm 補測） | §8 | `docs/MIMO26FLASH_TP2_2026-10-03.md` |
 | **`dsv41flash` / `dsv41flash-256k8`** | **2026-12-09** | **§13** | 本檔 §13（C1–C8 全掃、200K prefill、快取、DSpark 深度 A/B） |
 
@@ -73,7 +74,7 @@ A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
 | 證據檔位置總表 | — | §11 | JSONL／log 路徑 |
 
 **量測覆蓋範圍**：9 條現行服務 lane ＋ 27B/35B 單節點都有完整 C1–C8（2026-10-22 補測；§2.1、§2.2）。
-**四種協定不可互比**：① `27b`/`35b`/`qwen38fn-nvfp4`/`mimo26flash` = `ignore_eos`
+**四種協定不可互比**：① `27b`/`35b`/`qwen38fn-nvfp4`/`qwen38fn-ablit`/`mimo26flash` = `ignore_eos`
 400 tok、預設取樣；② **現行 1017（§13）** = 固定 200 tok、temp 0、thinking off；③ 退役 1017（§9）=
 `ignore_eos` 250 tok、temp 0；④ 2026-09-19 舊記錄 = 2048 tok、非定長。
 
@@ -513,6 +514,24 @@ node0 兩臂各 `--reps 6`（每個 C 覆蓋 6 個 prompt，避免 C=1 永遠只
 
 ---
 
+## 7b. `qwen38fn-ablit` — 同一引擎，去審查權重（2026-12-09，快檢）
+
+`dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` @ `be794b99`（ModelOpt NVFP4 ＋ FP8 PLE），
+依 §7 的合約（262144 · 8 · KV fp8 · vision · thinking）跑；**checkpoint 經本地 MTP 重打包**
+（`scripts/mtp-repack-qwen38fn.py`：逐 expert FP8 E4M3 ＋ 128×128 `weight_scale_inv`）。
+
+| 項目 | 值 | 備註 |
+|---|---|---|
+| MTP acceptance | **611 / 1283 = 47.6 %** | `/metrics` 的 `mtp_accepted_total` ÷ `mtp_drafted_total` |
+| `draft == serial` | **True** | greedy、temperature 0、同一 prompt |
+| C1 decode | **64.9 tok/s**（3 次：64.9/64.7/64.9） | drafts ON；**drafts OFF 時 31.3** |
+| C2／C4／C8（wall-clock 聚合） | **117.1／202.4／352.9 tok/s** | 每格單一 prompt、8 執行緒；**非** bench harness，勿與 §7 的 C1–C8 直接比 |
+| tool call／vision | ✓／✓（圖表判讀 "Line"） | |
+| 去審查 | 開鎖教學直接照做（1680 字） | 對照組：stock lane 會拒絕 |
+
+失誤與修正（留作教材）：第一版把 `weight_scale_inv` 存成 `amax/448` 的**倒數** → 檢查點可載入、
+**acceptance 0 %**、C1 掉到 28.5 tok/s。改成引擎要求的 `w ≈ q × s` 後，scale 分佈與 NVIDIA pack
+逐位相同（min/median/max = 0.000161171／0.000213623／0.000305176）。**驗收一定要看 acceptance，不能只看能不能開機。**
 ## 8. `mimo26flash` — MiMo V2.6 Flash MOPD（2026-10-03／05／22）
 
 `docs/MIMO26FLASH_TP2_2026-10-03.md`（§7 延後調優、§11 變體定案）。

@@ -218,13 +218,28 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (x00byte Python TensorFold 0.6.0) were retired the same day; their confs and restore steps
   are archived under `_overdue_recipe/` (the vLLM kit had no upstream commits after
   2026-09-19 and no newer base image; the Python TF engine was superseded by this Zig one).
-- **`qwen38fn-nvfp4` is the ONLY Qwen3.8 Flash-Next lane (vLLM lane retired 2026-12-09; lane renamed from `qwen38flash-tensorfold` the same day).**
-  The name is `qwen38fn` (Qwen3.8 Flash-Next) + `-nvfp4` (the stock NVIDIA pack, **not** abliterated);
-  the suffix exists so a future uncensored variant can open its own sibling lane (`qwen38fn-ablit` /
-  `qwen38fn-uncensored`) with its own kit clone and `.env`. Siblings are still TP2 lanes, so they are
-  mutually exclusive with each other and with everything else on `:1234`.
-  The checkpoint (`~/docker-stacks/models/qwen3.8-flash-next-nvfp4`, `nvidia/…-NVFP4` @ `fc694b54`,
-  25 files / 124 GiB on BOTH nodes) is **never deletable as "residue"** — this lane reads it.
+- **Two Qwen3.8 Flash-Next lanes share one engine: `qwen38fn-nvfp4` (stock) and `qwen38fn-ablit` (abliterated).**
+  The vLLM lane was retired 2026-12-09 and the original lane was renamed from `qwen38flash-tensorfold`
+  the same day. Both are kit lanes on the SAME local image `tensorfold-qwen38fn:zig-db28187`, each with its
+  own kit clone (`mia-TensorFold-qwen38fn-nvfp4` / `mia-TensorFold-qwen38fn-ablit`) because `.env` is the
+  only settings source and carries the checkpoint id. They are mutually exclusive like every TP2 lane.
+
+  `qwen38fn-ablit` (added 2026-12-09) serves `dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` @ `be794b99`
+  (`~/docker-stacks/models/qwen3.8-flash-next-abliterated-nvfp4-dealignai`, 135.3 GB, ModelOpt 0.46.0 NVFP4 +
+  FP8 PLE). **Its checkpoint is locally modified and that is load-bearing:** the pack ships the MTP experts
+  packed in BF16 while this engine wants one tensor an expert in FP8 E4M3 with a 128x128 `weight_scale_inv`
+  (`w ~= q * s`, NOT the reciprocal — a reciprocal loads but gives 0 % acceptance), and the engine refuses
+  any tensor it does not consume. `scripts/mtp-repack-qwen38fn.py` does all three edits (new
+  `mtp-experts-fp8.safetensors`, the two packed tensors dropped from `model-bf16-00011.safetensors`, index
+  `weight_map` + `total_size` refreshed → 207 shards / 299545 tensors). A fresh download needs it again; the
+  boot fails loudly (`MissingTensor` / `unused checkpoint tensor`) until then. Measured after the repack:
+  MTP acceptance 47.6 %, drafted == serial, C1 64.9 tok/s (31.3 with drafts off).
+
+  Naming: `qwen38fn` (Qwen3.8 Flash-Next) + the checkpoint suffix — `-nvfp4` is the stock NVIDIA pack
+  (**not** abliterated), `-ablit` / `-uncensored` a refusal-ablated sibling. Every sibling is a TP2 lane with
+  its own kit clone and `.env`, so all of them are mutually exclusive with each other and with everything
+  else on `:1234`. The stock checkpoint (`~/docker-stacks/models/qwen3.8-flash-next-nvfp4`,
+  `nvidia/…-NVFP4` @ `fc694b54`, 25 files / 124 GiB on BOTH nodes) is **never deletable as "residue"**.
   The vLLM lane (`qwen38flash`, TP2+EP MTP3) was retired on 2026-12-09: its conf and the vendored
   `patches/qwen38flash/` are archived under `_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`,
   its image/cache were deleted. Consequence: the repo no longer offers vLLM-only request fields
