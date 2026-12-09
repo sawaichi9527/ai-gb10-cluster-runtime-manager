@@ -3950,3 +3950,5 @@ READY 後在 dsh 重新選一次 provider/model 即可，不需重啟服務。ds
 3. `gb10 verify-models` 對新 lane 只驗 Engram（模型在 HF hub 版面，無 `BODY_REL`／SHA256SUMS）。
 4. vision／tool-calling 尚未做完整 gate（`/v1/models` 正常、圖片能力由 client 宣告）。
 5. 版本標記：`v2.6.0`（2026-12-09），annotated tag 的 message 即 Release body（兩端逐字相同）。
+6. README 於同日重寫（校正 v2.6.0 現況、1017 兩個 serving shape、verify-models 新 gate）；
+   舊版封存 docs/_archive/README_ARCHIVE_2026-12-09.md（538 行，除標頭外未改）。

@@ -21,15 +21,15 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | 想做的事 | 指令 |
 |---|---|
 | 看有哪些 lane | `gb10 list` |
-| 切／啟動一條 TP2 lane | `gb10 use <lane>`（冷啟 2–14 分，等到 `/health` 200 才回報 READY） |
+| 切／啟動一條 TP2 lane | `gb10 use <lane>`（等到 `/health` 200 才回報 READY；1017 預建後 **~38 秒**，其餘 2–14 分） |
 | 看現在誰在線／打一發 smoke | `gb10 status` · `gb10 smoke` |
 | 停掉／重啟上次的 lane | `gb10 stop` · `gb10 restart [lane]`（無參數＝`state/last-cluster-profile`） |
 
-**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-11-27**（`v2.4.0`），當時
-**所有 runtime 都在 `stop`**（`deepseek-nvfp4` 由維護者自行恢復），`:1234` 沒有 listener、
-兩節點只剩 0.33 兩顆 image。要看此刻誰在線就 `gb10 status`，不要相信本文的任何「現役」字樣。
-「現役」只表示**此刻在線**：`qwen38flash-tensorfold` 與 `qwen38flash` 是對等 lane（無主/備），
-1017 的兩條同理。
+**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-09**（`v2.6.0`）；當時
+**`dsv41flash` 在線**（1M × 4、ABLIT），另一條 `dsv41flash-256k8` 隨時可切。要看此刻誰在線就
+`gb10 status`，不要相信本文的任何「現役」字樣。「現役」只表示**此刻在線**：
+`qwen38flash`／`qwen38flash-tensorfold` 是對等 lane（不同引擎、無主/備）；1017 的兩條則是
+**同一 recipe 的兩個 serving shape**（1M×4／256K×8），也不是主/備。
 
 ## 2. 目前狀態
 
@@ -67,7 +67,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 > A/B 專用（`gb10 list` 另列、**不是服務**）：`deepseek-nvfp4-tune`（單旋鈕實驗 lane，會拆掉現役）。
 > `deployed` 只意味「已部署並實測過」，不代表同時在跑；數字口徑與歷史見 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)，跨取樣模式／跨 prefix-caching 狀態**不可直接互比**。
 
-### 2.3 對等 lane 對照（同一份權重、不同引擎；非主/備）
+### 2.3 同家族對照（同一份權重；非主/備）
 
 #### DeepSeek-V4.1-Flash 1017（Mia TensorFold Zig · EAQ v1 · ABLIT）
 
@@ -82,17 +82,21 @@ Engram 47/48，套 `drowzeys/keys-…-Abliterated` @ `0bdc2036`（**ABLIT=1**）
 | decode C1…C8（aggregate） | 97.3 / 117.5 / 142.8 / 176.9 / — | 97.7 / 118.1 / 143.1 / 177.5 / 184.1 / 186.0 / 185.2 / **187.5** |
 | 200K prefill | — | **2,414.9 tok/s**（82.8 s） |
 | 同 prompt 重送（200K） | — | **1.08 s**，`cached_tokens` 198,656 |
-| 開機 | 22 s | 22 s |
+| 開機 | `start.sh` 載入 **22 s**（`gb10 use` READY ~38 s） | 同左 |
 
 - 取樣：`temperature 1.0`、`top_p 1.0`（官方卡）、`top_k 20`（recipe 值；官方未指定，引擎拒絕 0 與 >56
   → 待日後上網檢討）、thinking on、`--reasoning-effort high`（=75）。
 - 兩條只差 `CONTEXT`/`PARALLEL`/`MAX_TOKENS`，寫在各 profile 的 `KIT_START` 環境前綴；
-  切換**不重跑 prepare**（`prepared_state` 不含這些旋鈕），約 20–30 秒。
+  切換**不重跑 prepare**（`prepared_state` 不含這些旋鈕），實測 READY **~38 秒**。
 - `ABLIT=1` 只換 L10–35 的 26 個 `attn.wo_b`（104 個張量部件），stock 樹保留在 HF cache；
   作者宣稱 Refusal32 32/32、Cyber 22/22，我方以開鎖／exploit 探針確認無拒答。
 - 這是**同一 recipe 的兩個 serving shape**，不是主/備；舊的 `dsv41flash-exl3-vllm`（vLLM kit）
   與 `dsv41flash-tensorfold`（Python TF 0.6.0）已於 2026-12-09 退役，設定封存 `_overdue_recipe/`，
   權重與 image 已從兩節點刪除（Engram 保留給新 lane）。
+- `gb10` 切換：兩條都 `LAUNCH_STYLE=kit`，READY **~38 秒**（`start.sh` 內部載入約 22 秒）；
+  切換**不重跑 prepare**。
+- `gb10 verify-models`：Engram 走 sha256；body 沒有 `SHA256SUMS`，自 2026-12-09 起自動退回
+  **39 shards 大小／數量檢查**（`--full` 會註明 bit-level 不可用）。
 
 #### Qwen3.8 Flash-Next（125B NVFP4）
 
@@ -184,9 +188,11 @@ exclusive 的 `use` 會清掉同節點其他 exclusive runtime 並先拆 TP2；�
 - **需要 key**：無 `Authorization: Bearer <key>` → **401**（`/v1/models`、`/v1/chat/completions` 皆同）。
 - **thinking 預設開啟**（1017 兩條、qwen38 兩條）：`max_tokens` 太小會被 reasoning 吃光，
   回應變 `finish_reason=length` ＋ **空 `content`**。要格式化輸出請給 ≥1024 tokens，或自行送
-  `chat_template_kwargs: {"thinking": false}`（實測約省 4 倍延遲）。
-- **TensorFold 引擎拒絕** `response_format`／`guided_*`／`logprobs`／`n>1`（HTTP 400）；tools、vision、
-  prompt reuse、`tool_choice:"required"` 正常。262144 是**硬上限**：prompt 超過即 400（不會靜默截斷）。
+  `chat_template_kwargs: {"thinking": false}`（實測約省 4 倍延遲）。1017 的伺服器預設
+  `max_tokens` 已加大：`dsv41flash` **262144**、`dsv41flash-256k8` **65536**。
+- **TensorFold 引擎（`qwen38flash-tensorfold`、兩條 1017）拒絕** `response_format`／`guided_*`／
+  `logprobs`／`n>1`（HTTP 400）；tools、vision、prompt reuse、`tool_choice:"required"` 正常。
+  262144 是**硬上限**：prompt 超過即 400（不會靜默截斷）。
 
 ## 4. 架構
 
@@ -417,9 +423,12 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   **未重下**）。
 - 前置：node0 需 `nfs-kernel-server` 並 export HF cache 給 `10.0.101.102(ro)`；kit 以
   NFS volume 讓 rank 1 讀 checkpoint/kit（2026-12-09 建立）。
-- game gate：`gb10 use` 等 `/health`（~22 s）、`state/kit.<profile>.rc` 必須 0；`/v1/models`
-  只有 `aeon`；`gb10 smoke` 走 1234。`verify-models` 目前只驗 Engram（模型完整性由 HF
-  下載時驗證）。
+- gate：`gb10 use` 等 `/health`（READY **~38 秒**；`start.sh` 內部載入約 22 秒）、
+  `state/kit.<profile>.rc` 必須 0；`/v1/models` 只有 `aeon`；`gb10 smoke` 走 1234。
+  `gb10 verify-models` 對 body 走 **39 shards 大小／數量檢查**（無 SHA256SUMS；`--full` 會註明
+  bit-level 不可用），Engram 仍走 sha256。
+- `ABLIT=1` 需要 **gated HF token** 才能 prepare（日常啟動不需要）；HF cache 內的 stock 樹保留，
+  改 `ABLIT=0` 重跑 prepare 即可回原版。
 - 2026-12-09 量測（固定 prompt、200 tok、thinking off、temp 0）：
   - `dsv41flash`（1M × 4）：**97.3 / 117.5 / 142.8 / 176.9**
   - `dsv41flash-256k8`（256K × 8）：**97.7 / 118.1 / 143.1 / 177.5 / 184.1 / 186.0 / 185.2 / 187.5**
@@ -504,7 +513,8 @@ compose 檔與 `patches/` staging 都放在該目錄內。`anemll-dspark-vllm-gx
 | 上游查核（deepseek／vision／27B·35B） | [`docs/DEEPSEEK_UPSTREAM_REVERIFY_2026-09-30.md`](docs/DEEPSEEK_UPSTREAM_REVERIFY_2026-09-30.md)、[`docs/QWEN_27B_35B_UPSTREAM_REVERIFY_2026-09-30.md`](docs/QWEN_27B_35B_UPSTREAM_REVERIFY_2026-09-30.md) |
 | **27B/35B 換代 0.33 ＋ drafter A/B ＋ 決策與清理** | [`docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md`](docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md) |
 | **`aeon` 多模態＝client 端宣告**（dsh／OpenCode／hermes） | [`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`](docs/CLIENT_VISION_CAPABILITY_2026-11-26.md) |
-| ADR：27B prefix caching、舊版 README 備份 | [`docs/ADR_2026-09-01_prefix_caching_dflash2.md`](docs/ADR_2026-09-01_prefix_caching_dflash2.md)、[`docs/_archive/README_ARCHIVE_2026-10-22.md`](docs/_archive/README_ARCHIVE_2026-10-22.md) |
+| ADR：27B prefix caching、舊版 README 備份 | [`docs/ADR_2026-09-01_prefix_caching_dflash2.md`](docs/ADR_2026-09-01_prefix_caching_dflash2.md)、[`docs/_archive/README_ARCHIVE_2026-12-09.md`](docs/_archive/README_ARCHIVE_2026-12-09.md)（本次重寫前）、[`docs/_archive/README_ARCHIVE_2026-10-22.md`](docs/_archive/README_ARCHIVE_2026-10-22.md)（v1.x） |
+| **1017 換配方（Mia TF Zig + EAQ v1 + ABLIT）** | [`handoff.md`](handoff.md) `## 2026-12-09`、[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) §10 |
 | 交接與逐 session 證據 | [`handoff.md`](handoff.md)、[`AGENTS.md`](AGENTS.md) |
 | 節點側工作區規則（`~/Downloads/gb10-workspace/`） | [`docs/space-rules.md`](docs/space-rules.md)（節點副本為權威、此處為 byte-identical 鏡像）；一致性檢查 `scripts/check-space-rules.sh` |
 
