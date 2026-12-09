@@ -852,11 +852,11 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
 | deepseek-nvfp4 | `deepseek-v4-flash-0731-nvfp4` | — (內建 DSpark k=5) | 同上 | NVIDIA NVFP4；**2026-10-08 上線**；KV fp8、capture 48；需 `seccomp=unconfined`；`patches/eugr-spark-vllm-b12x/` hotfix |
 | qwen38flash | `qwen3.8-flash-next-nvfp4` | — (內建 MTP3) | `vllm/vllm-openai:qwen38-flash-next` | TP2+EP；`COMPILATION_JSON {"mode":0}`；`patches/qwen38flash/`（AGPL-3.0） |
 | mimo26flash | `mimo-v2.6-flash-mopd` | — (內建 DFlash) | `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | 定案 **MXFP4**；256K/8；3 patch（`patches/mimo26flash/`） |
-| dsv41flash-exl3-vllm | `deepseek-v4.1-flash-1017-exl3-2.9bpw`（43 shards）＋ 1017 Engram 47/48 | —（no-spec） | `ghcr.io/miaai-lab/deepseek-v4.1-flash-1017-exl3-2x-dgx-sparks:2.9bpw` | **peer lane（非主/備）**；`LAUNCH_STYLE=kit`（Mia kit）；262144/8；vision on；prefill 較快 |
-| dsv41flash-tensorfold | 同一份 1017 權重 ＋ packed Engram `{head,worker}` | —（drafts off） | `deepseek41-tensorfold:1017`（自建，基底 `nvcr.io/nvidia/pytorch:26.07-py3`） | **peer lane（非主/備）**；`LAUNCH_STYLE=kit`（x00byte recipe）；262144/8；vision on；decode 較快 |
+| dsv41flash | EAQ v1 `…-EXL3-EAQ-v1-2.9-bpw`（39 shards @ `45ee5d0f`）＋ Engram 47/48 | —（DSpark 自適應） | `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（本地建置） | **1M × 4**；ABLIT=1；max_tokens 262144；temp 1.0／top_p 1.0／top_k 20 |
+| dsv41flash-256k8 | 同一份 checkpoint／overlay | 同上 | 同上 | **256K × 8**；ABLIT=1；max_tokens 65536 |
 
 > A/B 專用（非服務，`gb10 list` 另列）：`deepseek-nvfp4-tune{,.conf.base}`。單節點（`runtimes.d/`）：`27b`、`35b`、`comfyui-jdaln`（Node1）。`deepseek`／`deepseek-vision`／`deepseek-nvfp4`／兩條 `dsv41flash*` 為 **cluster-only**。
-> 兩條 `dsv41flash*` 是同一份 1017 權重／Engram 的**對等 lane**（不是主/備），互斥與其他 TP2 lane 相同；詳見 `### 2026-10-21（續二）`。
+> 兩條 `dsv41flash*` 是同一 recipe／checkpoint／ABLIT 的**兩個 serving shape**（1M×4／256K×8），不是主/備；互斥與其他 TP2 lane 相同。詳見 `### 2026-12-09`。
 
 ### 09-18 image benchmark（`bench-c` C1-C8 tok/s；245k 純 prefill）
 
@@ -909,11 +909,13 @@ Vision-Exp（多模態）已用**與 mainline deepseek 完全相同**的 image �
 - ~~**`handoff.md` 未追蹤**~~（已完成：已納版控，見「目前狀態」）。
 - ~~**驗證 27b/35b 未受影響**~~（**已完成 2026-10-21**，見「2026-10-21（續）」）：當年的疑慮來自共用 `cluster-common.sh`（`CMD_WRAPPER`/`SYNC_DIRS`）與 `cluster-up`（`SYNC_DIRS` 區塊）的改動。本次在 `74ca594`（含 restart/kit 修正）後實 boot：27b READY **261 s**、35b **380 s**，兩者 `gb10 smoke` HTTP 200、`bench-c 1` 0 error（27b 34.5 / 35b 93.9 tok/s）。註：本條原文寫「兩者走 docker-run 路徑」是**舊資訊**——docker-run 分支已於 2026-09-20 移除，兩者都走 compose。
 - **文件同步（2026-10-19）**：本輪已把 `handoff.md`／`AGENTS.md`／`README.md` 的**現況區塊**校正到 2026-10-09 配方繼承後的事實（見下方 `### 2026-10-19` 章節）。
-- **DeepSeek-V4.1-Flash-1017（兩條 lane，皆為正式服務）**：`dsv41flash-exl3-vllm`（MiaAI-Lab
-  vLLM kit，免 build）與 `dsv41flash-tensorfold`（TensorFold TP2，自建 image）**都已整合進
-  `gb10`**、對等並列、互斥（TP2 通則）。**原「場外試跑、暫不整合 `gb10`」的凍結決策已於
-  2026-10-20 兩次上線後失效**，2026-10-21 使用者裁示「兩條都要、並列、不設主/備」。
-  現役＝`dsv41flash-tensorfold`（僅表示此刻在線）。去審查待 2.9bpw sidecar 出現再做。
+- **DeepSeek-V4.1-Flash-1017（2026-12-09 換配方）**：舊的 `dsv41flash-exl3-vllm`（Mia vLLM
+  kit）與 `dsv41flash-tensorfold`（Python TF 0.6.0）已退役、資產從兩節點刪除，設定封存
+  `_overdue_recipe/`。現役是 Mia TF **Zig** ＋ EAQ v1 ＋ **`ABLIT=1`** 的兩個 serving shape：
+  `dsv41flash`（1M×4）與 `dsv41flash-256k8`（256K×8），都已整合進 `gb10`、互斥、可獨立切換
+  （切換不重跑 prepare，~38 s READY）。實測：C1 97.3 → C8 187.5 tok/s（256K 形）、200K prefill
+  2,414.9、同 prompt 重送 1.08 s（cached 198,656 tok）；去審查探針無拒答；DSpark 深度為信心
+  自適應（無靜態 n）。詳見 `## 2026-12-09` 章節與 `docs/BENCHMARKS.md` §10。
 - ~~**qwen38flash 的 TensorFold TP2 候選 lane**~~（**已完成 2026-10-22**：`qwen38flash-tensorfold`
   已上線為正式對等 lane，`CONTEXT=262144`（1M/YaRN 未啟用，刻意）、A/B 與驗收證據見
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`。原本的「權重預設重下」假設**已被推翻**：

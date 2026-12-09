@@ -91,8 +91,10 @@ POST /v1/chat/completions  (128×128 PNG, "What single capital letter is shown?"
 | `qwen38flash` | ✅ | ❌ | ❌ | ✅ `qwen3_coder` | ✅ `qwen3` |
 | `qwen38flash-tensorfold` | ✅ | ❌ | ❌ | ✅（但拒絕 `response_format`/`guided_*`/`logprobs`/`n>1`） | ✅ on |
 | `mimo26flash` | ✅ ×16 | ✅ ×1 | ✅ ×4 | ✅ `mimo` | ✅（預設 off） |
-| `dsv41flash-exl3-vllm` | ✅ | ? | ❌ | ✅ | ? |
-| `dsv41flash-tensorfold` | ✅ | ? | ❌ | ✅ | ? |
+| `dsv41flash` / `dsv41flash-256k8`（2026-12-09 起） | ✅ | ? | ❌ | ✅ | ? |
+
+> 2026-12-09：舊的 `dsv41flash-exl3-vllm`／`dsv41flash-tensorfold` 已退役，由這兩條 Mia TF Zig + EAQ v1 + ABLIT lane 取代；vision 實測（圖表描述）通過。
+
 
 → 所以 `aeon` **不存在單一能力真相**：宣告 image 是「視覺 lane 在線時正確、純文字 lane 在線時
 會失敗」。這是統一 id 的固有代價。
