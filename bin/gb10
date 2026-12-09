@@ -53,7 +53,7 @@ gb10 - DGX Spark GB10 2-node cluster (TP2) helper
   gb10 logs                   # follow cluster-node0 logs
   gb10 smoke                  # chat smoke test
   gb10 load                   # concurrent load test
-  gb10 verify-models [profile] # SHA256SUMS integrity check (both nodes)
+  gb10 verify-models [--full] [profile] # SHA256SUMS check; HF snapshots fall back to a shard size/count check (--full asks for sha256 and notes when no SHA256SUMS exists)
   gb10 doctor                 # validate image/models on both nodes
 
 Boot is backgrounded by default: `use/start` returns immediately,
@@ -306,7 +306,11 @@ case "${1:-help}" in
     inspect_profile "$P"
     ;;
   verify-models)
-    P="${2:-27b}"
+    # --full is an explicit request for bit-level verification. It only differs
+    # for a Hugging Face snapshot (no SHA256SUMS): the size/count fallback runs
+    # either way, and --full says so instead of pretending a sha256 check ran.
+    FULL=0
+    if [[ "${2:-}" == "--full" ]]; then FULL=1; P="${3:-27b}"; else P="${2:-27b}"; fi
     valid_profile "$P" || die "unknown profile: $P"
     # shellcheck disable=SC1091
     source "${SCRIPTS}/cluster-common.sh"
@@ -337,7 +341,13 @@ case "${1:-help}" in
       done
     fi
     echo ""
-    echo "PASS: $P — all model checksums OK on both nodes"
+    if (( FULL )); then
+      for _d in "$BODY" ${DRAF:+"$DRAF"} ${EXTRA_MODEL_DIRS[@]+"${EXTRA_MODEL_DIRS[@]}"}; do
+        [[ -n "$_d" && -f "${_d}/SHA256SUMS" ]] || \
+          echo "NOTE: ${_d:-<empty>} has no SHA256SUMS; --full could only check shard size/count (add one for bit-level)"
+      done
+    fi
+    echo "PASS: $P — model integrity OK on both nodes (sha256 where SHA256SUMS exists, shard size/count for HF snapshots)"
     ;;
   doctor)
     ENV_FILE="${HOME}/docker-stacks/config/cluster.env"

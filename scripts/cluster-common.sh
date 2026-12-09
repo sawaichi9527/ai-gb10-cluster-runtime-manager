@@ -493,8 +493,47 @@ inspect_profile(){
 #   Quick integrity gate after model sync. Reads SHA256SUMS in <dir>,
 #   spot-checks n lines (default 8; 0 = full verification).
 #   deterministic: picks first, last, and evenly-spaced lines.
+#   A Hugging Face snapshot has no SHA256SUMS; for those (an index with a
+#   weight_map) it falls back to a size/count check: every shard named by the
+#   index exists, is non-empty, and their total matches the index's
+#   total_size within the per-file header slack. That catches a truncated
+#   download, a missing or zero-byte shard and a wrong revision in ~1 s;
+#   bit-level corruption still needs --full plus a SHA256SUMS.
 #   Returns 0 on pass, 1 on any mismatch.
 # =====================================================================
+_SNAPSHOT_CHECK_PY='import json,os,sys
+d=sys.argv[1]
+idx=os.path.join(d,"model.safetensors.index.json")
+if not os.path.isfile(idx):
+    print("SKIP: no SHA256SUMS and no model.safetensors.index.json: %s"%d); sys.exit(0)
+try:
+    j=json.load(open(idx))
+except Exception as e:
+    print("FAIL: %s — cannot read model.safetensors.index.json: %s"%(d,e)); sys.exit(1)
+shards=sorted(set((j.get("weight_map") or {}).values()))
+if not shards:
+    print("SKIP: %s — index has no weight_map"%d); sys.exit(0)
+total=(j.get("metadata") or {}).get("total_size")
+missing=[]; ssum=0
+for s in shards:
+    p=os.path.join(d,s)
+    if not os.path.isfile(p):
+        missing.append(s); continue
+    sz=os.path.getsize(p)
+    if sz<=0:
+        missing.append(s+" (0 bytes)"); continue
+    ssum+=sz
+if missing:
+    print("FAIL: %s — %d/%d shards missing or empty: %s"%(d,len(missing),len(shards),", ".join(missing[:3]))); sys.exit(1)
+if total:
+    slack=max(64*1024*1024, len(shards)*4*1024*1024)
+    if ssum < total:
+        print("FAIL: %s — %d shards total %d B < index total_size %d B (truncated?)"%(d,len(shards),ssum,total)); sys.exit(1)
+    if ssum > total + slack:
+        print("FAIL: %s — %d shards total %d B exceeds index total_size %d B + %d (wrong revision?)"%(d,len(shards),ssum,total,slack)); sys.exit(1)
+print("PASS: %s — %d shards, %d B (index total_size %s)"%(d,len(shards),ssum,total if total else "n/a"))
+sys.exit(0)'
+
 verify_model_checksum(){
   local dir="$1" n="${2:-8}"
   local sums="${dir}/SHA256SUMS"
@@ -503,6 +542,11 @@ verify_model_checksum(){
     return 0
   fi
   if [[ ! -f "$sums" ]]; then
+    if [[ -f "${dir}/model.safetensors.index.json" ]]; then
+      local rc=0
+      printf '%s\n' "${_SNAPSHOT_CHECK_PY}" | python3 - "$dir" || rc=$?
+      return "${rc}"
+    fi
     echo "WARN: SHA256SUMS not found: $dir (skip checksum)" >&2
     return 0
   fi
@@ -596,6 +640,10 @@ _verify_remote_checksum(){
   local dir="$1" n="$2"
   local sums="${dir}/SHA256SUMS"
   if [[ ! -f "$sums" ]]; then
+    if [[ -f "${dir}/model.safetensors.index.json" ]]; then
+      printf '%s\n' "${_SNAPSHOT_CHECK_PY}" | n1 python3 - "'${dir}'"
+      return $?
+    fi
     echo "WARN: SHA256SUMS not found on Node1: $dir (skip)" >&2
     return 0
   fi
