@@ -80,7 +80,8 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   the image source: `aeon-vllm-ultimate` (27b/35b), `anemll-dspark-vllm-gx10` (deepseek),
   `eugr-spark-vllm-b12x` (deepseek-nvfp4), `eugr-spark-vllm-b12x-vision`
   (deepseek-vision, since 2026-10-09; the retired `anemll-dspark-vllm-gx10-miaFlaver`
-  is history), `mia-vllm-openai-qwen38flashNext` (qwen38flash). A stack dir holds
+  is history), `mia-TensorFold-qwen38flashNext` (qwen38flash-tensorfold; the vLLM lane's
+  `mia-vllm-openai-qwen38flashNext` was deleted with the lane on 2026-12-09). A stack dir holds
   the materialized compose, `patches/` (SYNC_DIRS staging), etc. **Nothing deploys at
   the `~/` root.** Lanes that run BOTH cluster and single (27b/35b) suffix the compose
   `-cluster`/`-single`; cluster-only lanes use `docker-compose.<profile>.yml`.
@@ -217,22 +218,23 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (x00byte Python TensorFold 0.6.0) were retired the same day; their confs and restore steps
   are archived under `_overdue_recipe/` (the vLLM kit had no upstream commits after
   2026-09-19 and no newer base image; the Python TF engine was superseded by this Zig one).
-- **`qwen38flash` (vLLM) and `qwen38flash-tensorfold` (TensorFold) are PEER lanes (2026-10-22).**
-  Same checkpoint (`~/docker-stacks/models/qwen3.8-flash-next-nvfp4`, `nvidia/…-NVFP4` @ `fc694b54`,
-  25 files / 124 GiB on BOTH nodes — **never delete it as "residue"**, both lanes read it), different
-  engines, identical `gb10` registration, mutually exclusive like every TP2 lane. Pick per workload:
-  decode / high concurrency / short cold boot → `qwen38flash-tensorfold`; vLLM-only request fields
-  (`response_format`/`guided_*`, `logprobs`, `n>1`) → `qwen38flash`. The TF engine **refuses** those
-  three with HTTP 400; tools, vision, prompt reuse and `tool_choice:"required"` work.
+- **`qwen38flash-tensorfold` is the ONLY Qwen3.8 Flash-Next lane (vLLM lane retired 2026-12-09).**
+  The checkpoint (`~/docker-stacks/models/qwen3.8-flash-next-nvfp4`, `nvidia/…-NVFP4` @ `fc694b54`,
+  25 files / 124 GiB on BOTH nodes) is **never deletable as "residue"** — this lane reads it.
+  The vLLM lane (`qwen38flash`, TP2+EP MTP3) was retired on 2026-12-09: its conf and the vendored
+  `patches/qwen38flash/` are archived under `_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`,
+  its image/cache were deleted. Consequence: the repo no longer offers vLLM-only request fields
+  (`response_format`/`guided_*`, `logprobs`, `n>1`) for this model; the TF engine **refuses** those
+  three with HTTP 400. tools, vision, prompt reuse and `tool_choice:"required"` work.
   - `LAUNCH_STYLE="kit"`: kit dir `~/docker-stacks/mia-TensorFold-qwen38flashNext/` = an upstream
     clone of `MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` **pinned at `dc05c912` (2026-10-26, patches 0010-0012)**
     plus `.env` (mode 600, the only settings source). `KIT_START=./start.sh`, `KIT_STOP=./stop.sh`,
     containers `qwen38-fn-tf` on both ranks. **There is no compose file and there must not be one** —
     rank 1 needs rank 0's rendezvous address and the identical argv on the other node.
-  - Image `ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold:zig-db28187-57a020c8d666`
-    (digest `sha256:ab25d959…efab`, arm64). The checkout pin is load-bearing: prepare.sh compares its
-    own `image_hash()` with the image label `tf.patches`; upstream `main` is `dc05c912`
-    and its hash matches the published tag, so an older pin would silently trigger a local Zig build.
+  - Image: the published tag `zig-db28187-57a020c8d666` does **not** match this checkout's
+    `image_hash()` (it is `3dfe459421d5`), so `prepare.sh` builds locally (`tensorfold-qwen38fn:zig-db28187`);
+    see the profile conf for the current pin. The checkout pin is load-bearing: prepare.sh compares its
+    own `image_hash()` with the image label `tf.patches`.
   - **Three things that will bite** (all measured 2026-10-22):
     (a) `cluster-up`'s kit preflight only checks that the conf's `IMAGE` string exists — after a
     `docker pull`, also `docker tag <ref> tensorfold-qwen38fn:zig-db28187` **and** tag the local name
@@ -300,7 +302,7 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (pi-ai `ModelInputModalitySchema`), so never declare `audio` there; tools are not gated by dsh
   at all (its `compat` switches only reshape the request). Full write-up:
   `docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`.
-- **`qwen38flash` draft vocab: default is `zh` (measured 2026-10-21), not the upstream 47k.**
+- **`qwen38flash` draft vocab（已退役 2026-12-09，僅供查閱）: default `zh` (measured 2026-10-21), not the upstream 47k.**
   `Q38_DRAFT_VOCAB=en_code_47k|es|zh|ja|de|pt|fr|ru` selects the MTP drafter head for one
   launch. The default is `zh` because the measured Chinese decode gain is large and the
   English control did not move beyond this lane's own boot-to-boot drift
@@ -582,8 +584,6 @@ cluster-profiles.d/
                      # eugr b12x + dspark-ablit; old Anemll recipe in _overdue_recipe/)
   deepseek-vision.conf  # Vision-EXP-ablit on eugr b12x (2026-10-09 recipe succession;
                         # native vision, no hotfixes; old Anemll recipe in _overdue_recipe/)
-  qwen38flash.conf   # Qwen3.8 Flash-Next 125B NVFP4 TP2+EP (2026-09-20); official
-                     # vllm/vllm-openai:qwen38-flash-next + vendored MiaAI patchers
   deepseek-nvfp4.conf   # DeepSeek-V4-Flash-0731-NVFP4 on eugr/spark-vllm-b12x (built
                         # 2026-10-07, booted 2026-10-08); same name as a retired
                         # unrelated AEON experiment — not a revival
@@ -598,9 +598,11 @@ cluster-profiles.d/
                         #   dsv41flash-exl3-vllm / dsv41flash-tensorfold are archived under
                         #   _overdue_recipe/ (2026-12-09)
   qwen38flash-tensorfold.conf # Qwen3.8 Flash-Next 125B NVFP4 on MiaAI's TensorFold TP2
-                             # recipe (LAUNCH_STYLE=kit; registry image
-                             # zig-db28187-57a020c8d666; 256K native, no YaRN; 8 at once;
-                             # fp8 KV; vision on) — PEER lane of qwen38flash (see the Fact)
+                             # recipe (LAUNCH_STYLE=kit; locally built image
+                             # tensorfold-qwen38fn:zig-db28187, tf.patches=3dfe4594;
+                             # 256K native, no YaRN; 8 at once; fp8 KV; vision on)
+                             # — the ONLY Qwen lane since the vLLM one was retired
+                             #   (2026-12-09, archived under _overdue_recipe/)
 ```
 
 Key rules:
@@ -615,12 +617,11 @@ Key rules:
   `--disable-custom-all-reduce` remain cluster concerns.
 - Model-specific settings (KV dtype, attention/linear/MoE backend, speculative method, parser,
   graph mode, context/concurrency/GMU) belong to the cluster profile conf.
-- **qwen38flash** (2026-09-20) is the first lane whose runtime support is *patched into the image
-  at container start*: `patches/qwen38flash/` vendors the MiaAI-Lab patchers (AGPL-3.0, see
-  `NOTICE.md`) and `CMD_WRAPPER` applies them in place — no image rebuild. It mounts the 47k
-  reduced MTP vocabulary at `/etc/vllm-draft-vocab.txt`, pins `IMG_SHA256`, and declares its own
-  `AUTOTUNE_CACHE_REL` (lane-isolated vLLM cache root, since the image enables FlashInfer
-  autotune by default). Keep `prepare.sh`/`NOTICE.md` and the image tag in sync.
+- **`qwen38flash` (retired 2026-12-09)** was the first lane whose runtime support was *patched into
+  the image at container start*: `patches/qwen38flash/` vendored the MiaAI-Lab patchers (AGPL-3.0,
+  `NOTICE.md`) and `CMD_WRAPPER` applied them in place — no image rebuild. Both the conf and that
+  patch directory now live in `_overdue_recipe/qwen38flash_mia-vllm-qwen38flashNext_20261209/`;
+  the lane's image and cache were deleted. Nothing in the live tree depends on them.
 - The TP2 structural refactor (2026-09-05) originally scoped DeepSeek as a correctness/control
   bring-up; that NVFP4 AEON lane has since been **archived**
   (`~/_archieve/cluster-profiles.d/deepseek-nvfp4.conf`) in favor of the **mainline** DeepSeek

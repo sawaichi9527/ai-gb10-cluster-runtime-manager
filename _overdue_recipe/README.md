@@ -107,3 +107,4 @@ gb10 use <profile>
 還原後第一次 `gb10 use` 會在節點的 stack dir 產生當下版的 compose。
 | `dsv41flash-exl3-vllm_mia-vllm-2.9bpw_20261209/` | `dsv41flash-exl3-vllm` | `ghcr.io/miaai-lab/deepseek-v4.1-flash-exl3-2x-dgx-sparks:2.9bpw` | 2026-12-09 | 1017 的 vLLM kit 路線（no-spec）；上游 2026-09-19 後無 commit、無新基底，由 Mia TF Zig 取代 |
 | `dsv41flash-tensorfold_x00byte-tf-1017_20261209/` | `dsv41flash-tensorfold` | `deepseek41-tensorfold:1017`（自建） | 2026-12-09 | 1017 的 Python TensorFold 0.6.0 路線（drafts off）；由同 upstream 的 Zig 引擎取代 |
+| `qwen38flash_mia-vllm-qwen38flashNext_20261209/` | `qwen38flash` | `vllm/vllm-openai:qwen38-flash-next` | 2026-12-09 | Qwen3.8 Flash-Next 125B vLLM TP2+EP（MTP3、zh draft 詞表）；由 TensorFold lane 承接 |
