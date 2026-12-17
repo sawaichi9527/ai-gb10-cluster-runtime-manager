@@ -11,9 +11,9 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 **五個要點**
 
 - 兩個 CLI：`bin/gb10`（叢集）、`bin/gb10-single`（單節點）。
-- TP2 有 **10 條服務 lane** ＋ 1 條 A/B 專用；全部互斥，同一時間只有一條在線。
+- TP2 有 **11 條服務 lane** ＋ 1 條 A/B 專用；全部互斥，同一時間只有一條在線。
 - 對外一律 `http://192.168.23.215:1234/v1`、model id **`aeon`**、共用同一把 `VLLM_API_KEY`。
-- 四條 lane 用 `LAUNCH_STYLE=kit`（自帶啟動器，**刻意沒有 compose**）。
+- 五條 lane 用 `LAUNCH_STYLE=kit`（自帶啟動器，**刻意沒有 compose**）。
 - 本文只留**每個模型最新一次**量測；完整歷史在 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)。
 
 ## 1. 30 秒上手
@@ -25,7 +25,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | 看現在誰在線／打一發 smoke | `gb10 status` · `gb10 smoke` |
 | 停掉／重啟上次的 lane | `gb10 stop` · `gb10 restart [lane]`（無參數＝`state/last-cluster-profile`） |
 
-**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-17**（新增 `dsv41flash-1214`）；當時
+**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-17**（新增 `dsv41flash-1214` 並升級官方 v1.4.2）；當時
 **`dsv41flash-1214` 在線**（1M × 4、drowzeys ABLIT），舊 1017 的 `dsv41flash`／`dsv41flash-256k8`
 **暫時並存保留、尚未移除**（待新 lane 觀察一段時間後再評估退役）。要看此刻誰在線就
 `gb10 status`，不要相信本文的任何「現役」字樣。「現役」只表示**此刻在線**：
@@ -63,7 +63,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
 | `dsv41flash` | Mia TF Zig · `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（自建） | 1017 **EAQ v1** 2.9bpw ＋ Engram 47/48 ＋ **ABLIT** | 1048576 · 4 · vision | C1 **97.3** → C4 **176.9** · 詳 **§5.8** |
-| `dsv41flash-1214` | Mia TF Zig v1.4.2 · `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **66.6** → C4 **149.6**（4 次中位；C2 111.5／C3 136.8）· 20K prefill **2416**（v1.4）· 詳 **§5.8b** |
+| `dsv41flash-1214` | Mia TF Zig v1.4.2 · `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **66.6** → C4 **149.6**（4 次中位；C2 111.5／C3 136.8）· 20K prefill **3412** · 長 context 40K/160K **98.5/88.0** · 詳 **§5.8b** |
 | `dsv41flash-256k8` | 同上（同一 image／checkpoint／ABLIT） | 同上，256K 視窗 × 8 | 262144 · 8 · vision | C1 **97.7** → C8 **187.5** · 200K prefill **2414.9** · 詳 **§5.8** |
 
 > A/B 專用（`gb10 list` 另列、**不是服務**）：`deepseek-nvfp4-tune`（單旋鈕實驗 lane，會拆掉現役）。
@@ -199,7 +199,7 @@ engine 同一顆、契約同一份，差別只有 checkpoint（與它的 MTP 來
 gb10 list                       # 11 條服務 lane + A/B-only deepseek-nvfp4-tune
 gb10 use 27b                    # 預設；TP2 冷啟後等 /health
 gb10 use qwen38fn-nvfp4 # 同權重、TensorFold 引擎（decode 快、冷啟 ~2 分）
-gb10 use dsv41flash-1214      # 1214（1M × 4，Mia TF v1.4 + drowzeys ABLIT）
+gb10 use dsv41flash-1214      # 1214（1M × 4，Mia TF v1.4.2 + drowzeys ABLIT）
 gb10 use dsv41flash           # 1017（1M × 4，ABLIT）；256K × 8 用 dsv41flash-256k8（暫留）
 gb10 stop                       # cluster-down（兩節點）
 gb10 restart [lane]             # 無參數 = state/last-cluster-profile
@@ -551,7 +551,8 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
 - **量測 v1.4.2（2026-12-17，`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off，4 次中位）**：
   C1 **66.6** ／ C2 **111.5** ／ C3 **136.8** ／ C4 **149.6** tok/s（0 error；與 v1.4 的
   65.7／109.0／138.0／149.0 持平）；同日同 harness 舊 1017 `dsv41flash` 為 70.5／121.2／145.2／157.9
-  → 1214 慢 **−5.6／−8.0／−5.8／−5.3 %**（上游 issue #186 已知現象，讀數隨 run 有 5–15 % 變異）。
+  → 1214 慢 **−5.6／−8.0／−5.8／−5.3 %**（讀數隨 run 有 5–15 % 變異；上游 issue #186 報告其
+  128K context 較慢，但我方長 context 量測方向相反，見下）。
   v1.4.2 重跑 gate：`gb10 smoke` DONE；kit `tools/smoke.py` 全 PASS；`tools/validate.py` text/thinking/
   tool/tool-result/image/long(21,875 tok, 7.4s) PASS、video SKIP（無 PyAV）、`concurrent == solo` FAIL 4/8
   （同上游 #160，未變）；cold prefill 20K **3411.9** tok/s（5.875s）；`prompt_reuse.py 20000` OK
@@ -564,11 +565,11 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   （1214 greedy 不精確：DSpark drafts 會使重複 prompt 不同；`concurrent != solo` 即使 drafts off、
   `EXPERT_TOPP` on/off 皆如此）→ `validate.py` 唯一 FAIL `concurrent == solo 4/8`、手動
   `solo_vs_solo2 6/8` 皆符合此 open bug，不是本機設定；等上游修。另 #177（prompt cache）已關閉，
-  本 lane pin 的 prompt reuse 實測 99% PASS（v1.4 與 v1.4.2 的 prompt cache 修正官方已納入於
-  v1.4.2 patches）。
+  本 lane v1.4 與 v1.4.2 的 prompt reuse 實測皆 99% PASS。
 - **備註**：`gb10 status` 的 RDMA/NET 與 KV 區塊目前空白（v1214 log 格式與舊 parser 差異；
-  model/health 正常）；node0 `MemAvailable` 約 4.1 GiB（node1 6.4 GiB）——高於 guard floor 2.0 GiB，
-  但比 recipe 預期 5.2–6.3 GiB 緊；若 load/多圖有壓力可設 `VISION_ON_WORKER=1`。
+  model/health 正常）；node0 `MemAvailable` v1.4 約 4.1 GiB／v1.4.2 約 5 GiB（node1 約 6 GiB）
+  ——高於 guard floor 2.0 GiB，但比 recipe 預期 5.2–6.3 GiB 緊；若 load/多圖有壓力可設
+  `VISION_ON_WORKER=1`。
 
 ### 5.9 `comfyui-jdaln` — Node1 唯一 ComfyUI（`:8188`）
 
