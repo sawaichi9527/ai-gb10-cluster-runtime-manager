@@ -53,7 +53,7 @@ A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
 
 | lane | 最新量測 | 本檔章節 | 證據 |
 |---|---|---|---|
-| `27b` / `35b` | 2026-11-28（0.33 補測收束） | §2（§2.3 換代、§2.4 drafter、§2.5 single） | `docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md` |
+| `27b` / `35b` | **2026-12-17（0.35.0 升級＋35b 換 AEON4 Qwen4-35B-A3B；功能／結構驗證，完整 C1–C8 待補）** | **§15（現行）**＋§2（0.33 歷史基線） | `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`、`docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md` |
 | `deepseek` | 2026-11-05（image bump） | §3.2、**§12** | `docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/deepseek-b12x-recipe-ab-2026-10-09/`（舊 image）＋ §12（新 image） |
 | `deepseek-vision` | 2026-11-05（image bump） | §4、**§12** | `docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`、`docs/evidence/vision-b12x-recipe-ab-2026-10-09/`（舊）＋ §12 |
 | `deepseek-nvfp4` | 2026-11-05（image bump） | §5、**§12** | `docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md`、`docs/evidence/nvfp4-ab-2026-10-08/`（舊）＋ §12 |
@@ -1088,3 +1088,64 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   觀測的 run-to-run 變異。長 context 對照見 §14.8。
 - 決策：只跟官方 tag／修正，**不**移植 issue #170 report 的個別 tuning 旋鈕（`DSPARK_FORCE_W=5`、
   `MHC_PROJ_MIN_ROWS=2`、`LIN2_CLUSTER=1` 等，未經官方合併）。
+
+---
+
+## 15. `27b` / `35b` — aeon-vllm-ultimate 0.35.0 ＆ AEON4 Qwen4-35B-A3B（2026-12-17 晚）
+
+完整記錄：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`。
+本節只列**驗證證據**，不是 decode 效能 sweep（完整 C1–C8／bench-ctx／soak 待補，故不得與 §2 的
+0.33 全掃直接做效能比較）。
+
+**Image**（TP2＋single 統一）：`ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`
+（index digest `sha256:b6fefb13…`；vLLM `0.35.0+aeon.sm121a`、torch `2.14.0+cu130`、transformers `5.20.2`；壓縮 4 層 5.725 GB）。
+**35b 權重**：`aeon4-35b-a3b-liberated-nvfp4`（`AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4` @ `143463c…`，65.96 GB 含 41 GB n-gram 表）
+＋ `qwen4-35b-a3b-dflash2`（`incoai/Qwen4-35B-A3B-DFlash2` @ `c5a9152…`，790.6 MB）。
+**27b 權重**：不變（`qwen3.8-27b-aeon-ultimate-uncensored-nvfp4-mixed` ＋ `qwen3.8-27b-dflash2-aeon`）。
+
+### 15.1 冷啟／結構 gate（2026-12-17 16:11–16:51 CST）
+
+| Lane | 啟動 → READY | READY 耗時 | gate 結果 |
+|---|---|---:|---|
+| 35b single node0 | 16:11:33 → 16:14:34 | **3m01s** | health 200、models=`aeon`/1048576、plain/math/thinking/tool/vision/prefix-cache PASS、log ERROR 0 |
+| 35b single node1 | 16:15:36 → 16:18:40 | **3m04s** | health 200、models=`aeon`、plain `AEON4 online` 200、log ERROR 0 |
+| 35b TP2 cluster | 16:27:38 → 16:32:44 | **5m06s** | `cluster-compose-verify 35b` PASS 2/2、image gate PASS、`gb10 smoke` `HELLO-TP2-OK`、tool/vision/thinking PASS、log ERROR 0 |
+| 27b TP2 cluster | 16:34:00 → 16:38:46 | **4m46s** | `cluster-compose-verify 27b` PASS 2/2、image gate PASS、`gb10 smoke` `HELLO-TP2-OK`、tool/vision/thinking PASS、log ERROR 0 |
+| 27b single node0 | 16:39:29 → 16:44:31 | **5m02s** | health 200、models=`aeon`/262144、plain/math/thinking/tool PASS、log ERROR 0 |
+| 27b single node1 | 16:46:18 → 16:51:20 | **5m02s** | health 200、models=`aeon`、plain `AEON4 online` 200、log ERROR 0 |
+
+收工時（16:51 後）所有 TP2/single 容器已停；兩節點無容器、`:1234` health 000。舊 0.33 images
+（11-23 / 11-25）與舊 35b 權重（`qwen3.6-35b-a3b-heretic-nvfp4`、`qwen3.6-35b-a3b-dflash`）
+仍保留，未刪除。Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
+
+### 15.2 35b（AEON4 Qwen4-35B-A3B LIBERATED NVFP4；1M×8、GMU 0.80、prefix cache ON）
+
+| 檢查 | 結果 |
+|---|---|
+| 模型契約 | `max_model_len=1048576`、`max_num_seqs=8`、`batch=16384`、`kv_cache_dtype=bfloat16`、`moe_backend=flashinfer_cutlass`、block-size 2304、`engram_config.disk_offload=True`、`AEON_PLE_FILE_DIR=` 空、`AEON_DRAFT_LMHEAD_FP8=1`/`AEON_TARGET_LMHEAD_FP8=1` |
+| Plain／math | thinking off：`AEON4 online`（0.12 s）、`17*23 → 391`；thinking on：reasoning_tokens 12 |
+| Tool／vision | tool call `get_weather {"city":"Taipei"}` finish=tool_calls；vision probe 200（`White`） |
+| Prefix cache | single node0 long prompt 7.68 s → **0.318 s**（cluster 9.09 s → 0.351 s）；log `Prefix cache hit rate: 48.1%` |
+| DFlash2 acceptance | single node0 Mean acceptance length **5.40**、Avg Draft acceptance **73.3 %**（區間 59.5–73.3 %）；cluster Mean **5.18**／Avg Draft **69.7 %** |
+| KV cache | single node0 **3,059,572**（1M 最大併發 2.92×）、single node1 **3,065,876**；cluster **6,762,159**（**6.45×**）；TP2 KV 記憶體 76.06 GiB |
+| MemAvailable（最低觀測） | single node0 12 GiB／node1 18 GiB；cluster node0 13 GiB／node1 10 GiB（皆 ≥ 8 GiB vendor floor） |
+| Logs | node0/node1 `ERROR`/`Traceback` = 0；PYNCCL all-reduce；rank0/rank1 皆 join；`gb10 status` RDMA/NET 欄位因 0.35 log 格式空白（KV 可解析） |
+
+### 15.3 27b（模型/參數不變；0.35 image）
+
+| 檢查 | 結果 |
+|---|---|
+| 契約 | `max_model_len=262144`、`max_num_seqs=8`、GMU 0.85、TRITON_ATTN、fp8 KV、prefix caching **OFF**、qwen3/qwen3_coder parsers |
+| Plain／math／thinking | cluster：`AEON4 online`、`391`（thinking on reasoning 11 tokens）；single node0：0.234 s、`391`、thinking on 1.02 s（reasoning 40） |
+| Tool／vision／smoke | cluster：tool call OK、vision 200（`White`）、`gb10 smoke` `HELLO-TP2-OK`；single node0 tool call OK |
+| DFlash2 acceptance | cluster Mean **5.00**／Avg Draft **57.1 %**；single node0 樣本 Mean 6.83／64.8 % |
+| KV cache | cluster **4,503,112**（262K 最大併發 **17.18×**，85.15 GiB）；single node0 **1,668,672**（6.37×）、single node1 **1,660,688**（6.34×） |
+| MemAvailable | cluster node0 11 GiB／node1 10 GiB；single node0 15 GiB／node1 18 GiB |
+| Prefix caching 關閉驗證 | 同 long prompt single node0 37.84 s vs 36.97 s（無 cache hit） |
+| Logs | node0/node1 ERROR = 0；PYNCCL all-reduce |
+
+### 15.4 未做
+
+- 新 0.35 的完整 C1–C8、245K/1M prefill、needle、soak 與 0.33 效能對照尚未跑（§2 為 0.33 歷史值）。
+- 35b TP2 是上游標示 derived 的配方，本輪已驗證 boot/2-rank/功能/acceptance/KV/memory；效能調校與 1M needle 待補。
+- 官方要求的 1M × 8 不代表 8 個滿 1M 同時駐留：TP2 KV 6.45× 1M、single 2.92× 1M，超出時 vLLM 會排隊/preempt。

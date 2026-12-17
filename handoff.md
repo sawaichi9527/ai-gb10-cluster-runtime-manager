@@ -4447,3 +4447,57 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   `_overdue_recipe/` 各封存還原流程未演練；v1.4.2 soak 為單次 300 s；v1.4.2 長 context 為 3 reps、
   實際深度 ~40K／~156K；repo 內 `scripts/bench-1017.py` 等歷史腳本未重跑。無 UART／PCAP
   （本 repo 為 runtime 管理，非 DUT firmware 測試）。
+
+## 2026-12-17（晚） — 27b / 35b 升 aeon-vllm-ultimate 0.35.0 ＆ 35b 換 AEON4 Qwen4-35B-A3B
+
+**完整文件**：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`；歷史對照 `docs/BENCHMARKS.md` §15。
+
+### 決策（使用者裁定）
+
+- 27b／35b（single + TP2）統一升 **`ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`**
+  （index digest `sha256:b6fefb133ea668ced7fdd276c5950cb0da07722870d95e53a2941d1540a9b95e`；vLLM `0.35.0+aeon.sm121a`、
+  torch `2.14.0+cu130`、transformers `5.20.2`；壓縮 4 層共 5,725,282,231 B）。官方 0.35 頁面沒有現行 27B recipe，故 27b **模型與參數全部不變**
+  （262144 · 8 · GMU 0.85 · TRITON_ATTN · fp8 KV · prefix cache **OFF** · qwen3 parsers；TP2 fixed n=7 probabilistic / single K9+lattice）。
+- 35b body/drafter 改為 **`aeon4-35b-a3b-liberated-nvfp4`**（`AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4` @ `143463c…`；65.96 GB 含 41 GB n-gram 表；
+  原生 `max_position_embeddings=1048576`）＋ **`qwen4-35b-a3b-dflash2`**（`incoai/Qwen4-35B-A3B-DFlash2` @ `c5a9152…`；790.6 MB）；
+  契約 **1M × 8**（`--max-model-len 1048576 --max-num-seqs 8`）、GMU **0.80**、prefix caching **ON**、官方 Qwen4 flags
+  （block-size 2304、`flashinfer_cutlass`、`engram_config.disk_offload=true` + `AEON_PLE_FILE_DIR=`、qwen4 parsers、`repetition_penalty=1.0`、
+  `--async-scheduling`、DFlash2 depth schedule n=6 fp8、FP8 draft/target lm-head env）。官方 measured 為 65536×64；TP2 屬官方標「derived, not yet validated」，
+  使用者同意先實作驗證。
+- 官方配方**沒有** server-side max output tokens：輸出長度由 client `max_tokens` 控制；`--max-num-batched-tokens` 只是 prefill 批次預算。
+- 舊資產依使用者同意**先保留**：舊 0.33 images（`2026-11-23…` TP2／`2026-11-25-…ngram-disk` single）與舊 35b 目錄
+  `qwen3.6-35b-a3b-heretic-nvfp4`／`qwen3.6-35b-a3b-dflash` 未刪；節點側 35b single compose 備份 `.bak-20261217-v035`。
+
+### 實作
+
+- Repo commit `234031b`（`feat(27b,35b): bump aeon-vllm-ultimate to vLLM 0.35.0 and move 35b to AEON4-35B-A3B`）已 push Forgejo + GitHub、node0 pull：
+  `cluster-profiles.d/35b.conf`（新 image/digest、新 body/drafter 名、MAXLEN 1048576、NUMSEQ 8、GMU 0.80、QUANTIZATION none、KV bfloat16、MOE flashinfer_cutlass、
+  qwen4 parsers、prefix cache true、SPEC_CONFIG 原樣、EXTRA_ARGS 官方 flags、EXTRA_ENV AEON_*）、`cluster-profiles.d/27b.conf`（只換 image/digest + 註解）、
+  `scripts/cluster-common.sh`（IMG fallback 新 tag）、`bin/gb10`、`runtimes.d/35b.conf`（DISPLAY_NAME/ALIASES）。
+- 兩節點 `~/docker-stacks/config/standalone.env`：`AEON_IMAGE` → 新 tag（sha256 `52a36d9b65b98abb…`，兩節點相同）。
+- 兩節點 `~/docker-stacks/aeon-vllm-ultimate/docker-compose-35b-single.yml` 重寫為新 model/params/env（sha256 `fb839408…`，兩節點相同，舊檔備份）；
+  `docker-compose-27b-single.yml` 未改（sha256 `eea955b6…`）。兩者 `docker compose --env-file … config --quiet` 兩節點 OK。
+- Image 下載：node1 直拉 GHCR 單連線僅 ~20–40 KB/s（停掉）；改用 GHCR registry API 256 連線 parallel range 抓 4 layers/config，14:10–14:35:42 完成並 sha256 驗證；
+  node0 組 Docker archive `docker load`（2m17s），`cat tar | ssh node1 docker load`（1m12s）；兩節點 RootFS.Layers 相同
+  （`c62728f8…/9a288044…/f246dfbb…/1605fa05…`）；兩節點 `docker pull` no-op 後 `RepoDigests` 皆 pin `b6fefb13…`，image gate PASS。
+- 模型下載：node0 `~/Downloads/gb10-workspace/script/hf_parallel_download.py`（64 連線 ranged 32MiB chunk），14:00:27–15:58:35 下載 66,749,887,553 B（avg 9.41 MB/s），
+  15:59:05 全檔 sha256 驗證＋`SHA256SUMS`；目錄 `~/docker-stacks/models/{aeon4-35b-a3b-liberated-nvfp4,qwen4-35b-a3b-dflash2}`（各含 `.hf_revision`）。
+- 16:07:51–16:09:48 CX7 `rsync -aHAX --no-o --no-g --delete` 同步到 node1（兩邊 75 files、62G+755M）；16:10 `gb10 verify-models 35b` 兩節點 PASS（34/34＋6/6）。
+
+### 驗證證據（2026-12-17 16:11–16:51 CST；收工全部已停）
+
+| Lane | 起 → READY | 耗時 | 主要結果 |
+|---|---|---|---|
+| 35b single node0 | 16:11:33 → 16:14:34 | **3m01s** | health 200、models `aeon` max 1048576、plain `AEON4 online`、math 391、thinking on、tool `get_weather`、vision 200 `White`；long prompt 7.68→0.318 s、prefix hit 48.1%；acceptance mean 5.40／69–73%；KV 3,059,572（2.92× 1M）；available 12 GiB；ERROR 0 |
+| 35b single node1 | 16:15:36 → 16:18:40 | **3m04s** | health 200、models `aeon`、plain `AEON4 online` 200 0.126 s；KV 3,065,876；available 18 GiB；ERROR 0 |
+| 35b TP2 cluster | 16:27:38 → 16:32:44 | **5m06s** | compose-verify PASS 2/2、image gate PASS、smoke `HELLO-TP2-OK`、tool/vision/thinking PASS；long 9.09→0.351 s、prefix hit 48.1%；acceptance mean 5.18／69.7%；KV 6,762,159（6.45× 1M，76.06 GiB）；available 13/10 GiB；PYNCCL；ERROR 0 |
+| 27b TP2 cluster | 16:34:00 → 16:38:46 | **4m46s** | compose-verify PASS 2/2、image gate PASS、smoke `HELLO-TP2-OK`、tool/vision/thinking PASS；acceptance mean 5.00／57.1%；KV 4,503,112（17.18× 262K，85.15 GiB）；available 11/10 GiB；PYNCCL；ERROR 0 |
+| 27b single node0 | 16:39:29 → 16:44:31 | **5m02s** | health 200、models `aeon` max 262144、plain/math/thinking/tool PASS；prefix cache OFF 驗證 long 37.84→36.97 s；KV 1,668,672（6.37×）；acceptance 樣本 6.83／64.8%；available 15 GiB；ERROR 0 |
+| 27b single node1 | 16:46:18 → 16:51:20 | **5m02s** | health 200、models `aeon`、plain `AEON4 online` 0.247 s；KV 1,660,688（6.34×）；available 18 GiB；ERROR 0 |
+
+- 收工：`gb10 stop`＋`gb10-single stop node0/node1 35b/27b`，兩節點無容器、`:1234` health 000；舊 0.33 images／舊 35b 權重未刪。
+- **注意**：1M×8 契約不代表 8 個滿 1M 請求同時駐留（TP2 KV 6.45×、single 2.92×；超出會排隊/preempt）。
+- **未做**：完整 C1–C8／`bench-ctx`／soak／needle（新 0.35＋AEON4 的效能對照尚未量，現有 §2 為 0.33 基線）；
+  `gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 待使用者確認後才清理。
+- **Rollback**：conf `IMAGE`/`IMG_SHA256` 還原 0.33（TP2 11-23 `71c2b82b…`／single 11-25 `4749bd06…`）、35b `BODY_REL/DRAF_REL` 與參數還原、
+  `standalone.env AEON_IMAGE` 改回 11-25 tag、35b single compose 由 `.bak-20261217-v035` 還原即可（舊資產仍在兩節點）。

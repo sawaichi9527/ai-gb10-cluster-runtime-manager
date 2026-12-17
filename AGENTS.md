@@ -29,35 +29,41 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `aeon-vllm-omni` 2026-11-26; unified 2026-09-13, filenames updated 2026-09-20).** 27b and
   35b share one dir that holds **only deployment artifacts**: the four composes
   (`docker-compose-27b-{cluster,single}.yml` + `docker-compose-35b-{cluster,single}.yml`) and
-  `flash_attn_029_patched.py` (a **0.29-only** bind; it must NOT be mounted on 0.33).
+  `flash_attn_029_patched.py` (a **0.29-only** archived bind; it must NOT be mounted on 0.33/0.35).
   **The weights moved to the shared pool `~/docker-stacks/models/` in the same change** (they
   were `aeon-vllm-omni/models/`; 27b/35b were the last two lanes overriding `MODELS_BASE`).
   The dir is named after the **image source**, never a generation or a deployment mode.
-  **Both lanes are on the 0.33 generation since 2026-11-27** — `35b` went first
-  (2026-11-26) and `27b` followed **by operator decision, accepting a measured decode
-  trade-off**: on TP2 the 0.33 engine is Σ −9.9 % (881.5 vs 978.3 with the same drafter,
-  two boots each) with C1–C4 at parity and C5–C8 −13…−17 %, while 245K prefill is
-  +12.8 %. The trade was taken because absolute deltas are small, engine-efficiency work
-  lands in 0.33+ and will not be backported to 0.29, and 0.29 maintenance is heading for
-  a cliff. **Do not "fix" this back to 0.29 by re-reading the benchmark table** — the full
-  decision record is `docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md` §10.
-  **The 0.29 image is GONE as of 2026-11-27** (retired together with the A/B lanes and the
-  leftover caches, ~175 GB reclaimed across both nodes), so a rollback to
-  `2026-09-18-v0.29.0-omni` now means **re-pulling it on both nodes** (digest
-  `sha256:cc91c515…`) and restoring the 0.29-only `flash_attn_029_patched.py` from
-  `~/_archieve/v029-flash-attn-patch-20261127/`. Restore one `IMAGE` line plus
-  `IMG_SHA256` in `cluster-profiles.d/27b.conf` (and `AEON_IMAGE` for the single lane).
-  Image split by mode: TP2 = `2026-11-23-v0.33.0-omni-dflash2` (pinned `IMG_SHA256`
-  `71c2b82b…`, same digest on both nodes) and single = `2026-11-25-…-ngram-disk`
-  (`AEON_IMAGE`). **The vendor's 27B TP=2 "seat" (1M ctx + YaRN, 16 seqs, util 0.70) is
-  deliberately NOT adopted** (2026-11-27): it buys no prefill/decode throughput and the
-  ctx/seqs/util knobs are a product contract, not a tuning lever — the current
-  `262144 / 8 / 0.85` contract is validated and in use. Do not "align to the card" as a
-  drive-by change. **Both single composes read plain `${AEON_IMAGE}`** — the per-lane
-  `AEON_IMAGE_35B` override introduced on 2026-11-26 was collapsed away on 2026-11-27
-  once both lanes resolved to the same tag; reintroduce that shape
-  (`${VAR:-${AEON_IMAGE}}`) only if the lanes ever need different single tags again, and
-  keep both nodes' `.env` + compose byte-identical.
+  **Both lanes are on the unified 0.35.0 generation since 2026-12-17** (same image tag
+  on TP2 and single): `ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`,
+  `IMG_SHA256=sha256:b6fefb133ea668ced7fdd276c5950cb0da07722870d95e53a2941d1540a9b95e`
+  （決策與驗證紀錄：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`）。On that date:
+  - **35b switched body/drafter** from Qwen3.6-35B-A3B (heretic) to
+    `aeon4-35b-a3b-liberated-nvfp4` (`AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4` @ `143463c…`)
+    + `qwen4-35b-a3b-dflash2` (`incoai/Qwen4-35B-A3B-DFlash2` @ `c5a9152…`); contract
+    **`1048576 / 8`** (1M × 8; native `max_position_embeddings=1048576`, no YaRN), GMU
+    `0.80`, **prefix caching ON**, official Qwen4 flags (`--block-size 2304`,
+    `--moe-backend flashinfer_cutlass`, `--engram-config '{"disk_offload": true}'` with
+    `AEON_PLE_FILE_DIR=` empty, qwen4 parsers, `--override-generation-config
+    '{"repetition_penalty":1.0}'`, `--async-scheduling`, DFlash2 schedule n=6,
+    `AEON_DRAFT_LMHEAD_FP8=1`, `AEON_TARGET_LMHEAD_FP8=1`) + existing TP2 RoCE
+    safeguards. Official measured recipe is 65536×64; 1M×8 is an operator extension.
+  - **27b model and all operator parameters stay unchanged** (`262144 / 8 / GMU 0.85`,
+    TRITON_ATTN, fp8 KV, qwen3/qwen3_coder parsers, **prefix caching OFF**, DFlash2 fixed
+    n=7 probabilistic TP2 / K9+lattice single); official 0.35 docs have no current
+    Qwen3.8-27B recipe and removed the older ones as not measured on 0.35. Only the image
+    changed. **The vendor's 27B TP=2 "seat" (1M ctx + YaRN, 16 seqs, util 0.70) remains
+    deliberately NOT adopted** (2026-11-27 operator decision) — do not "align to the card"
+    as a drive-by change.
+  - **Old 0.33 assets are intentionally retained for rollback** as of 2026-12-17: images
+    `2026-11-23-v0.33.0-omni-dflash2` (TP2) and `2026-11-25-…-ngram-disk` (single) on
+    both nodes, old 35b dirs `qwen3.6-35b-a3b-heretic-nvfp4` / `qwen3.6-35b-a3b-dflash`,
+    and node-side `docker-compose-35b-single.yml.bak-20261217-v035`. Do not delete without
+    operator approval. Rollback = restore `IMAGE`/`IMG_SHA256` in confs (0.33 pins
+    `71c2b82b…` / `4749bd06…`), `standalone.env` `AEON_IMAGE` on both nodes, and the 35b
+    single compose backup; 27b single compose is unchanged.
+  - **Both single composes read plain `${AEON_IMAGE}`** and must stay byte-identical on
+    node0/node1; `docker-compose-35b-single.yml` sha256 `fb839408…` and
+    `docker-compose-27b-single.yml` sha256 `eea955b6…` as of 2026-12-17.
   `aeon-vllm-reasoning-eos/` is retired. **The two nodes' `docker-compose-*-single.yml` are
   the deploy contract and must stay byte-identical**: a 2026-11-26 audit found node1's
   `docker-compose-27b-single.yml` still binding three `*_029_patched.py` files that had been
@@ -125,10 +131,13 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   promoted 2026-11-27 together with `draft_sample_method=probabilistic`** —
   TP2 keeps the fixed 7 drafts, single-node adds the vendor's per-batch-size
   lattice; evidence in `docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md` §9
-  (+14.1 % TP2, +32.1 % single, same image, same body). 35b = body
-  `qwen3.6-35b-a3b-heretic-nvfp4` + drafter `qwen3.6-35b-a3b-dflash` (n=6, maxlen
-  262144, GMU 0.80, num_seqs 8). Both on `:1234` through Node0. Do NOT re-hard-code
-  profile data in `cluster-*` scripts — the registry is the only authoritative set.
+  (+14.1 % TP2, +32.1 % single, same image, same body). 35b (from 2026-12-17) =
+  body `aeon4-35b-a3b-liberated-nvfp4` + drafter `qwen4-35b-a3b-dflash2`
+  (Qwen4-35B-A3B LIBERATED NVFP4; n=6 depth schedule, maxlen 1048576, GMU 0.80,
+  num_seqs 8, prefix caching ON, qwen4 parsers; AEON4 `config.json` carries
+  `quantization_config=modelopt_mixed` and `max_position_embeddings=1048576`). Both on
+  `:1234` through Node0. Do NOT re-hard-code profile data in `cluster-*` scripts — the
+  registry is the only authoritative set.
 - **Single launch lane = compose (since 2026-09-20) — plus one opt-in `kit` style.**
   `scripts/cluster-up` renders `docker-compose.yml` per launch from the same profile data
   (`build_vllm_args`/`build_docker_env`); the old docker-run branch was removed. The

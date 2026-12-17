@@ -25,10 +25,8 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | 看現在誰在線／打一發 smoke | `gb10 status` · `gb10 smoke` |
 | 停掉／重啟上次的 lane | `gb10 stop` · `gb10 restart [lane]`（無參數＝`state/last-cluster-profile`） |
 
-**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-17**（新增 `dsv41flash`、升級官方 v1.4.2、退役三條 0731 vLLM lane、
-再退役 DeepSeek-V4.1-Flash-1017 的 `dsv41flash`／`dsv41flash-256k8`）；當時
-**`dsv41flash` 在線**（1M × 4、drowzeys ABLIT），是唯一保留的 DeepSeek-V4.1 系 lane（1017 兩條已退役、設定封存
-`_overdue_recipe/`、節點資產已刪）。要看此刻誰在線就 `gb10 status`，不要相信本文的任何「現役」字樣。「現役」只表示**此刻在線**：
+**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-17（晚）**（`27b`／`35b` 升級至 **aeon-vllm-ultimate 0.35.0**：35b 換 AEON4 Qwen4-35B-A3B LIBERATED NVFP4、契約 1M × 8、prefix caching ON；27b 模型/參數不變、prefix caching OFF；四種 lane 皆實 boot／smoke／tool／vision 驗證通過，**收工時全部已停**、兩節點無容器、`:1234` health 000；同日較早完成 `dsv41flash` 1214 上線、官方 v1.4.2 升級、退役 0731 三條與 1017 兩條 lane，詳 handoff）。
+要看此刻誰在線就 `gb10 status`，不要相信本文的任何「現役」字樣。「現役」只表示**此刻在線**：
 `qwen38fn-nvfp4`（原名 `qwen38flash-tensorfold`）是 Qwen3.8 的唯一 TF lane（vLLM 版已於 2026-12-09 退役）。
 
 ## 2. 目前狀態
@@ -53,8 +51,8 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 
 | lane | 引擎／image | 權重 | 契約 | 最新實測 |
 |---|---|---|---|---|
-| `27b` | vLLM · `aeon-vllm-ultimate:2026-11-23-v0.33.0-omni-dflash2`（2026-11-27 遷入，**接受 decode 取捨**） | 27B NVFP4-mixed ＋ **AEON DFlash2** n=7 | 262144 · 8 | C1 **39.8** → C8 **151.7**（兩 boot 均值 Σ 881.5）· 245k prefill **697** · single Σ **583.4** · 詳 **§5.1** |
-| `35b` | vLLM · `aeon-vllm-ultimate:2026-11-23-v0.33.0-omni-dflash2`（2026-11-26 升版） | 35B-A3B NVFP4 ＋ DFlash n=6 | 262144 · 8 | C1 **135.4** → C8 **476.2**（兩 boot 均值 Σ 2558）· 245k prefill 4167 · single Σ **1694.0**（兩 boots）· 冷啟 6m59s · 詳 **§5.1** |
+| `27b` | vLLM · `aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`（2026-12-17 升版，模型/參數不變） | 27B NVFP4-mixed ＋ AEON DFlash2 n=7 | 262144 · 8 · prefix cache OFF | 0.35 驗證：TP2 READY **4m46s**／single **5m02s**、smoke/tool/vision PASS、acceptance mean 5.00（57.1 %，TP2）、KV 4.50M tok（17.18×）· 完整 C1–C8 待補；詳 **§5.1** |
+| `35b` | vLLM · 同上 0.35.0 image（2026-12-17 改 AEON4 Qwen4-35B-A3B） | AEON4 **Qwen4-35B-A3B LIBERATED NVFP4** ＋ incoai Qwen4 DFlash2 n=6 | 1048576 · 8 · GMU 0.80 · prefix cache ON | 0.35 驗證：TP2 READY **5m06s**／single **3m**、smoke/tool/vision PASS、acceptance 5.18（69.7 %，TP2）、KV 6.76M tok（6.45×）、prefix hit 48.1 % · 完整 C1–C8 待補；詳 **§5.1** |
 | `qwen38fn-nvfp4` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建） | Qwen3.8 Flash-Next 125B NVFP4 **stock**（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
 | `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
@@ -265,14 +263,32 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
 每條只列**關鍵參數、契約與最新一次實測**；完整 A/B、噪聲底與歷史都在
 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)。
 
-### 5.1 `27b` / `35b` — Qwen 27B / 35B-A3B NVFP4（vLLM，DFlash）
+### 5.1 `27b` / `35b` — Qwen 27B / AEON4 Qwen4-35B-A3B NVFP4（vLLM，DFlash2；2026-12-17 統一 0.35.0）
 
 **權重** 27B：`qwen3.8-27b-aeon-ultimate-uncensored-nvfp4-mixed` ＋ **`qwen3.8-27b-dflash2-aeon`**
-（AEON DFlash2 NVFP4 W4A16 1.93 GB；TP2 fixed n=7、single K9 + per-batch lattice；兩者都
-`draft_sample_method=probabilistic`）；35B：`qwen3.6-35b-a3b-heretic-nvfp4` ＋
-`qwen3.6-35b-a3b-dflash`（AEON DFlash n=6）
-**Image** 兩條 lane 同一組：TP2 **`…:2026-11-23-v0.33.0-omni-dflash2`**／single
-**`…:2026-11-25-…-ngram-disk`** · **契約** 262144 ctx · 8 併發 · 27b GMU 0.85／35b GMU 0.80
+（不變；TP2 fixed n=7、single K9 + per-batch lattice；`draft_sample_method=probabilistic`）；
+35B：**`aeon4-35b-a3b-liberated-nvfp4`**（AEON4 Qwen4-35B-A3B LIBERATED NVFP4 @ `143463c…`，含 41 GB n-gram/PLE 表）
+＋ **`qwen4-35b-a3b-dflash2`**（incoai Qwen4-35B-A3B-DFlash2 @ `c5a9152…`；n=6 depth schedule、fp8 draft）
+**Image** 兩條 lane × 兩種模式統一為 **`…:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`**
+（index digest `sha256:b6fefb13…`；舊 0.33 兩顆 dated tag 保留作 rollback）
+**契約** 27b **262144 · 8 · GMU 0.85 · prefix cache OFF**；35b **1048576 · 8 · GMU 0.80 · prefix cache ON**
+（模型 `max_position_embeddings=1048576` 原生支援 1M、無 YaRN；官方 measured 為 65536×64，1M×8 屬 operator 擴充）
+
+**2026-12-17 0.35.0 驗證（功能/結構 gate；完整 C1–C8 尚未跑）**
+
+| 項目 | 27b（模型/參數不變） | 35b（NEW AEON4 Qwen4-35B-A3B） |
+|---|---|---|
+| 冷啟 READY | TP2 **4m46s**、single **5m02s**（node0/node1） | TP2 **5m06s**、single **3m01s/3m04s**（node0/node1） |
+| compose／image gate | `cluster-compose-verify 27b` PASS 2/2、gate PASS | `cluster-compose-verify 35b` PASS 2/2、gate PASS |
+| smoke／plain | `gb10 smoke` `HELLO-TP2-OK`；single `AEON4 online` | `gb10 smoke` `HELLO-TP2-OK`；single `AEON4 online` |
+| tool／vision／thinking | tool call ✓、vision 200 `White`、thinking on ✓（reasoning 11 tok） | tool call ✓、vision 200 `White`、thinking on ✓（reasoning 12 tok） |
+| DFlash2 acceptance | TP2 mean **5.00**／Avg Draft **57.1 %**（single 樣本 6.83／64.8 %） | TP2 mean **5.18**／Avg Draft **69.7 %**（single 5.40／73.3 %） |
+| KV cache（tokens） | TP2 **4,503,112**（17.18× 262K）、single 1.67M（6.37×） | TP2 **6,762,159**（**6.45×** 1M）、single 3.06M（2.92×） |
+| MemAvailable | TP2 10–11 GiB、single 15/18 GiB | TP2 10–13 GiB、single 12/18 GiB（≥8 GiB floor） |
+| Prefix caching | **OFF**（同 prompt 37.84→36.97 s，未命中） | **ON**：long prompt 7.68→0.318 s（cluster 9.09→0.351 s），log hit **48.1 %** |
+| 錯誤 | node0/node1 log ERROR/Traceback 0 | node0/node1 log ERROR/Traceback 0 |
+
+> **0.33 世代歷史基線（2026-11-26～28；供對照，新 0.35 尚未重跑）**
 
 | 2026-11-26 全掃（`BENCH_IGNORE_EOS=1`、400 tok、warm、每格 3 reps 中位） | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ |
 |---|---|---|---|---|---|---|---|---|---|
@@ -283,7 +299,14 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
 | 27B single（**0.33**，同 drafter，1 boot） | 28.4 | 38.4 | 60.6 | 74.1 | 80.1 | 84.7 | 104.7 | 112.4 | **583.4** |
 | 35B single（**11-25**，兩 boots 均值） | 88.6 | 132.2 | 171.6 | 201.5 | 246.1 | 259.5 | 294.1 | 300.7 | **1694.0** |
 
-- **27B 已遷入 0.33（2026-11-27，operator decision）**：TP2 Σ **−9.9 %**（881.5 vs 978.3，
+- **2026-12-17 升 0.35.0（本次）**：27b 只換統一 image（模型與參數不變；0.35 官方已無 Qwen3.8-27B
+  現行 recipe，故不順手改參數）；35b 換 AEON4 Qwen4-35B-A3B LIBERATED NVFP4 ＋ incoai DFlash2，
+  契約改 **1M × 8 / GMU 0.80 / prefix caching ON**，完整採用官方 0.35 Qwen4 flags（`--block-size 2304`、
+  `flashinfer_cutlass`、`--engram-config {"disk_offload":true}` 搭 `AEON_PLE_FILE_DIR=`、`qwen4` parsers、
+  `--override-generation-config {"repetition_penalty":1.0}`、`--async-scheduling`、FP8 draft/target lm heads）。
+  四種 lane 冷啟/功能/工具/影像/thinking/acceptance 驗證通過（見上表）；**舊 0.33 images 與舊 35b 權重保留**。
+  詳細記錄：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`。
+- **27B 已遷入 0.33（2026-11-27，operator decision）**（0.33 歷史）：TP2 Σ **−9.9 %**（881.5 vs 978.3，
   同 drafter、各兩 boot），形狀是 **C1–C4 持平或 +4~5 %、C5–C8 −13~−17 %**，而 245K prefill
   **+12.8 %**。**單節點同 drafter 也是 −9.3 %**（583.4 vs 643.4，C1 +9.7 %）；早期寫的
   「單節點反而變好（C8 96.4 → 123.2）」是 0.29＋舊 drafter 對 0.33＋新 drafter 的跨代比較。
@@ -553,6 +576,7 @@ checkpoint／Engram／cache，均已於 2026-12-17 自兩節點刪除（設定�
 | ComfyUI 部署／遠端使用指南 | [`docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md`](docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md)、[`docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md`](docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md) |
 | 上游查核（deepseek／vision／27B·35B） | [`docs/DEEPSEEK_UPSTREAM_REVERIFY_2026-09-30.md`](docs/DEEPSEEK_UPSTREAM_REVERIFY_2026-09-30.md)、[`docs/QWEN_27B_35B_UPSTREAM_REVERIFY_2026-09-30.md`](docs/QWEN_27B_35B_UPSTREAM_REVERIFY_2026-09-30.md) |
 | **27B/35B 換代 0.33 ＋ drafter A/B ＋ 決策與清理** | [`docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md`](docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md) |
+| **27B/35B 升 aeon 0.35.0 ＋ 35B 換 AEON4 Qwen4-35B-A3B（1M×8）** | [`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`](docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md) |
 | **`aeon` 多模態＝client 端宣告**（dsh／OpenCode／hermes） | [`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`](docs/CLIENT_VISION_CAPABILITY_2026-11-26.md) |
 | ADR：27B prefix caching、舊版 README 備份 | [`docs/ADR_2026-09-01_prefix_caching_dflash2.md`](docs/ADR_2026-09-01_prefix_caching_dflash2.md)、[`docs/_archive/README_ARCHIVE_2026-12-09.md`](docs/_archive/README_ARCHIVE_2026-12-09.md)（本次重寫前）、[`docs/_archive/README_ARCHIVE_2026-10-22.md`](docs/_archive/README_ARCHIVE_2026-10-22.md)（v1.x） |
 | **DeepSeek-V4.1-Flash-1017（Mia TF Zig + EAQ v1 + ABLIT；2026-12-17 已退役）** | [`_overdue_recipe/README.md`](_overdue_recipe/README.md)、[`handoff.md`](handoff.md) `## 2026-12-09`／`## 2026-12-17`、[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) §13 |
@@ -566,6 +590,7 @@ checkpoint／Engram／cache，均已於 2026-12-17 自兩節點刪除（設定�
 
 | 版本 | 日期 | 重點 |
 |---|---|---|
+| **v2.8.0（未 tag，續）** | 2026-12-17（晚） | **`27b`/`35b` 升 aeon-vllm-ultimate 0.35.0**：35b 換 **AEON4 Qwen4-35B-A3B LIBERATED NVFP4**（`143463c…`）＋ `incoai/Qwen4-35B-A3B-DFlash2`（`c5a9152…`），契約 **1M × 8**、GMU 0.80、prefix caching ON、官方 Qwen4 flags（block-size 2304 / flashinfer_cutlass / engram disk offload / async-scheduling / qwen4 parsers / repetition_penalty 1.0 / DFlash2 depth schedule / FP8 lm heads）；27b 模型與參數不變（262K × 8、GMU 0.85、prefix cache OFF）；兩模式共用統一 0.35 slim image；四種 lane 冷啟 3–5 分、smoke/tool/vision/acceptance PASS、無 ERROR；舊 0.33 images 與舊 35b 權重保留 |
 | **v2.8.0（未 tag）** | 2026-12-17 | **`dsv41flash` 上線**：DeepSeek-V4.1-Flash-1214 EXL3 v3 2.9bpw（Mia v3 @ `deadcf39`）＋ drowzeys 1214 Keys overlay（zerozik EXL3 graft，104 tensors L10–35）＋ Mia v1214 recipe；舊 1017 兩條 `dsv41flash`／`dsv41flash-256k8` 保留。同日升級官方 **v1.4.2**（`e3eaf5b8`；patches 0001–0093）／image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`，gate 重跑通過（smoke／validate 同 #160 4/8）；4 次中位 C1–C4 **66.6/111.5/136.8/149.6**（與 v1.4 持平）、20K prefill **3411.9**、prompt reuse 99%、soak 96 req／0 err、長 context 40K／160K 1214 反比 1017 快 +12.3 %／+18.8 %（與 #186 方向相反）、ablit ✓；已知上游 issue #160（greedy 非精確／concurrent != solo）與 #186（1214 長 context 較慢，仍 open）；**同日退役 `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 `-tune`）**，封存 `_overdue_recipe/` 並刪除兩節點 image／weights／cache（每節點 ~520 GB）；**同日再退役 DeepSeek-V4.1-Flash-1017 兩條 `dsv41flash`／`dsv41flash-256k8`**（封存 `_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_…_20261217/`，刪除兩節點 image／1017 body／Engram／kit／cache）；僅保留 1214，並將 1214 lane 名由 `dsv41flash-1214` 改為 `dsv41flash`（kit 目錄同步改名為 `mia-TensorFold-dsv41flash`）；服務 lane 11 → **6** |
 | **v2.7.0** | 2026-12-09 | **`qwen38fn-ablit` 上線**（dealignai 去審查權重 `be794b99`，MTP 本地重打包 FP8／逐 expert）＋ `scripts/mtp-repack-qwen38fn.py`；`cluster-status` 對 kit lane 顯示 `model:`（原本永遠 `<none>`）與引擎宣告的 `sampling`／`drafts`；snapshot gate 容忍 index `total_size` 的 metadata 漂移（473 B／135 GB）。服務 lane 9 → 10 |
 | **v2.6.1** | 2026-12-09 | **`qwen38fn-nvfp4` 升級**到上游 `dc05c912`（lane 由 `qwen38flash-tensorfold` 改名，為未來的 uncensored/ablit 變體留命名空間）（patches 0010–0012：full prompt cache 下 `endPass` segfault、跨 rank admission 不一致、rank0 長 batch 記錄）＋ 本地重建 image（tf.patches `3dfe459421d5`；published `57a020c8d666` 與此 patch set 不符）。**`qwen38flash`（vLLM）退役**：conf 與 `patches/qwen38flash/` 封存 `_overdue_recipe/`，image/cache 刪除；服務 lane 10 → 9 |
