@@ -4395,3 +4395,55 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   （`Deleted sha256:3e01a1d3…`、27G）與 node1（`Deleted sha256:95e5a280…`、55.2G）；兩節點現只留
   v1.4.2 現役 image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`。
 - 未自動啟動 lane（維持使用者手動停止的狀態）；`gb10 list` 顯示 6 條，`gb10 use dsv41flash` 可用。
+
+### 2026-12-17 session close — Validation evidence
+
+- **執行環境**：Windows OpenCode → node0 `spark-25d5`（192.168.23.215／10.0.101.101）與 node1
+  `spark-8095`（192.168.23.216／10.0.101.102），2× DGX Spark GB10 TP2；driver 580.196.07、
+  CUDA 13.3、NCCL 2.30.7；repo `main`（node0 checkout 已同步）。本次時段約 **11:09–13:07 CST**（Duration ~2 h）。
+- **v1.4.2 升級與 gate（11:09–12:21 CST）**
+  - 命令：`git checkout e3eaf5b8`（tag `v1.4.2`）→ `setsid -f ./scripts/prepare.sh > prepare-v142.log`；
+    prepare log 結尾 `Preparation complete!`、`"failed": []`（exit 0）；`gb10 use dsv41flash-1214`
+    → `/health` 200 at 11:55:43（`loaded in 418.0s`）。
+  - `~/bin/gb10 smoke dsv41flash-1214`：`smoke DONE`（HELLO-TP2-OK）。
+  - kit `tools/smoke.py`：全 PASS（health／plain／stop／stream／tool call／round-trip／greedy repeat／thinking）。
+  - kit `tools/validate.py http://127.0.0.1:1234`：text／thinking／tool／tool-result／image／long
+    （21,875 tok、7.4 s）PASS；video SKIP（無 PyAV）；`concurrent == solo` FAIL 4/8（已知上游
+    issue #160，與 v1.4 相同）。
+  - `scripts/bench-c.sh`（`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off、C1–C4 ×4）：
+    中位 C1 **66.6**／C2 **111.5**／C3 **136.8**／C4 **149.6** tok/s（0 error）。
+  - `BENCH_COLD=1 scripts/bench-ctx.sh 20000 1`：**3,411.9 tok/s**（20,047 tok、5.875 s）。
+  - kit `tools/prompt_reuse.py 20000 --require-counter`：OK（turn 1 17,335→17,328 cached = 99%、0.9 s）。
+  - `python3 scripts/bench-soak.py --concurrency 4 --duration 300 --max-tokens 512 --thinking on`：
+    96 requests、0 errors、0 probe mismatch、31 truncated、110.0 tok/s、p50 12.65 s／p95 21.827 s；
+    artifacts `~/docker-stacks/models/deepseek-v4.1-flash-1214-Abliterated-drowzeys/soak-v142-2026-12-17.{log,jsonl}`。
+  - 長 context probe（`~/Downloads/gb10-workspace/script/bench-longctx.py`，streaming、temp 0/seed 0、
+    thinking off、ignore_eos、200 tok、3 reps；實際 prompt_tokens 40,006／159,889）：40K 1214
+    98.5 vs 1017 87.7 tok/s；160K 1214 **88.0** vs 1017 **74.1**（與上游 #186 方向相反）；
+    artifacts `~/Downloads/gb10-workspace/output/bench/longctx-{1214-v142,1017}.jsonl`。
+- **退役三條 0731 vLLM lane（12:37–12:43 CST）**
+  - 封存／移除：`git mv` 4 confs + `.base` + hotfix 至 `_overdue_recipe/…nightly-20261102_20261217/`；
+    重渲染 composes 後掃描 64-hex 秘密：乾淨；`bash -n bin/gb10` OK；`gb10 list` 只列 8 條；
+    `gb10 use deepseek` → `ERROR: unknown profile: deepseek`。
+  - 節點刪除：兩節點 `docker image rm eugr/spark-vllm-b12x:nightly-20261102`、三個 checkpoint、
+    stack dirs／logs／caches（root-owned 殘留以 sudo 清除；確認無容器）；磁碟 node0 `745G→1.3T avail`、
+    node1 `1.1T→1.6T avail`；服務 `dsv41flash-1214` health 200 維持。
+- **退役 DeepSeek-V4.1-Flash-1017 兩條 lane（12:59 CST）**
+  - 封存 `_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`
+    （兩 conf + `kit-local.sh` + `recipe_README.md`，標註 **DeepSeek-V4.1-Flash-1017**）；`bin/gb10` 移除
+    兩個名稱；`bash -n bin/gb10` OK、`gb10 list` 6 條、`gb10 use dsv41flash-256k8` → unknown profile。
+  - 節點刪除：兩節點 image `tensorfold-dsv41:exl3-tp2-8a98ae503d85`、1017 body／Engram、kit、
+    `~/.cache/dsv41-tensorfold`、logs；`/etc/exports` 移除 1017 export 列（保留 1214）；
+    磁碟 node0 `1.3T→1.9T avail`、node1 `1.6T→2.1T avail`；1214 health 200 維持。
+- **Lane 改名與舊 v1.4 image 清除（13:0x CST）**
+  - `git mv cluster-profiles.d/dsv41flash-1214.conf cluster-profiles.d/dsv41flash.conf`（`PROFILE_ID="dsv41flash"`）；
+    node0 `mv` kit dir／logs dir、`state/last-cluster-profile=dsv41flash`；`bash -n bin/gb10` OK；
+    profile 載入 `PROFILE=dsv41flash ID=dsv41flash KIT_DIR=…/mia-TensorFold-dsv41flash`
+    `KIT_DIR_OK`；`gb10 use dsv41flash-1214` → `ERROR: unknown profile`；`gb10 list` 6 條。
+  - `docker image rm` 舊 v1.4 image（node0 27G／node1 55.2G），兩節點只剩 v1.4.2 image。
+  - 改名後 runtime 驗證：**N/A（Skip）** — 使用者手動停止 lane，未重啟；當時 `health=000`、`gb10 status` = `down`。
+  - Node1 的 1017／0731 清理與 image 刪除皆以 SSH 指令確認 residual 為空。
+- **本次未驗證／限制**：改名後的 `dsv41flash` 未重新 boot 或 smoke（因服務維持停止）；
+  `_overdue_recipe/` 各封存還原流程未演練；v1.4.2 soak 為單次 300 s；v1.4.2 長 context 為 3 reps、
+  實際深度 ~40K／~156K；repo 內 `scripts/bench-1017.py` 等歷史腳本未重跑。無 UART／PCAP
+  （本 repo 為 runtime 管理，非 DUT firmware 測試）。
