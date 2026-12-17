@@ -227,7 +227,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`. v1.4.2 brings official engine/vision fixes only
   (0079–0093, incl. RoCE barriers, host-cache bounds, vision multi-image/limits); decode stayed
   at parity with v1.4 (C1–C4 medians 66.6/111.5/136.8/149.6 vs 65.7/109.0/138.0/149.0). Do NOT
-  import individual reporter tuning knobs from issue #170 — follow official tags only.
+  import individual reporter tuning knobs from issue #170 — follow official tags only. v1.4.2
+  re-checks: cold prefill 20K 3,411.9 tok/s, prompt reuse 99%, soak C=4×300s 96 req/0 err/0 probe
+  mismatch; long-context probe (actual 40K/160K prompt) 1214 decode 98.5/88.0 vs 1017 87.7/74.1
+  tok/s — 1214 faster at long context on our pins, opposite to issue #186's report (details
+  `docs/BENCHMARKS.md` §14.8).
   Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
   (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
   @ `1a12e48d`, `wo_b_l10_35_1214.safetensors`) converted to EXL3 5.0bpw mul1 by

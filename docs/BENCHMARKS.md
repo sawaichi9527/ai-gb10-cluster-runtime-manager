@@ -1030,8 +1030,40 @@ issue **#186**（open）：1214 在 128K context decode 比 1017 慢 ~12–14 %�
 - 開機：11:47:58 起 → `/health` 200 11:55:43（~7m45s；`loaded in 418.0s`）。
 - Gate：`gb10 smoke` DONE；kit `tools/smoke.py` OK（全 PASS）；`tools/validate.py`
   text/thinking/tool/tool-result/image/long（21,875 tok、7.4s）PASS、video SKIP（無 PyAV）、
-  `concurrent == solo` FAIL 4/8（與 v1.4 相同，上游 #160）。cold prefill／prompt reuse／soak
-  本次未重測（沿用 §14.3／§14.5 的 v1.4 證據）。
+  `concurrent == solo` FAIL 4/8（與 v1.4 相同，上游 #160）。
+- v1.4.2 重測（2026-12-17 12:01–12:10 CST）：
+  - cold prefill 20K（`BENCH_COLD=1 bench-ctx.sh 20000 1`）：**3,411.9 tok/s**（20,047 tok、
+    5.875s；v1.4 同日早上為 2,416.1／8.297s——同操作重測快約 41 %，可能是暖機/環境差異，
+    單次未複驗）。
+  - `prompt_reuse.py 20000 --require-counter`：**OK**（turn 1 17,335 cached 17,328 = 99%、
+    0.9s；turn 2/3 99%、0.8–0.9s）。
+  - soak（`scripts/bench-soak.py`，C=4 × 300 s、thinking on、max_tokens 512）：
+    **96 requests、0 errors、0 probe mismatch**、31 truncated（既定契約）、110.0 tok/s、
+    p50 12.65s／p95 21.827s（families short 48／medium 24／long 24）；artifacts
+    `~/docker-stacks/models/deepseek-v4.1-flash-1214-Abliterated-drowzeys/soak-v142-2026-12-17.{log,jsonl}`。
+
+### 14.8 長 context 同 harness 對照（2026-12-17 12:01–12:15 CST）
+
+一次性 probe（`~/Downloads/gb10-workspace/script/bench-longctx.py`；artifact
+`~/Downloads/gb10-workspace/output/bench/longctx-{1214-v142,1017}.jsonl`）：streaming、
+temp 0、seed 0、thinking off、`ignore_eos`、decode 200 tok、3 reps，除 nonce 外同一 prose
+prompt（腳本估 token 的換算使**實際 `prompt_tokens` 為 40,006 與 159,889**，即 ≈40K／156K，
+比 #186 的 32K／128K 更深）；`decode_tok_s = (completion−1)/(t_last−t_first)`（扣掉 TTFT）。
+
+| 實際 prompt_tokens | lane | decode 3 次 (tok/s) | decode 中位 | TTFT 中位 | prefill 換算 |
+|---:|---|---|---:|---:|---:|
+| 40,006 | 1214 v1.4.2 | 97.0 / 106.5 / 98.5 | **98.5** | **12.920 s** | ~3,096 tok/s |
+| 40,006 | 1017 `dsv41flash` | 87.7 / 86.8 / 91.8 | **87.7** | 16.773 s | ~2,385 tok/s |
+| 159,889 | 1214 v1.4.2 | 91.4 / 88.0 / 84.1 | **88.0** | **58.726 s** | ~2,723 tok/s |
+| 159,889 | 1017 `dsv41flash` | 74.1 / 82.8 / 68.0 | **74.1** | 70.095 s | ~2,281 tok/s |
+
+→ 在此 harness／這兩個 pin 下，**1214 v1.4.2 長 context 反而較快**：40K decode **+12.3 %**、
+160K **+18.8 %**，TTFT（prefill）也快 16–23 %；與上游 #186 報告的「128K 1214 慢 12–14 %」
+方向相反。可能原因（未分離）：#186 比較的是其 1017 設定／不同 prompt 與深度，或 1214
+v1.4.2 已含較新的 engine 修正（我們的 1017 pin 仍是 `c7f2b851` / v1017 舊配方）；本表
+decode 用 streaming 扣 TTFT，與 §14.2 bench-c 的非 streaming C1 不可直接互比。
+另外 1017 的 SSE 會把多 token 併成同一 chunk（3 次 57–77 chunks vs 1214 200 chunks），
+t_first/t_last 邊界可能有 ~1 % 級誤差。
 - Decode（同 §14.2 設定，4 次）：
 
   | C | v1.4.2 各次 C_total (tok/s) | v1.4.2 中位 | v1.4 中位 | 1017 同 harness 中位 | v1.4.2 vs 1017 |
@@ -1042,6 +1074,6 @@ issue **#186**（open）：1214 在 128K context decode 比 1017 慢 ~12–14 %�
   | 4 | 166.6 / 145.4 / 145.0 / 153.7 | **149.6** | 149.0 | 157.9 | −5.3 % |
 
   與 v1.4 差異在跑間雜訊內（+1.3／+2.2／−0.9／+0.4 %）；首輪 C1/C2（58.7／118.5）偏低，同前次
-  觀測的 run-to-run 變異。
+  觀測的 run-to-run 變異。長 context 對照見 §14.8。
 - 決策：只跟官方 tag／修正，**不**移植 issue #170 report 的個別 tuning 旋鈕（`DSPARK_FORCE_W=5`、
   `MHC_PROJ_MIN_ROWS=2`、`LIN2_CLUSTER=1` 等，未經官方合併）。

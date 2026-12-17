@@ -4296,3 +4296,12 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   1017（70.5／121.2／145.2／157.9）→ −5.6／−8.0／−5.8／−5.3 %。詳 `docs/BENCHMARKS.md` §14.7。
 - 上游討論：#186（open，1214 長 context 比 1017 慢 ~12–14 %、短 context 持平）、#170（C1 調優，
   未合併）。
+- 補測（v1.4.2，12:01–12:21 CST）：cold prefill 20K **3,411.9 tok/s**（5.875s）；prompt reuse
+  OK（17,328 cached = 99%）；soak C=4×300s **96 requests、0 errors、0 probe mismatch**、110.0 tok/s、
+  p50 12.65s／p95 21.827s、31 truncated（artifacts `soak-v142-2026-12-17.{log,jsonl}`）。
+- 長 context 同 harness（`~/Downloads/gb10-workspace/script/bench-longctx.py`；streaming、temp 0/seed 0、
+  thinking off、ignore_eos、200 tok、3 reps；實際 prompt_tokens 40,006／159,889）：
+  40K 1214 decode 中位 98.5／TTFT 12.920s vs 1017 87.7／16.773s；160K 1214 **88.0**／58.726s vs
+  1017 **74.1**／70.095s → 1214 反而快 +12.3 %／+18.8 %（TTFT 快 16–23 %），與 #186 方向相反
+  （原因未分離；1017 為 c7f2b851 舊配方、#186 為不同設定／32K·128K）。量測期間曾切到 1017
+  `dsv41flash` 約 6 分鐘，12:21:45 已切回 `dsv41flash-1214` READY 並維持在線。
