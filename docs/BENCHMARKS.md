@@ -1146,9 +1146,32 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
 
 ### 15.4 未做
 
-- 新 0.35 的 245K/1M prefill（`bench-ctx`）、needle、soak 尚未重測；§2 為 0.33 歷史值。
-- 35b TP2 是上游標示 derived 的配方，本輪已驗證 boot/2-rank/功能/acceptance/KV/memory；1M needle 與更多 reps 效能複驗待補。
+- 更長的 soak（>300 s）、更多 reps 的 prefill/needle/低併發 decode 複驗尚未做；本輪已補 245K/1M `bench-ctx`、245K/1M needle @50%、C=4×300s soak（§15.6）。§2 為 0.33 歷史值。
+- 35b TP2 是上游標示 derived 的配方，本輪已驗證 boot/2-rank/功能/acceptance/KV/memory/prefill/needle/soak；更多 reps 效能複驗待補。
 - 官方要求的 1M × 8 不代表 8 個滿 1M 同時駐留：TP2 KV 6.45× 1M、single 2.92× 1M，超出時 vLLM 會排隊/preempt。
+
+### 15.6 長 context prefill／needle／soak（2026-12-17 17:56–19:27 CST，node0 各 1 boot）
+
+- `bench-ctx.sh`（`BENCH_COLD=1`、`max_tokens=1`）：245,000 詞 → prompt 245,023–245,052 tokens；1,000,000 詞 → prompt 1,000,023 tokens；27b max 262,144 → 1M N/A。
+- Needle：`scripts/bench-needle.py --depth 0.5 --needle ZEBRA-QUARTZ-4821`（thinking off，exact match 檢查）。
+- Soak：`scripts/bench-soak.py --concurrency 4 --duration 300 --max-tokens 512 --thinking on`。
+
+| 指標 | 27B cluster | 27B single | 35B cluster | 35B single |
+|---|---:|---:|---:|---:|
+| 245K prefill (tok/s) | **682.3**（359.15 s） | **384.0**（638.07 s） | **4,442.4**（55.16 s） | **4,253.3**（57.61 s） |
+| 1M prefill (tok/s) | N/A（ctx 262K） | N/A | **5,108.7**（195.75 s） | **4,605.6**（217.13 s） |
+| Needle 245K @50% | **exact ✓**（350.46 s，699.3 tok/s） | **exact ✓**（631.89 s，387.8 tok/s） | **exact ✓**（45.79 s，5,351.8 tok/s） | **exact ✓**（51.08 s，4,798.2 tok/s） |
+| Needle 1M @50% | N/A | N/A | **exact ✓**（240.86 s，4,152.2 tok/s） | **exact ✓**（268.51 s，3,724.6 tok/s） |
+| Soak requests／errors／probe mismatch | 61 ／ 0 ／ 0 | 44 ／ 0 ／ 0 | 274 ／ 0 ／ 0 | 207 ／ 0 ／ 0 |
+| Soak truncated | 18 | 11 | 29 | 17 |
+| Soak aggregate tok/s | 61.6 | 44.8 | **251.7** | **192.0** |
+| Soak p50／p95 (s) | 20.92 ／ 37.60 | 31.76 ／ 49.39 | 3.30 ／ 9.34 | 4.66 ／ 12.26 |
+
+- Soak `duration_s`：322.0（27b cluster）／310.1（27b single）／308.0（35b cluster）／306.1（35b single）；
+  `truncated_empty_content` 是 thinking 吃滿 512 token 的既定契約，非錯誤；`completion_tokens` 分別 19,847／13,892／77,527／58,776。
+- 原始證據：`~/docker-stacks/logs/{27b,35b}/extras-035-{cluster,single}-*.log`、`prefill-035-{cluster,single}-{245000,1000000}.log`、
+  `needle-035-{cluster,single}.{jsonl,log}`、`soak-035-{cluster,single}.{jsonl,log}`。
+- 27b cluster/single 的 245K prefill 與 needle 效能與舊 0.33 同量級（0.33 245K prefill：cluster 697／single 393.5 tok/s）；35b（Qwen4 1M）prefill 4.2–5.1k tok/s，1M needle 兩模式皆 exact。
 
 ### 15.5 C1–C8 decode sweep（2026-12-17 17:05–17:44 CST）
 

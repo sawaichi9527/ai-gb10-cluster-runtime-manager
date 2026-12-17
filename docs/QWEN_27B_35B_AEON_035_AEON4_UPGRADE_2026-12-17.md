@@ -1,6 +1,6 @@
 # Qwen 27B / 35B — aeon-vllm-ultimate 0.35.0 ＆ AEON4 Qwen4-35B-A3B upgrade（2026-12-17 晚）
 
-> 狀態：**已部署並完成各 lane 的結構化驗證與 C1–C8 decode sweep**（35b single node0/node1、35b TP2 cluster、27b TP2 cluster、27b single node0/node1）；舊 0.33 資產仍保留（待使用者決定刪除）。
+> 狀態：**已部署並完成各 lane 的結構化驗證、C1–C8 decode sweep、245K/1M prefill、needle、soak**（35b single node0/node1、35b TP2 cluster、27b TP2 cluster、27b single node0/node1）；舊 0.33 資產仍保留（待使用者決定刪除）。
 >
 > 範圍：`27b` / `35b` 兩種模式（TP2 cluster、single node0/node1）。Image 由 aeon 0.33
 > 兩顆 dated tag 統一升到 **vLLM 0.35.0 slim**；35b 權重由 Qwen3.6-35B-A3B（heretic）
@@ -130,8 +130,8 @@
 
 ### 5.4 未做／限制
 
-- 已跑 C1–C8 decode sweep（§5.5）；尚未跑 `bench-ctx` 245K prefill、`bench-soak`、needle 對新 0.35 與 AEON4 的正式對照。
-- 35b TP2 是官方標示 derived、not yet benchmarked 的配置；本輪驗證 boot、2 rank、功能、acceptance、記憶體；效能曲線（§5.5）與長 context needle 待補。
+- 已跑 C1–C8 decode sweep（§5.5）＋ 245K/1M prefill、245K/1M needle @50%、C=4×300s soak（§5.6）；尚未跑更長 soak（>300 s）與更多 reps 的複驗。
+- 35b TP2 是官方標示 derived、not yet benchmarked 的配置；本輪驗證 boot、2 rank、功能、acceptance、記憶體、prefill/needle/soak（§5.5–§5.6）；更多 reps 複驗待補。
 - 舊 0.33 images（`2026-11-23-v0.33.0-omni-dflash2`、`2026-11-25-…-ngram-disk`）與舊 35b 模型目錄保留未刪；回滾只需改 conf `IMAGE/IMG_SHA256`、`standalone.env AEON_IMAGE` 與節點 compose 備份。
 - 27b single 在 0.35 上的 single compose 未改；node0 與 node1 都實 boot 過。
 
@@ -163,7 +163,29 @@
   `~/docker-stacks/logs/27b/bench-sweep-035-{cluster,single}-20261217-*.txt`。
 - 判讀：27b 升 0.35 後 decode 變化在雜訊內到 +10.7 %（cluster Σ +3.0%、single +10.7%，形狀與舊版一致：C5–C8 較高）。
   35b 因換成 Qwen4-35B-A3B（1M 原生）且走 1M×8 契約，cluster Σ −14.9%、single Σ −6.0%；C1 等低併發
-  格 run-to-run 變異大（3 reps 中位），可再以更多 reps／warm 複驗。`bench-ctx` 245K prefill 本輪未重測。
+  格 run-to-run 變異大（3 reps 中位），可再以更多 reps／warm 複驗。
+
+### 5.6 長 context prefill／needle／soak（2026-12-17 17:56–19:27 CST，node0 各 1 boot）
+
+- `bench-ctx.sh`（`BENCH_COLD=1`、`max_tokens=1`、單次）：245,000 詞 → prompt 245,023–245,052 tokens；
+  1,000,000 詞 → prompt 1,000,023 tokens。27b 上限 262,144 → 1M N/A。
+- Needle：`scripts/bench-needle.py --depth 0.5 --needle ZEBRA-QUARTZ-4821`（thinking off、exact match）。
+- Soak：`scripts/bench-soak.py --concurrency 4 --duration 300 --max-tokens 512 --thinking on`（混短/3k/12k）。
+
+| 指標 | 27B cluster | 27B single | 35B cluster | 35B single |
+|---|---:|---:|---:|---:|
+| 245K prefill (tok/s) | **682.3**（359.15 s） | **384.0**（638.07 s） | **4,442.4**（55.16 s） | **4,253.3**（57.61 s） |
+| 1M prefill (tok/s) | N/A | N/A | **5,108.7**（195.75 s） | **4,605.6**（217.13 s） |
+| Needle 245K @50% | **exact ✓**（350.46 s，699.3 tok/s） | **exact ✓**（631.89 s，387.8 tok/s） | **exact ✓**（45.79 s，5,351.8 tok/s） | **exact ✓**（51.08 s，4,798.2 tok/s） |
+| Needle 1M @50% | N/A | N/A | **exact ✓**（240.86 s，4,152.2 tok/s） | **exact ✓**（268.51 s，3,724.6 tok/s） |
+| Soak requests／errors／probe mismatch | 61 ／ 0 ／ 0 | 44 ／ 0 ／ 0 | 274 ／ 0 ／ 0 | 207 ／ 0 ／ 0 |
+| Soak truncated | 18 | 11 | 29 | 17 |
+| Soak aggregate tok/s | 61.6 | 44.8 | **251.7** | **192.0** |
+| Soak p50／p95 (s) | 20.92 ／ 37.60 | 31.76 ／ 49.39 | 3.30 ／ 9.34 | 4.66 ／ 12.26 |
+
+- 所有 soak `errors=0`、`probe_mismatch=0`；truncated 是 thinking 吃滿 512 token 的契約，不是錯誤。
+- 證據：`~/docker-stacks/logs/{27b,35b}/extras-035-{cluster,single}-*.log`、`prefill-035-*.log`、`needle-035-*.jsonl`、`soak-035-*.jsonl`。
+- 新增通用工具 `scripts/bench-needle.py`（commit `a14b46b`）；四臂結束後容器均已停止。
 
 ## 6. 回滾
 

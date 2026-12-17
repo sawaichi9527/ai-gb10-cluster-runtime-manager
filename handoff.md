@@ -4506,6 +4506,20 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
     （35b cluster C1 57.1/94.5/104.2、27b cluster C2 54.6/87.5/57.0）。原始檔 `~/docker-stacks/logs/{27b,35b}/bench-sweep-035-*.txt`。
   - README §5.1 已與舊 0.33 並列；完整紀錄 `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §5.5／`docs/BENCHMARKS.md` §15.5。
   - 收工時所有 sweep 容器已停（兩節點無容器）。
-- **未做**：`bench-ctx` 245K/1M prefill、soak、needle；`gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 待使用者確認後才清理。
+- **長 context prefill／needle／soak（2026-12-17 17:56–19:27 CST，node0 各 1 boot）**：
+  - `bench-ctx.sh`（`BENCH_COLD=1`、`max_tokens=1`）：27b cluster 245K **682.3 tok/s**（359.15 s）／single **384.0**（638.07 s）；
+    35b cluster 245K **4,442.4**（55.16 s）／1M **5,108.7**（195.75 s）；35b single 245K **4,253.3**（57.61 s）／1M **4,605.6**（217.13 s）；27b 1M N/A（max 262144）。
+  - `scripts/bench-needle.py --depth 0.5`（needle `ZEBRA-QUARTZ-4821`、thinking off）：全部 **exact_match=true**：
+    27b cluster 245K 350.46 s／699.3 tok/s、27b single 245K 631.89 s／387.8 tok/s；
+    35b cluster 245K 45.79 s／5,351.8 tok/s、1M 240.86 s／4,152.2 tok/s；
+    35b single 245K 51.08 s／4,798.2 tok/s、1M 268.51 s／3,724.6 tok/s。
+  - `scripts/bench-soak.py --concurrency 4 --duration 300 --max-tokens 512 --thinking on`：全部 errors=0、probe_mismatch=0；
+    27b cluster 61 req／truncated 18／61.6 tok/s／p50 20.92 s、p95 37.60 s；
+    27b single 44 req／truncated 11／44.8 tok/s／p50 31.76 s、p95 49.39 s；
+    35b cluster 274 req／truncated 29／251.7 tok/s／p50 3.30 s、p95 9.34 s；
+    35b single 207 req／truncated 17／192.0 tok/s／p50 4.66 s、p95 12.26 s。
+  - 新增 `scripts/bench-needle.py`（commit `a14b46b`）；證據 `~/docker-stacks/logs/{27b,35b}/extras-035-*.log`、`prefill-035-*.log`、`needle-035-*.jsonl`、`soak-035-*.{log,jsonl}`。
+  - 四臂測試完畢後容器皆已停止（兩節點無容器、`:1234` health 000）。
+- **未做**：>300 s 更長 soak、更多 reps 複驗；`gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 待使用者確認後才清理。
 - **Rollback**：conf `IMAGE`/`IMG_SHA256` 還原 0.33（TP2 11-23 `71c2b82b…`／single 11-25 `4749bd06…`）、35b `BODY_REL/DRAF_REL` 與參數還原、
   `standalone.env AEON_IMAGE` 改回 11-25 tag、35b single compose 由 `.bak-20261217-v035` 還原即可（舊資產仍在兩節點）。

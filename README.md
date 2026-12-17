@@ -307,6 +307,26 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
 > 結論以 **Σ** 與趨勢為主；35b 換了整個 Qwen4 模型族（1M 原生），與舊 0.33 的 35B Qwen3.6 不是同一權重，
 > 並列僅供世代對照，不是同模型 A/B。
 
+**補充量測：長 context prefill／needle／soak（2026-12-17 17:56–19:27 CST，node0 各 1 boot）**
+
+- `bench-ctx.sh`（`BENCH_COLD=1`、`max_tokens=1`、無 prefix cache 命中）：245K = 245,000 詞（prompt ≈245,023–245,052 tokens）；1M = 1,000,000 詞（prompt ≈1,000,023 tokens）。27b 契約上限 262,144，**1M N/A**。
+- Needle：`scripts/bench-needle.py --depth 0.5 --needle ZEBRA-QUARTZ-4821`（thinking off，檢查 exact match；同為 cold prefix）。
+- Soak：`scripts/bench-soak.py --concurrency 4 --duration 300 --max-tokens 512 --thinking on`（混短/3k/12k prompt、每 10 請求 probe）。
+
+| 指標 | 27B cluster | 27B single | 35B cluster | 35B single |
+|---|---:|---:|---:|---:|
+| 245K prefill (tok/s) | **682.3**（359.15 s） | **384.0**（638.07 s） | **4,442.4**（55.16 s） | **4,253.3**（57.61 s） |
+| 1M prefill (tok/s) | N/A（ctx 262K） | N/A | **5,108.7**（195.75 s） | **4,605.6**（217.13 s） |
+| Needle 245K @50% | **exact ✓**（350.46 s，699.3 tok/s） | **exact ✓**（631.89 s，387.8 tok/s） | **exact ✓**（45.79 s，5,351.8 tok/s） | **exact ✓**（51.08 s，4,798.2 tok/s） |
+| Needle 1M @50% | N/A | N/A | **exact ✓**（240.86 s，4,152.2 tok/s） | **exact ✓**（268.51 s，3,724.6 tok/s） |
+| Soak requests／errors／probe mismatch | 61 ／ 0 ／ 0 | 44 ／ 0 ／ 0 | 274 ／ 0 ／ 0 | 207 ／ 0 ／ 0 |
+| Soak truncated（thinking 用盡契約） | 18 | 11 | 29 | 17 |
+| Soak aggregate tok/s | 61.6 | 44.8 | **251.7** | **192.0** |
+| Soak p50／p95 latency (s) | 20.92 ／ 37.60 | 31.76 ／ 49.39 | 3.30 ／ 9.34 | 4.66 ／ 12.26 |
+
+> Soak 全部 `errors=0`、`probe_mismatch=0`；`truncated_empty_content` 是 thinking 吃滿 512 token 的既定契約，不是錯誤。原始證據：
+> `~/docker-stacks/logs/{27b,35b}/extras-035-{cluster,single}-*.log`、`prefill-035-*.log`、`needle-035-*.jsonl`、`soak-035-*.^{log,jsonl}`。
+
 > **0.33 世代歷史基線（2026-11-26～28；已列於上方對照表）**
 
 | 2026-11-26 全掃（`BENCH_IGNORE_EOS=1`、400 tok、warm、每格 3 reps 中位） | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ |
