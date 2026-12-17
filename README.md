@@ -138,7 +138,9 @@ Engram 47/48，套 `drowzeys/keys-…-Abliterated` @ `0bdc2036`（**ABLIT=1**）
   C1 **65.7**／C2 **109.0**／C3 **138.0**／C4 **149.0** tok/s（單次範圍 C1 61.7–67.6／C2 104.7–112.6／
   C3 127.8–149.2／C4 130.6–159.7）；cold prefill 20K **2416.1** tok/s；prompt reuse 99 %
   （17,352 tokens cached）；soak C=4×300s：**101 請求、0 error、0 probe mismatch**、109.6 tok/s；
-  ablit 開鎖教學照做、benign 17×23=391 正確。詳 **§5.8b**。
+  ablit 開鎖教學照做、benign 17×23=391 正確。**同 harness 1017 `dsv41flash` A/B**（同日重測
+  70.5／121.2／145.2／157.9）：1214 慢約 **5–10 %**（C1 −6.9 %／C2 −10.1 %／C3 −5.0 %／C4 −5.6 %）。
+  詳 **§5.8b**。
 - 已知上游 bug（**不是本機設定**）：upstream issue **#160**（1214 greedy 不精確：DSpark
   drafts 會改變輸出；`concurrent != solo`，`tools/validate.py` 的 `concurrent == solo`
   在預設 drafts on / off 下皆非 8/8；我們在 `EXPERT_TOPP=` 下重測亦同）——上游列為 open bug。

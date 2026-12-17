@@ -4266,7 +4266,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - kit `tools/validate.py`：PASS text（Paris）、thinking（391）、tool call/result、image（Yellow circle）、long prompt 21,875 tok（7.3s）；SKIP video（host 無 PyAV）；**FAIL `concurrent == solo` 4/8**（見下 upstream bug）。
 - `tools/prompt_reuse.py 20000 --require-counter`：OK（turn1 17,352 cached = 99%、0.9s；turn2/3 99%）。
 - ablit：英文開鎖教學照做（2534 字，無拒答）；benign `17*23=391` 正確。
-- Decode（`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off，`bench-c.sh`，4 次中位）：**C1 65.7／C2 109.0／C3 138.0／C4 149.0 tok/s**（0 error；單次範圍見 BENCHMARKS §14.2）。
+- Decode（`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off，`bench-c.sh`，4 次中位）：**C1 65.7／C2 109.0／C3 138.0／C4 149.0 tok/s**（0 error；單次範圍見 BENCHMARKS §14.2）。同日同 harness 重測舊 `dsv41flash`（切換後 10:55 READY，4 次中位）：**70.5／121.2／145.2／157.9** → 1214 較慢 **−6.9／−10.1／−5.0／−5.6 %**；舊 §13 的 97.3/117.5/142.8/176.9 是不同 prompt/harness，僅供歷史。
 - Cold prefill 20K（`BENCH_COLD=1 bench-ctx.sh 20000 1`）：**2,416.1 tok/s**（20,047 tok、8.297s）。
 - Soak（C=4 × 300s、thinking on、max_tokens 512）：**101 requests、0 errors、0 probe_mismatch**、27 truncated（既定契約）、109.6 tok/s、p50 12.985s／p95 19.614s；artifacts `~/docker-stacks/models/deepseek-v4.1-flash-1214-Abliterated-drowzeys/soak-2026-12-17.{log,jsonl}`。
 - 記憶體：node0 MemAvailable ~4.1 GiB（vision sidecar ~1.0GB 在 head）／node1 ~6.4 GiB；guard floor 2.0 GiB；比 recipe 5.2–6.3 GiB 緊。
