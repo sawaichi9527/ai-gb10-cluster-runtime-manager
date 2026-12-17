@@ -942,10 +942,11 @@ streams 共用；入場 = `prompt + max_tokens + 18`，對齊 2048）。
 
 ## 14. `dsv41flash-1214` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17）
 
-Mia v1214 recipe `b8e638da`（v1.4）、image `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`、
-`Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf39` + zerozik/drowzeys EXL3 `wo_b`
-ablit graft（104 tensors, layers 10–35）；1M × 4（`POOL_TOKENS=1572864`）、`MAX_TOKENS=262144`、
-vision sidecar on、sessions on、`aeon` / `:1234`。
+Mia v1214 recipe 初始 `b8e638da`（v1.4），2026-12-17 升級至官方 tag **v1.4.2** `e3eaf5b8`
+（patches 0001–0093）、image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（v1.4 舊 image
+`24c590bce56a` 已由新 image 取代）；`Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf39`
++ zerozik/drowzeys EXL3 `wo_b` ablit graft（104 tensors, layers 10–35）；1M × 4
+（`POOL_TOKENS=1572864`）、`MAX_TOKENS=262144`、vision sidecar on、sessions on、`aeon` / `:1234`。
 
 ### 14.1 快速 gate（2026-12-17，09:57–10:2x CST）
 
@@ -987,7 +988,8 @@ vision sidecar on、sessions on、`aeon` / `:1234`。
 
 **注意**：兩代配方/引擎世代不同（1017 c7f2b851 + EAQ v1；1214 b8e638da v1.4 + EXL3 v3 + ablit graft），
 且 1214 有 5–15 % 跑間變異（上游 #160 greedy/併發非精確亦可能貢獻）；舊 1017 在同 harness 下跑間
-變異較小（C1 70.0–71.0、C4 152.8–158.3）。
+變異較小（C1 70.0–71.0、C4 152.8–158.3）。上游 issue **#186**（2026-12-15，open）記錄「1214 在
+128K context 比 1017 慢 ~12–14 %、短 context 持平」；官方無 #160／#186 修復 commit。
 
 ### 14.3 Prefill / 快取
 
@@ -1011,3 +1013,35 @@ vision sidecar on、sessions on、`aeon` / `:1234`。
 `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` issue **#160**（open）：greedy 輸出非精確
 （DSpark drafts 改變重複 prompt 結果；concurrent != solo，drafts off 亦同；疑似缺 batch-invariant
 MoE decode）。本 lane 現象一致，非本機設定；等待上游修復。
+issue **#186**（open）：1214 在 128K context decode 比 1017 慢 ~12–14 %（短 context 持平），
+指向 1214 engine 長 context 的 per-round attention／KV-read 成本與 DSpark acceptance 下降。
+
+### 14.7 官方 v1.4.2 升級（`e3eaf5b8`，2026-12-17 11:09–11:56 CST）
+
+- Kit 由 `b8e638da`（v1.4）切到官方 tag **`v1.4.2`** `e3eaf5b8`（2026-12-16 19:45 +0200；
+  patches 0001–0093、TensorFold `83b5b7f1` 不變）；`scripts/local.sh` 未改、無自加 tuning knob。
+  v1.4→v1.4.2 為官方 engine／vision 穩定性修正（0079–0093：mHC deferred coefs、host program cache
+  上限、RoCE boot barrier／send ring wait、Anthropic thinking budget 預設、截斷 tool call、
+  worker `bash -c`、checkpoint 讀取失敗提早拒絕、vision 多圖路由／video frame budget／sidecar
+  I/O 上限／EXIF／128 MB 限制、session marks、vision sidecar hash check），**不含** #160／#186 修復。
+- `prepare.sh` 重跑（image 重建＋同步 node1＋assets/AOT；模型與 Engram 沿用）：新 image
+  `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（26.9G；node0 id `sha256:1bff0dfe…`、
+  node1 `sha256:ebef16b8…`，如常為 overlay2 vs containerd 儲存表示差異）。
+- 開機：11:47:58 起 → `/health` 200 11:55:43（~7m45s；`loaded in 418.0s`）。
+- Gate：`gb10 smoke` DONE；kit `tools/smoke.py` OK（全 PASS）；`tools/validate.py`
+  text/thinking/tool/tool-result/image/long（21,875 tok、7.4s）PASS、video SKIP（無 PyAV）、
+  `concurrent == solo` FAIL 4/8（與 v1.4 相同，上游 #160）。cold prefill／prompt reuse／soak
+  本次未重測（沿用 §14.3／§14.5 的 v1.4 證據）。
+- Decode（同 §14.2 設定，4 次）：
+
+  | C | v1.4.2 各次 C_total (tok/s) | v1.4.2 中位 | v1.4 中位 | 1017 同 harness 中位 | v1.4.2 vs 1017 |
+  |---:|---|---:|---:|---:|---:|
+  | 1 | 58.7 / 66.8 / 66.5 / 66.6 | **66.6** | 65.7 | 70.5 | −5.6 % |
+  | 2 | 118.5 / 111.4 / 111.3 / 111.5 | **111.5** | 109.0 | 121.2 | −8.0 % |
+  | 3 | 134.0 / 139.4 / 134.5 / 139.0 | **136.8** | 138.0 | 145.2 | −5.8 % |
+  | 4 | 166.6 / 145.4 / 145.0 / 153.7 | **149.6** | 149.0 | 157.9 | −5.3 % |
+
+  與 v1.4 差異在跑間雜訊內（+1.3／+2.2／−0.9／+0.4 %）；首輪 C1/C2（58.7／118.5）偏低，同前次
+  觀測的 run-to-run 變異。
+- 決策：只跟官方 tag／修正，**不**移植 issue #170 report 的個別 tuning 旋鈕（`DSPARK_FORCE_W=5`、
+  `MHC_PROJ_MIN_ROWS=2`、`LIN2_CLUSTER=1` 等，未經官方合併）。

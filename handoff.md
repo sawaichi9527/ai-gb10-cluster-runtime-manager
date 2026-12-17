@@ -4277,3 +4277,22 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - `gb10 status` RDMA/NET 與 KV 欄位空白（v1214 log 格式與 parser 差異，model/health 正常）；`gb10 verify-models` 新 body 無 SHA256SUMS 走 fallback、Engram 新 dir 有 `SHA256SUMS` 可驗（尚未實跑 verify-models）。
 - 尚未做：完整 C1–C8（本 lane PARALLEL=4）、200K prefill、needle 長文、24–48h 觀察、版本標記/Release（未 tag）。
 - 舊 1017 兩條 lane 依決定保留；新 lane 穩定後再評估退役與磁碟回收。
+
+### 追加：同日升級官方 v1.4.2（`e3eaf5b8`，11:09–11:56 CST）
+
+- 使用者決定只跟官方配方／tag，不移植 issue #170 reporter 的個別 tuning knob。
+- 官方 v1.4→v1.4.2（patches 0079–0093）為 engine／vision 穩定性修正，不含 #160／#186 修復。
+- 11:09 `gb10 stop` → kit `git checkout e3eaf5b8`（tag `v1.4.2`；`scripts/local.sh` 未改）→
+  `prepare.sh` 背景重跑（約 38 分；模型／Engram 沿用）→ profile image pin 更新為
+  `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（commit `eb477be`，push 兩遠端、node0 pull）→
+  11:47:58 `gb10 use dsv41flash-1214` → 11:55:43 `/health` 200（~7m45s；`loaded in 418.0s`）。
+- 新 image 兩節點 id（儲存驅動差異如常）：node0 `sha256:1bff0dfe…`、node1 `sha256:ebef16b8…`。
+- Gate：`gb10 smoke` DONE；kit `tools/smoke.py` OK；`tools/validate.py` text/thinking/tool/tool-result/
+  image/long(21,875 tok, 7.4s) PASS、video SKIP、`concurrent == solo` FAIL 4/8（同 #160）。
+  cold prefill／prompt reuse／soak 本次未重測。
+- Decode v1.4.2（同 §14.2 設定，4 次中位）：**C1 66.6／C2 111.5／C3 136.8／C4 149.6 tok/s**
+  （各次 C1 58.7/66.8/66.5/66.6；C2 118.5/111.4/111.3/111.5；C3 134.0/139.4/134.5/139.0；
+  C4 166.6/145.4/145.0/153.7）；與 v1.4（65.7／109.0／138.0／149.0）雜訊內持平；同日同 harness
+  1017（70.5／121.2／145.2／157.9）→ −5.6／−8.0／−5.8／−5.3 %。詳 `docs/BENCHMARKS.md` §14.7。
+- 上游討論：#186（open，1214 長 context 比 1017 慢 ~12–14 %、短 context 持平）、#170（C1 調優，
+  未合併）。

@@ -222,8 +222,12 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (`dsv41flash` / `dsv41flash-256k8` are intentionally KEPT until the new lane has been stable and
   the user decides to retire them). It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone
   `~/docker-stacks/mia-TensorFold-dsv41flash-1214` pinned at
-  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `b8e638da` (v1.4; patches 0001–0078;
-  TensorFold `83b5b7f1`); image locally built `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`.
+  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `e3eaf5b8` (tag `v1.4.2`, 2026-12-17
+  upgrade from v1.4 `b8e638da`; patches 0001–0093; TensorFold `83b5b7f1`); image locally built
+  `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`. v1.4.2 brings official engine/vision fixes only
+  (0079–0093, incl. RoCE barriers, host-cache bounds, vision multi-image/limits); decode stayed
+  at parity with v1.4 (C1–C4 medians 66.6/111.5/136.8/149.6 vs 65.7/109.0/138.0/149.0). Do NOT
+  import individual reporter tuning knobs from issue #170 — follow official tags only.
   Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
   (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
   @ `1a12e48d`, `wo_b_l10_35_1214.safetensors`) converted to EXL3 5.0bpw mul1 by
@@ -646,8 +650,8 @@ cluster-profiles.d/
                         #   dsv41flash-exl3-vllm / dsv41flash-tensorfold are archived under
                         #   _overdue_recipe/ (2026-12-09)
   dsv41flash-1214.conf  # DeepSeek-V4.1-Flash-1214 EXL3 v3 2.9bpw + drowzeys ABLIT graft via
-                        # Mia's v1214 TensorFold recipe @ b8e638da (kit; 1M × 4; max_tokens
-                        # 262144; kept alongside the 1017 lanes, added 2026-12-17)
+                        # Mia's v1214 TensorFold recipe @ e3eaf5b8 / v1.4.2 (kit; 1M × 4;
+                        # max_tokens 262144; kept alongside the 1017 lanes, added 2026-12-17)
   qwen38fn-nvfp4.conf      # Qwen3.8 Flash-Next 125B NVFP4 **stock** (not abliterated) on
                            # MiaAI's TensorFold TP2 recipe (LAUNCH_STYLE=kit; locally built
                            # image tensorfold-qwen38fn:zig-db28187, tf.patches=3dfe4594;
