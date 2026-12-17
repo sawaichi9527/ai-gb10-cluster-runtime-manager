@@ -68,6 +68,16 @@ tag 的點去掉（`0.1.1` → `011`）；日期 = 退役（封存）日。
 與當時記錄的 `sha 979cbefc704fd992` 一致。該 hotfix 是**舊 pin**：live 樹已改釘
 `nightly-20261102`，兩者不可混用。）
 
+封存檔案 SHA256（2026-12-17 驗證，`nightly-20261102` 世代整體退役）：
+
+| 檔案 | sha256 |
+|---|---|
+| `deepseek.conf` | `821a2de993c0e2041e551be5ada74b87cdc175d882fbb4622b63d2cdf3ee5b24` |
+| `deepseek-vision.conf` | `1048cd3430dafaaf19c84130df3d670645c4a3c27bd94d74e21f7e356afe55b7` |
+| `deepseek-nvfp4.conf` | `6a6908f0ec3d85966fcb6c2e59dfb68c7743d31ae1ba180979123251c5a1dee0` |
+| `deepseek-nvfp4-tune.conf` = `.base` | `2b45111a04173c99f56acc1daa19aa4cccb32ea1ecb9cfea993717854b3a95e4` |
+| `patches/eugr-spark-vllm-b12x/hotfix-dspark-draft-mxfp4.py` | `dba043f9be0dff003a797c95416fb477013a104e50de6dc9ca0fb8fbe9c34817` |
+
 **不入庫（by design）：**
 
 - Docker image —— 所有世代的 digest pin 都記在各 conf 的 `IMG_SHA256` /
@@ -76,8 +86,11 @@ tag 的點去掉（`0.1.1` → `011`）；日期 = 退役（封存）日。
   `docker pull` 該 dated tag，若 Docker Hub 已 prune 則無法還原）。
   Anemll 世代的 `ghcr.io/anemll/dspark-vllm-gx10:0.1.1` 同樣未入庫。
 - 模型權重 — 各配方的模型路徑、pinned revision 與保留狀態見
-  `recipe_README.md`；`nightly-20261006` 世代的三個 checkpoint **仍在使用中**
-  （同一份權重由新 image 的 lane 讀取），不是封存物。
+  `recipe_README.md`；`nightly-20261006` 世代的三個 checkpoint 在 2026-11-05 仍由新 image
+  的 lane 共用，但**2026-12-17 隨三條 0731 lane 一併從兩節點刪除**
+  （`deepseek-v4-flash-0731-dspark-ablit`、`deepseek-v4-flash-vision-exp-ablit`、
+  `deepseek-v4-flash-0731-nvfp4`，各節點約 477 GB；image `eugr/spark-vllm-b12x:nightly-20261102`
+  亦已自兩節點刪除）。還原需重新下載權重／重新 pull image。
 
 ## Loader 安全性
 
@@ -108,3 +121,6 @@ gb10 use <profile>
 | `dsv41flash-exl3-vllm_mia-vllm-2.9bpw_20261209/` | `dsv41flash-exl3-vllm` | `ghcr.io/miaai-lab/deepseek-v4.1-flash-exl3-2x-dgx-sparks:2.9bpw` | 2026-12-09 | 1017 的 vLLM kit 路線（no-spec）；上游 2026-09-19 後無 commit、無新基底，由 Mia TF Zig 取代 |
 | `dsv41flash-tensorfold_x00byte-tf-1017_20261209/` | `dsv41flash-tensorfold` | `deepseek41-tensorfold:1017`（自建） | 2026-12-09 | 1017 的 Python TensorFold 0.6.0 路線（drafts off）；由同 upstream 的 Zig 引擎取代 |
 | `qwen38flash_mia-vllm-qwen38flashNext_20261209/` | `qwen38flash` | `vllm/vllm-openai:qwen38-flash-next` | 2026-12-09 | Qwen3.8 Flash-Next 125B vLLM TP2+EP（MTP3、zh draft 詞表）；由 TensorFold lane 承接 |
+| `deepseek_eugr-spark-vllm-b12x-nightly-20261102_20261217/` | `deepseek` | `eugr/spark-vllm-b12x:nightly-20261102` | 2026-12-17 | 0731 fp8 DSpark mainline（k=7、`CUDAGRAPH_CAPTURE=64`）；由 Mia TF DeepSeek-V4.1-Flash lanes 整體取代，節點資產已刪 |
+| `deepseek-vision_eugr-spark-vllm-b12x-nightly-20261102_20261217/` | `deepseek-vision` | 同上 | 2026-12-17 | 0731 Vision-EXP ablit（原生 vision、k=6、capture 56）；同上，節點資產已刪 |
+| `deepseek-nvfp4_eugr-spark-vllm-b12x-nightly-20261102_20261217/` | `deepseek-nvfp4` + `deepseek-nvfp4-tune` | 同上 | 2026-12-17 | 0731 NVFP4（k=5）+ draft-MXFP4 fail-closed hotfix；同上，節點資產已刪 |

@@ -11,7 +11,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 **五個要點**
 
 - 兩個 CLI：`bin/gb10`（叢集）、`bin/gb10-single`（單節點）。
-- TP2 有 **11 條服務 lane** ＋ 1 條 A/B 專用；全部互斥，同一時間只有一條在線。
+- TP2 有 **8 條服務 lane**；全部互斥，同一時間只有一條在線。
 - 對外一律 `http://192.168.23.215:1234/v1`、model id **`aeon`**、共用同一把 `VLLM_API_KEY`。
 - 五條 lane 用 `LAUNCH_STYLE=kit`（自帶啟動器，**刻意沒有 compose**）。
 - 本文只留**每個模型最新一次**量測；完整歷史在 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)。
@@ -50,15 +50,12 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 - Node0 是單側控制面：所有 `gb10`／`cluster-*` 都在 Node0 執行，經
   `ssh -i ~/.ssh/id_gb10_cluster eye@10.0.101.102`（CX7）操作 Node1。**Node1 不存放 repo**。
 
-### 2.2 TP2 lane 總表（11 條服務 ＋ 1 條 A/B）
+### 2.2 TP2 lane 總表（8 條服務）
 
 | lane | 引擎／image | 權重 | 契約 | 最新實測 |
 |---|---|---|---|---|
 | `27b` | vLLM · `aeon-vllm-ultimate:2026-11-23-v0.33.0-omni-dflash2`（2026-11-27 遷入，**接受 decode 取捨**） | 27B NVFP4-mixed ＋ **AEON DFlash2** n=7 | 262144 · 8 | C1 **39.8** → C8 **151.7**（兩 boot 均值 Σ 881.5）· 245k prefill **697** · single Σ **583.4** · 詳 **§5.1** |
 | `35b` | vLLM · `aeon-vllm-ultimate:2026-11-23-v0.33.0-omni-dflash2`（2026-11-26 升版） | 35B-A3B NVFP4 ＋ DFlash n=6 | 262144 · 8 | C1 **135.4** → C8 **476.2**（兩 boot 均值 Σ 2558）· 245k prefill 4167 · single Σ **1694.0**（兩 boots）· 冷啟 6m59s · 詳 **§5.1** |
-| `deepseek` | vLLM · `eugr/spark-vllm-b12x:nightly-20261102` | `deepseek-v4-flash-0731-dspark-ablit` | 262144 · 8 · KV fp8 | C1 **45.0** → C8 **122.0**（Σ 686.5 · 2 boots）· 261K prefill 1947.1 · **KV 499,760 tok** · 17m46s · 詳 **§5.2** |
-| `deepseek-nvfp4` | 同上（digest 雙節點 pin） | `DeepSeek-V4-Flash-0731-NVFP4` ＋ DSpark k=5 | 262144 · 8 · KV fp8 | C1 **45.6** → C8 **128.7**（2.82× · 3 boots）· 200K prefill 1984.6 · **KV 439,956 tok** · 24m46s · 詳 **§5.4** |
-| `deepseek-vision` | 同上 | `…vision-exp-ablit`（原生 vision）＋ DSpark k=6 | 262144 · 8 · KV fp8 | C1 **33.2** → C8 **92.0**（Σ 536.1 · 3 boots）· 261K prefill 1823.7 · **KV 487,718 tok** · 詳 **§5.3** |
 | `qwen38fn-nvfp4` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建） | Qwen3.8 Flash-Next 125B NVFP4 **stock**（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
 | `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
@@ -66,30 +63,17 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | `dsv41flash-1214` | Mia TF Zig v1.4.2 · `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **66.6** → C4 **149.6**（4 次中位；C2 111.5／C3 136.8）· 20K prefill **3412** · 長 context 40K/160K **98.5/88.0** · 詳 **§5.8b** |
 | `dsv41flash-256k8` | 同上（同一 image／checkpoint／ABLIT） | 同上，256K 視窗 × 8 | 262144 · 8 · vision | C1 **97.7** → C8 **187.5** · 200K prefill **2414.9** · 詳 **§5.8** |
 
-> A/B 專用（`gb10 list` 另列、**不是服務**）：`deepseek-nvfp4-tune`（單旋鈕實驗 lane，會拆掉現役）。
+> **已退役（2026-12-17）**：`deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 A/B 的 `deepseek-nvfp4-tune`）三條 0731 vLLM lane；設定與 compose 封存在 `_overdue_recipe/`，節點上的 image／checkpoint／cache 已刪除。
 > `deployed` 只意味「已部署並實測過」，不代表同時在跑；數字口徑與歷史見 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md)，跨取樣模式／跨 prefix-caching 狀態**不可直接互比**。
 
 ### 2.3 同家族對照（同一引擎、兩份權重；非主/備）
 
-#### DeepSeek-V4-Flash（三條 lane：`deepseek` / `deepseek-vision` / `deepseek-nvfp4`）
+#### DeepSeek-V4-Flash 0731（已退役 2026-12-17）
 
-三條共用同一顆 image（`eugr/spark-vllm-b12x:nightly-20261102`）、同一組契約（262144 ctx · 8 併發 ·
-KV fp8 · `aeon`），差別在 checkpoint 與 DSpark 深度：
-
-| | `deepseek`（主線 fp8） | `deepseek-vision`（原生 vision） | `deepseek-nvfp4`（NVIDIA NVFP4） |
-|---|---|---|---|
-| 權重 | `…0731-dspark-ablit`（166.9 GB） | `…vision-exp-ablit`（167.8 GB） | `DeepSeek-V4-Flash-0731-NVFP4`（~172 GB） |
-| DSpark | k=7 | k=6（probabilistic） | k=5 |
-| decode C1 → C8（Σ · boots） | **45.0 → 122.0**（686.5 · 2） | **33.2 → 92.0**（536.1 · 3） | **45.6 → 128.7**（729.5 · 3） |
-| accept | 31–33 % | ~25 % | ~45 % |
-| prefill 261K／200K | 1947.1／2043 | 1823.7 | —／1984.6 |
-| KV pool | 499,760 tok | 487,718 tok | 439,956 tok |
-| 冷啟 → `/health` | 17m46s | 17m46s | 24m26s |
-| 何時選它 | 一般文字／工具呼叫的主力 | 需要**圖像輸入** | NVFP4 權重、最高 C8 與 KV 較省 |
-
-> 數字為 **2026-11-05 image bump 後的多 boot 複驗**（§12.7；`BENCH_IGNORE_EOS=1`、400 tok、warm）；
-> 三條同 harness，可互比。完整 C1–C8 逐格、accept per-position、prefix-hit 與 soak 見
-> [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) §3／§4／§5／§12。
+三條 vLLM lane `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 A/B `deepseek-nvfp4-tune`）已於
+2026-12-17 退役，設定／compose／patch 封存於 `_overdue_recipe/{deepseek,deepseek-vision,deepseek-nvfp4}_eugr-spark-vllm-b12x-nightly-20261102_20261217/`
+（見 `_overdue_recipe/README.md`），兩節點 image／checkpoint／cache 已刪除。原量測留在
+`docs/BENCHMARKS.md` §12 與各 archive `recipe_README.md`。
 
 #### DeepSeek-V4.1-Flash 1017（Mia TensorFold Zig · EAQ v1 · ABLIT）
 
@@ -187,16 +171,17 @@ engine 同一顆、契約同一份，差別只有 checkpoint（與它的 MTP 來
 | `35b.conf` | 35b | llm（exclusive） | deployed |
 | `comfyui-jdaln.conf` | comfyui-jdaln | image（exclusive） | deployed（Node1 `:8188`）· 詳 **§5.9** |
 
-`deepseek`／`deepseek-vision`／`deepseek-nvfp4`／`qwen38fn-nvfp4`／`qwen38fn-ablit`／`mimo26flash`／
-兩條 1017 都是 **cluster-only**（權重或啟動方式放不進單節點）。2026-10-14 退役：`comfyui`（aeon / Flux 2 Dev）
-與 `minimaxh3`（vLLM-API `:8000`），stack 與 image 皆已自 Node1 刪除（`handoff.md`）。
+`qwen38fn-nvfp4`／`qwen38fn-ablit`／`mimo26flash`／三條 `dsv41flash*` 都是 **cluster-only**
+（權重或啟動方式放不進單節點）。2026-10-14 退役：`comfyui`（aeon / Flux 2 Dev）與 `minimaxh3`
+（vLLM-API `:8000`），stack 與 image 皆已自 Node1 刪除（`handoff.md`）。2026-12-17 再退役三條
+0731 vLLM lane `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 `deepseek-nvfp4-tune`）。
 
 ## 3. 使用方式
 
 ### 3.1 `gb10` — 叢集
 
 ```bash
-gb10 list                       # 11 條服務 lane + A/B-only deepseek-nvfp4-tune
+gb10 list                       # 8 條服務 lane
 gb10 use 27b                    # 預設；TP2 冷啟後等 /health
 gb10 use qwen38fn-nvfp4 # 同權重、TensorFold 引擎（decode 快、冷啟 ~2 分）
 gb10 use dsv41flash-1214      # 1214（1M × 4，Mia TF v1.4.2 + drowzeys ABLIT）
@@ -237,7 +222,7 @@ exclusive 的 `use` 會清掉同節點其他 exclusive runtime 並先拆 TP2；�
   （dsh 在送出前就把圖擋掉），所以「切到 vision lane」不會讓 client 自動改用視覺。
   一次性宣告即可（id 固定 `aeon`，切 lane 不用改）：dsh `input: [text, image]`、
   OpenCode `models.aeon.modalities.input`、hermes `model.supports_vision: true`。
-  純文字 lane（`deepseek`/`deepseek-nvfp4`/`27b`/`35b`）收到圖會回
+  純文字 lane（`27b`/`35b`）收到圖會回
   **400 `aeon is not a multimodal model`**，dsh 不會自動降級。詳見
   `docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`。
 - **需要 key**：無 `Authorization: Bearer <key>` → **401**（`/v1/models`、`/v1/chat/completions` 皆同）。
@@ -278,7 +263,7 @@ image / kernel patches   ≠   cluster profile / model 設定   ≠   TP2 orches
 |---|---|---|
 | 啟動 | `cluster-up` 由 profile 資料 render `docker-compose.yml` 後部署 | profile 自帶兩節點 launcher（`KIT_DIR`／`KIT_START`／`KIT_STOP`／`KIT_*_CONTAINER`） |
 | `cluster-up` 做什麼 | render、image-manifest gate、FlashInfer autotune reset、等 `/health` | 只負責執行 launcher、等 `/health`、寫 ready marker（跳過 render／gate／reset） |
-| 適用 lane | 27b、35b、deepseek 三條、qwen38fn-nvfp4、mimo26flash | `dsv41flash`、`dsv41flash-256k8`、`qwen38fn-nvfp4` |
+| 適用 lane | 27b、35b、mimo26flash | `qwen38fn-nvfp4`、`qwen38fn-ablit`、`dsv41flash`、`dsv41flash-1214`、`dsv41flash-256k8` |
 
 **kit lane 刻意沒有 compose**：rank 1 需要 rank 0 的 rendezvous 位址與**完全相同的 argv**，
 compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失才放手。
@@ -343,76 +328,18 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
   35b single **6m51s**。27B 可達 ~40 min → `27b.conf` 覆寫 `HEALTH_TIMEOUT=3600`
   （`docs/ISSUE_27B_BROKEN_2026-09-18_IMAGE_2026-09-19.md`）。
 
-### 5.2 `deepseek` — DeepSeek-V4-Flash-0731 mainline（fp8 DSpark）
+### 5.2–5.4 `deepseek` / `deepseek-vision` / `deepseek-nvfp4` — 已退役（2026-12-17）
 
-**權重** `models/deepseek-v4-flash-0731-dspark-ablit`（166.9 GB / 48 shards；26 個 body `wo_b` 張量改寫，
-**MTP/draft 與官方逐位元組相同**）· **Image** `eugr/spark-vllm-b12x:nightly-20261102`（dated tag ＋ 雙節點 digest pin，recipe `deepseek-v4-flash-0731.yaml`）
-**契約** 262144 ctx · 8 併發 · KV fp8 · `aeon` · **旋鈕** k=7、`CUDAGRAPH_CAPTURE=64`（`seqs×(k+1)`=8×8）、batched 8192、GMU 0.85、prefix caching ON（**無 hotfix**）
-**最新實測**（2026-11-05、`nightly-20261102`、**2 boots** × x3 中位）Σ **686.5**（C1 45.0 → C8 122.0）、
-accept **31–33 %**、冷啟 **17m46s**、**KV 499,760 tok（舊 407,775，+22.6 %）**、prefix-hit **40.0×**；
-prefill 131K/200K/261K 2174/2043/1947 **沿用 2026-10-09 舊 image 量測** · **詳細** `docs/BENCHMARKS.md` §12.7
+三條 DeepSeek-V4-Flash 0731 vLLM lane（image `eugr/spark-vllm-b12x:nightly-20261102`）已於
+2026-12-17 依使用者決定退役，含 A/B 的 `deepseek-nvfp4-tune`。封存於 `_overdue_recipe/`：
 
-- 2026-10-09 配方繼承：對舊 Anemll E5 記錄 decode **+3.4 %**（8/8 格全正）、prefill **+16~18 %**、
-  accept **+2.3 pp**；生產複驗 P0 也正（Σ 673.2、+0.4 %）。
-- 舊配方封存 `_overdue_recipe/deepseek_anemll-dspark-vllm-gx10-011_20261009/`（**僅備份**）；
-  舊官方模型 `models/deepseek-v4-flash-0731-official` 已於 **2026-11-05 兩節點刪除**（使用者裁示；
-  archive 的 `recipe_README.md` 留有 HF revision，還原需重新下載）。
-- **2026-11-05 image 升版**（`nightly-20261006` → `nightly-20261102`）：`cluster-compose-verify` 兩 rank **PASS**、
-  `gb10 smoke` OK；**完整 C1–C8 ×3 重跑**見 `docs/BENCHMARKS.md` §12.1（Σ **687.6** vs 舊 693.3，
-  逐格全在 ±7 % 內）。**prefix-hit 正確性 PASS**：32k×3 加速 **40.0×**、三輪內容逐字相同（§12.5）。
-  **garble soak 3/3 PASS**、261K **1852.5**／262K cold **1954.1** tok/s（§12.6）。
+- `deepseek_eugr-spark-vllm-b12x-nightly-20261102_20261217/`（fp8 mainline、k=7、capture 64）
+- `deepseek-vision_eugr-spark-vllm-b12x-nightly-20261102_20261217/`（Vision-EXP ablit、k=6、capture 56）
+- `deepseek-nvfp4_eugr-spark-vllm-b12x-nightly-20261102_20261217/`（NVFP4、k=5、draft-MXFP4 hotfix；含 `-tune`）
 
-### 5.3 `deepseek-vision` — DeepSeek-V4-Flash-Vision-EXP（原生多模態）
-
-**權重** `models/deepseek-v4-flash-vision-exp-ablit`（167.8 GB / 48 shards）· **Image** 同 `deepseek`
-**契約** 262144 ctx · 8 併發 · KV fp8 · `--limit-mm-per-prompt {"image":8}` · 每圖約 320–390 prompt tokens
-**旋鈕** DSpark k=6（probabilistic B12X）、`CUDAGRAPH_CAPTURE=56`、batched 8192、GMU 0.85、prefix caching ON
-**最新實測**（2026-11-05、`nightly-20261102`、**3 boots** × x3 中位）Σ **536.1**（C1 33.2 → C8 92.0）、
-accept **~25 %**、冷啟 **17m46s**、**KV 487,718 tok（舊 413,967，+17.8 %）**、prefix-hit **44.1×**；
-131K–261K prefill **+9~14 %** 沿用 2026-10-09 舊 image 量測。C1 三次都是 33.2–33.4
-（舊 B1 的 39.7 是那 boot 的高點，B2 34.8／舊 README prod 33.6 同水位）· **詳細** `docs/BENCHMARKS.md` §12.7
-
-- **原生 vision**：`CMD_WRAPPER`、`SYNC_DIRS`、17 個 MiaAI hotfix 全部移除（只有舊配方需要）。
-- `CUDAGRAPH_CAPTURE=56` 是唯一升版旋鈕：上游 verbatim 48 在 C7/C8 掉出 capture range（Σ −6 %）。
-  262144-word（＝上限）會被拒 → 實用上限 prompt ≤ 262143 tokens。
-- 舊 Anemll 配方封存 `_overdue_recipe/deepseek-vision_anemll-dspark-vllm-gx10-011_20261009/`；
-  舊模型 `models/deepseek-v4-flash-vision-exp` 已於 **2026-11-05 兩節點刪除**（同 #5.2 的裁示與還原方式）。
-- **2026-11-05 image 升版**：verify 兩 rank **PASS**、smoke OK；**完整 C1–C8 ×3** 見
-  `docs/BENCHMARKS.md` §12.2（Σ **541.9** vs 舊 535.3，單格 C1 −16.4 %／C7 +12.6 %）。
-  **prefix-hit PASS**：32k×3 加速 **44.1×**、三輪逐字相同（§12.5）。
-  **影像輸入 PASS**：1img C=1 **47.3**／C=8 **151.0** tok/s、0 error，單張內容正確（§12.6）。
-
-### 5.4 `deepseek-nvfp4` — 0731 NVFP4（含 DSpark draft MXFP4 hotfix）
-
-**權重** `nvidia/DeepSeek-V4-Flash-0731-NVFP4`（~172 GB / 48 shards，MIT，非 gated）
-**Image** `eugr/spark-vllm-b12x:nightly-20261102`（dated tag；`IMG_SHA256` `19ab778d…` ＋ `IMG_SHA256_NODE1` `75a682a2…` 雙 pin；2026-11-05 由 `nightly-20261006` 升版）
-**契約** 262144 ctx · 8 併發 · KV fp8 · `aeon` · KV pool 344,195 tok（256K 單流 1.31×）
-**旋鈕** `QUANTIZATION=none`（自動偵測）、**`--load-format safetensors`**、capture 48、GMU 0.85、`SECURITY_OPT=("seccomp=unconfined")`
-**最新實測**（2026-11-05、`nightly-20261102`、**3 boots** × x3 中位）C1 **45.6** → C8 **128.7**（**2.82×**，Σ 729.5）、
-accept **~45 %**、冷啟 **24m26s**、**KV 439,956 tok（舊 344,195，+27.8 %）**、prefix-hit **48.4×**；
-200K cold prefill **1984.6** 沿用 2026-10-08 舊 image 量測。**C2 三次一致低約 11 %**（61.4 vs 69.0，
-由 C3 +8 % 等抵掉，Σ 不變）
-· **詳細** `docs/BENCHMARKS.md` §12.7
-
-- Phase 3 四個 boot 的修復（皆為通用能力）：seccomp/io_uring → `SECURITY_OPT`；b12x loader strided scale →
-  `safetensors`；**DSpark draft 根因**：checkpoint 的 `mtp.*` 是原生 MXFP4，卻被共享的 NVFP4 quant dict 建成
-  `ModelOptNvFp4FusedMoE`（上游 vllm#49133 半修補）→ fail-closed 啟動 patch
-  `patches/eugr-spark-vllm-b12x/hotfix-dspark-draft-mxfp4.py`。
-- **NVFP4 KV（`nvfp4_ds_mla`）是負結果，已回退 fp8**：三重硬閘（DeepSeekV4 fp8 layout resolver／B12X 需
-  GLM5Next／FlashMLA 需 SM100），未有上游變更勿重試。同名舊 lane（AEON NVFP4 實驗）已刪，**不是復活**。
-- **2026-11-05 image 升版（`nightly-20261006` → `nightly-20261102`）**：`IMAGE` 改用**不可變 dated tag**，
-  不再寫 `:latest`；digest 雙 pin 更新為 node0 `19ab778d…`／node1 `75a682a2…`（26 層，內容以
-  `docker save | ssh | docker load` 傳輸並以 `.RootFS.Layers`／`.Config` hash 對齊兩節點）。
-  這次跨越 eugr **2026-10-07「B12X 併入 FlashInfer」**的分界：kernel 來源由獨立 `b12x` wheel
-  （`lukealonso/b12x@master`）改為 FlashInfer commit `9873d7a3…`，backend flag 名稱不變。
-  本 lane 的 draft-MXFP4 hotfix 已**同步 re-pin**（version `0.1.dev21830+g8244d1c44`；
-  stock `a92f4243…`/5756 B → patched `56dcb6ca…`/6977 B）。
-  **舊世代已封存且不保留 rollback**：設定在 `_overdue_recipe/…nightly-20261006_20261105/`，
-  舊 image 已自兩節點刪除（2026-11-05 裁示）。
-- **2026-11-05 image 升版**：verify 兩 rank **PASS**、smoke OK；hotfix 啟動即 `applied`，boot log 出現
-  `Using 'B12X_MXFP4_MXFP8' Mxfp4 MoE backend`；temp-0 驗收 **pos0 83.0 %**（gate ≥30 %）。
-  **完整 C1–C8 ×3** 見 `docs/BENCHMARKS.md` §12.3（Σ **732.2** vs 舊 728.7；唯一超噪聲格 C2 −12.2 %）。
-  **prefix-hit PASS**：32k×3 加速 **48.4×**、三輪逐字相同（§12.5）→ prefix caching 維持 ON。
+兩節點上的 image、三個 checkpoint（各約 156–164 GB）與 caches／stacks／logs 已一併刪除；還原需
+重新下載權重與重 pull image（步驟見各 archive 的 `recipe_README.md`）。歷史量測見
+`docs/BENCHMARKS.md` §12；舊 Anemll／`nightly-20261006` 世代的封存仍保留於 `_overdue_recipe/`。
 
 ### 5.5 `qwen38flash` — 已退役（2026-12-09）
 
@@ -613,9 +540,9 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
 bin/                  gb10（叢集）、gb10-single（單節點）
 scripts/              cluster-{up,down,status,smoke,load}、cluster-common.sh、gb10-{boot-cluster,single-boot}、
                       cluster-compose-verify、check-git-sync.sh、bench-*（c/ctx/mm/ab/prefix-hit/1017/soak/draft-vocab）
-cluster-profiles.d/   TP2 profile registry（唯一權威：11 條服務 + 1 條 A/B）
+cluster-profiles.d/   TP2 profile registry（唯一權威：8 條服務）
 runtimes.d/           單節點 runtime（27b / 35b / comfyui-jdaln）
-patches/              vendored runtime patch（mimo26flash、eugr b12x hotfix…；qwen38flash 已封存）
+patches/              vendored runtime patch（mimo26flash；qwen38flash、eugr b12x hotfix 已封存）
 state/                執行期標記（gitignored；空目錄＝正常，見下）
 docs/                 部署記錄、A/B 報告、ADR、上游查核、evidence/、_archive/（舊版文件封存）
 _overdue_recipe/      退役配方自帶式封存（conf + compose + patches + recipe_README；
@@ -627,10 +554,11 @@ _overdue_recipe/      退役配方自帶式封存（conf + compose + patches + r
 `boot-cluster.*.pid`、`kit.*.pid`、`kit.*.rc`；TP2 在線時單機端**不該**有 `last-runtime`。
 
 **節點側** `~/docker-stacks/`（不在 repo 內）：每個 lane 一個以 image 來源命名的 `<stack>/`
-（`aeon-vllm-ultimate`、`eugr-spark-vllm-b12x{,-deepseek,-vision}`、`mia-TensorFold-qwen38fn-nvfp4`、`mia-TensorFold-qwen38fn-ablit`、`tonyd2wild-vllm-mimo26flash`、`mia-TensorFold-dsv41flash`、`mia-TensorFold-dsv41flash-1214`、
+（`aeon-vllm-ultimate`、`mia-TensorFold-qwen38fn-nvfp4`、`mia-TensorFold-qwen38fn-ablit`、
+`tonyd2wild-vllm-mimo26flash`、`mia-TensorFold-dsv41flash`、`mia-TensorFold-dsv41flash-1214`、
 `comfyui-dgx-spark`），
-compose 檔與 `patches/` staging 都放在該目錄內。`anemll-dspark-vllm-gx10{,-miaFlaver,-miaFlaver-tune}`
-與 `eugr-spark-vllm-b12x-tune` 只是 materialize 殘留（各 ≤24 檔、無容器），**不是服務**。
+compose 檔與 `patches/` staging 都放在該目錄內。退役的 `eugr-spark-vllm-b12x{,-deepseek,-vision,-tune}`
+stacks、image 與三個 0731 checkpoint 已於 2026-12-17 自兩節點刪除（設定封存 `_overdue_recipe/`）。
 另有 `config/`（`cluster.env`／`standalone.env`／`hf_token`，全部 gitignored）、
 `models/`（共用權重池，含 `hub/` 供 TensorFold 的相對 symlink 橋接）、`logs/<profile>/`（統一 log），
 以及每 lane 獨立的 `~/.cache/vllm-<profile>[-cluster|-single]`。
@@ -641,7 +569,7 @@ compose 檔與 `patches/` staging 都放在該目錄內。`anemll-dspark-vllm-gx
 |---|---|
 | 量測總覽與歷史（所有 A/B、噪聲底、harness 協定） | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) |
 | 叢集部署／非協商項、profile 資料驅動重構驗證 | [`docs/TP2_DEPLOYMENT_2026-08-30.md`](docs/TP2_DEPLOYMENT_2026-08-30.md)、[`docs/TP2_PROFILE_REFACTOR_VALIDATION_2026-09-05.md`](docs/TP2_PROFILE_REFACTOR_VALIDATION_2026-09-05.md) |
-| DeepSeek mainline／Vision 配方對決 | [`docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md`](docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md)、[`docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`](docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md) |
+| DeepSeek 0731 vLLM 配方（**2026-12-17 已退役**） | [`_overdue_recipe/README.md`](_overdue_recipe/README.md)、[`docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md`](docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md)、[`docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`](docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md) |
 | 同 image 調優（E0–E5／V0–V5）、NVFP4 spec-decode | [`docs/DEEPSEEK_TUNE_AB_2026-10-06.md`](docs/DEEPSEEK_TUNE_AB_2026-10-06.md)、[`docs/DEEPSEEK_VISION_TUNE_AB_2026-10-07.md`](docs/DEEPSEEK_VISION_TUNE_AB_2026-10-07.md)、[`docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md`](docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md) |
 | qwen38flash（部署／draft 詞表／TensorFold） | [`docs/QWEN38_FLASH_NEXT_TP2_COMPOSE_2026-09-20.md`](docs/QWEN38_FLASH_NEXT_TP2_COMPOSE_2026-09-20.md)、[`docs/QWEN38FLASH_DRAFT_VOCAB_AB_2026-10-21.md`](docs/QWEN38FLASH_DRAFT_VOCAB_AB_2026-10-21.md)、[`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`](docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md) |
 | MiMo／1017 選型 | [`docs/MIMO26FLASH_TP2_2026-10-03.md`](docs/MIMO26FLASH_TP2_2026-10-03.md)、[`docs/DSV41_FLASH_EXL3_2X_SPARK_EVAL_2026-09-29.md`](docs/DSV41_FLASH_EXL3_2X_SPARK_EVAL_2026-09-29.md) |
@@ -661,7 +589,7 @@ compose 檔與 `patches/` staging 都放在該目錄內。`anemll-dspark-vllm-gx
 
 | 版本 | 日期 | 重點 |
 |---|---|---|
-| **v2.8.0（未 tag）** | 2026-12-17 | **`dsv41flash-1214` 上線**：DeepSeek-V4.1-Flash-1214 EXL3 v3 2.9bpw（Mia v3 @ `deadcf39`）＋ drowzeys 1214 Keys overlay（zerozik EXL3 graft，104 tensors L10–35）＋ Mia v1214 recipe；舊 1017 兩條 `dsv41flash`／`dsv41flash-256k8` 保留。同日升級官方 **v1.4.2**（`e3eaf5b8`；patches 0001–0093）／image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`，gate 重跑通過（smoke／validate 同 #160 4/8）；4 次中位 C1–C4 **66.6/111.5/136.8/149.6**（與 v1.4 持平）、20K prefill **3411.9**、prompt reuse 99%、soak 96 req／0 err、長 context 40K／160K 1214 反比 1017 快 +12.3 %／+18.8 %（與 #186 方向相反）、ablit ✓；已知上游 issue #160（greedy 非精確／concurrent != solo）與 #186（1214 長 context 較慢，仍 open） |
+| **v2.8.0（未 tag）** | 2026-12-17 | **`dsv41flash-1214` 上線**：DeepSeek-V4.1-Flash-1214 EXL3 v3 2.9bpw（Mia v3 @ `deadcf39`）＋ drowzeys 1214 Keys overlay（zerozik EXL3 graft，104 tensors L10–35）＋ Mia v1214 recipe；舊 1017 兩條 `dsv41flash`／`dsv41flash-256k8` 保留。同日升級官方 **v1.4.2**（`e3eaf5b8`；patches 0001–0093）／image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`，gate 重跑通過（smoke／validate 同 #160 4/8）；4 次中位 C1–C4 **66.6/111.5/136.8/149.6**（與 v1.4 持平）、20K prefill **3411.9**、prompt reuse 99%、soak 96 req／0 err、長 context 40K／160K 1214 反比 1017 快 +12.3 %／+18.8 %（與 #186 方向相反）、ablit ✓；已知上游 issue #160（greedy 非精確／concurrent != solo）與 #186（1214 長 context 較慢，仍 open）；**同日退役 `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 `-tune`）**，封存 `_overdue_recipe/` 並刪除兩節點 image／weights／cache（每節點 ~520 GB）；服務 lane 11 → 8 |
 | **v2.7.0** | 2026-12-09 | **`qwen38fn-ablit` 上線**（dealignai 去審查權重 `be794b99`，MTP 本地重打包 FP8／逐 expert）＋ `scripts/mtp-repack-qwen38fn.py`；`cluster-status` 對 kit lane 顯示 `model:`（原本永遠 `<none>`）與引擎宣告的 `sampling`／`drafts`；snapshot gate 容忍 index `total_size` 的 metadata 漂移（473 B／135 GB）。服務 lane 9 → 10 |
 | **v2.6.1** | 2026-12-09 | **`qwen38fn-nvfp4` 升級**到上游 `dc05c912`（lane 由 `qwen38flash-tensorfold` 改名，為未來的 uncensored/ablit 變體留命名空間）（patches 0010–0012：full prompt cache 下 `endPass` segfault、跨 rank admission 不一致、rank0 長 batch 記錄）＋ 本地重建 image（tf.patches `3dfe459421d5`；published `57a020c8d666` 與此 patch set 不符）。**`qwen38flash`（vLLM）退役**：conf 與 `patches/qwen38flash/` 封存 `_overdue_recipe/`，image/cache 刪除；服務 lane 10 → 9 |
 | **v2.6.0** | 2026-12-09 | **1017 兩條 lane 換配方**：Mia TensorFold **Zig**（`c7f2b851`）＋ **EAQ v1 2.9bpw** ＋ **ABLIT=1**，取代退役的 `dsv41flash-exl3-vllm`（vLLM kit）與 `dsv41flash-tensorfold`（Python TF 0.6.0，封存 `_overdue_recipe/`、權重／image 已刪）。新 lane：`dsv41flash`（1M×4）／`dsv41flash-256k8`（256K×8），只差 `CONTEXT`/`PARALLEL`/`MAX_TOKENS`（官方取樣 temp 1.0、top_p 1.0、top_k 20；max_tokens 262144／65536）；實測 C1 97.3→C4 176.9、256K C1 97.7→C8 **187.5**、200K prefill **2,414.9**、重送快取 198,656 tok；node0 省 335 G、node1 省 358 G |

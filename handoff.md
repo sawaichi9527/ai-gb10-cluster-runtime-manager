@@ -4305,3 +4305,38 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   1017 **74.1**／70.095s → 1214 反而快 +12.3 %／+18.8 %（TTFT 快 16–23 %），與 #186 方向相反
   （原因未分離；1017 為 c7f2b851 舊配方、#186 為不同設定／32K·128K）。量測期間曾切到 1017
   `dsv41flash` 約 6 分鐘，12:21:45 已切回 `dsv41flash-1214` READY 並維持在線。
+
+### 追加：退役 `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 `deepseek-nvfp4-tune`）
+
+- 使用者決定（2026-12-17 12:37 CST）：三條 0731 vLLM lane 與其 A/B `deepseek-nvfp4-tune`
+  一併退役，且**同時刪除兩節點上的重型資產**（使用者在選項中選擇「一併刪除節點資產」）。
+  服務 lane 數 **11 → 8**（剩 `27b`、`35b`、`qwen38fn-nvfp4`、`qwen38fn-ablit`、`mimo26flash`、
+  `dsv41flash`、`dsv41flash-1214`、`dsv41flash-256k8`）；`bin/gb10` 已不再接受退役名稱。
+- Repo 封存（依 `_overdue_recipe/` 原則）：
+  - `_overdue_recipe/deepseek_eugr-spark-vllm-b12x-nightly-20261102_20261217/`
+    （`deepseek.conf`、redacted `docker-compose.deepseek.yml`、`recipe_README.md`）
+  - `_overdue_recipe/deepseek-vision_eugr-spark-vllm-b12x-nightly-20261102_20261217/`
+    （`deepseek-vision.conf`、redacted compose、`recipe_README.md`）
+  - `_overdue_recipe/deepseek-nvfp4_eugr-spark-vllm-b12x-nightly-20261102_20261217/`
+    （`deepseek-nvfp4.conf`、`deepseek-nvfp4-tune.conf` + `.base`、兩份 redacted compose、
+    `patches/eugr-spark-vllm-b12x/hotfix-dspark-draft-mxfp4.py`、`recipe_README.md`）
+  - 原 `cluster-profiles.d/{deepseek,deepseek-vision,deepseek-nvfp4,deepseek-nvfp4-tune}.conf`
+    與 `.base` 以 `git mv` 移入封存（byte-identical，SHA256 記在 `_overdue_recipe/README.md`）；
+    live `patches/eugr-spark-vllm-b12x/` 已移除；`bin/gb10` 白名單／help／list 已移除退役 lane。
+  - 文件更新：`README.md`（lane 表 8 條、§2.3／§5.2–5.4 改退役摘要、§7、History）、
+    `AGENTS.md`、`docs/BENCHMARKS.md` §4/§5/§12 retirement 標記、`_overdue_recipe/README.md`。
+- 節點清理（12:41–12:43 CST；清理前確認無容器使用該 image、無 symlink 指向 checkpoint）：
+  - node0：`docker image rm eugr/spark-vllm-b12x:nightly-20261102`（4 layers deleted）；
+    `rm -rf` 三個 checkpoint（156G `deepseek-v4-flash-0731-dspark-ablit`、164G
+    `deepseek-v4-flash-0731-nvfp4`、157G `deepseek-v4-flash-vision-exp-ablit`）；
+    stack dirs `eugr-spark-vllm-b12x{,-deepseek,-vision,-tune}`；logs `deepseek*`；
+    `~/.cache/vllm-deepseek*` 六個（root-owned 子目錄以 sudo 清除）。
+  - node1：同樣刪除 image（`Untagged` + `Deleted sha256:75a682a2…`）、三個 checkpoint、
+    stack dirs、logs、六個 caches。
+  - 磁碟：node0 `2.8T used / 745G avail / 80%` → **`2.3T / 1.3T / 66%`**；node1
+    `2.5T / 1.1T / 70%` → **`2.0T / 1.6T / 56%`**（兩節點各回收約 0.5T）。
+  - 服務未受影響：清理後 `dsv41flash-1214` health 200、status ready
+    （image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`）。
+- 還原：image 與 checkpoint 均已不在節點上；需照各 archive `recipe_README.md` 重新
+  pull `nightly-20261102`（digest pin 記在封存 conf）與重新下載權重，再把 conf 放回
+  `cluster-profiles.d/` 並在 `bin/gb10` 重新登記。

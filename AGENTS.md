@@ -75,16 +75,16 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   only), so an `IMG_SHA256` gate on a tar-transferred image needs one `docker pull` afterwards
   to re-attach the registry digest (the layers are already there) — otherwise prove content
   identity with `.Config` + `.RootFS.Layers` hashes, exactly as for the b12x node1 transfer.
-- **Node-local layout (2026-09-20; vision updated 2026-10-09).** Every runtime's
+- **Node-local layout (2026-09-20; retired stacks pruned 2026-12-17).** Every runtime's
   node-side artifacts live under `~/docker-stacks/<stack>/`, the stack named after
-  the image source: `aeon-vllm-ultimate` (27b/35b), `anemll-dspark-vllm-gx10` (deepseek),
-  `eugr-spark-vllm-b12x` (deepseek-nvfp4), `eugr-spark-vllm-b12x-vision`
-  (deepseek-vision, since 2026-10-09; the retired `anemll-dspark-vllm-gx10-miaFlaver`
-  is history), `mia-TensorFold-qwen38fn-nvfp4` (qwen38fn-nvfp4; the vLLM lane's
-  `mia-vllm-openai-qwen38flashNext` was deleted with the lane on 2026-12-09). A stack dir holds
-  the materialized compose, `patches/` (SYNC_DIRS staging), etc. **Nothing deploys at
-  the `~/` root.** Lanes that run BOTH cluster and single (27b/35b) suffix the compose
-  `-cluster`/`-single`; cluster-only lanes use `docker-compose.<profile>.yml`.
+  the image source: `aeon-vllm-ultimate` (27b/35b), `mia-TensorFold-qwen38fn-nvfp4` /
+  `mia-TensorFold-qwen38fn-ablit`, `tonyd2wild-vllm-mimo26flash`, `mia-TensorFold-dsv41flash` /
+  `mia-TensorFold-dsv41flash-1214`, `comfyui-dgx-spark`. A stack dir holds the materialized
+  compose, `patches/` (SYNC_DIRS staging), etc. **Nothing deploys at the `~/` root.** Lanes
+  that run BOTH cluster and single (27b/35b) suffix the compose `-cluster`/`-single`;
+  cluster-only lanes use `docker-compose.<profile>.yml`. Retired stacks
+  (`eugr-spark-vllm-b12x{,-deepseek,-vision,-tune}`, old `anemll-*`, `mia-vllm-*`) were
+  deleted with their lanes.
 - **`~/` root is not a scratch area (2026-12-01).** Ad-hoc agent artefacts (bench logs, one-off
   scripts, maintenance tooling) go under **`~/Downloads/gb10-workspace/`**, whose
   `space-rules.md` is the authoritative rulebook for both nodes (`_archive/ bin/ data/ input/
@@ -99,71 +99,20 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   sha256 (`NODE0=local` when run on node0; two hops use two keys — `SSH_KEY` for node0,
   `NODE1_KEY` for the CX7 hop). Edit the repo copy, push it to both nodes, then re-run the
   check — never edit a node copy directly.
-- **deepseek-vision recipe succession (2026-10-09).** `deepseek-vision.conf` now runs
-  `eugr/spark-vllm-b12x:nightly-20261102` + `models/deepseek-v4-flash-vision-exp-ablit`
-  (upstream vision recipe, native vision — NO `CMD_WRAPPER`/`SYNC_DIRS`/patches;
-  promoted knob `CUDAGRAPH_CAPTURE=56`; evidence
-  `docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`). The old Anemll recipe is a
-  **backup solution only**: self-contained archive at
-  `_overdue_recipe/deepseek-vision_anemll-dspark-vllm-gx10-011_20261009/`
-  (byte-identical conf + rendered compose + `patches/dspark-vision/` +
-  `recipe_README.md`; migrated from `cluster-profiles.d/_backup/` 2026-10-09 — the
-  repo-root dir is never scanned by the loader); restore steps in that
-  `recipe_README.md`. **The old official model `models/deepseek-v4-flash-vision-exp`
-  was DELETED from both nodes on 2026-11-05 (user decision after a month of
-  observation); the archive records its HF revision, so restoring means
-  re-downloading, not restoring the deleted bytes.**
-- **deepseek mainline recipe succession (2026-10-09).** `deepseek.conf` now runs
-  `eugr/spark-vllm-b12x:nightly-20261102` + `models/deepseek-v4-flash-0731-dspark-ablit`
-  (drowzeys `keys-…-Dspark-Abliterated-Anchored-Tensors`; 26 body `wo_b` tensors
-  edited, **MTP/draft byte-official** → b12x loader contract holds). Promoted from
-  the `deepseek-b12x` candidate lane after the full-recipe A/B beat the README E5
-  record: decode Σ **693.3 vs 670.7 (+3.4 %, 8/8 cells positive)**, prefill
-  +16..18 % (261K 1947 vs 1648), acceptance 33.4 vs 31.1 % (+2.3 pp), prefix-hit
-  **38.5× PASS with NO hotfix** (the SWA-prefix bug does NOT reproduce in the
-  eugr fork), soak 3×3 + garble 3/3 + 262K near-limit all PASS; evidence
-  `docs/DEEPSEEK_B12X_RECIPE_AB_2026-10-09.md` +
-  `docs/evidence/deepseek-b12x-recipe-ab-2026-10-09/`. Deviations from the
-  upstream 0731 recipe: `CUDAGRAPH_CAPTURE=64` (formula `seqs*(k+1)` with the
-  kept **k=7**) and k=7 itself (upstream ships 5; README baseline is k=7).
-  The old Anemll recipe is a **backup solution only**: self-contained archive at
-  `_overdue_recipe/deepseek_anemll-dspark-vllm-gx10-011_20261009/` — byte-identical
-  `deepseek-anemll.conf` (SHA256 `3147b4e9…`) + rendered compose + its SWA-prefix
-  hotfix dependency `patches/dspark-vision/` + `recipe_README.md` (migrated from
-  `cluster-profiles.d/_backup/` 2026-10-09); restore steps in that `recipe_README.md`.
-  **The old official model
-  `models/deepseek-v4-flash-0731-official` was DELETED from both nodes on
-  2026-11-05 (user decision after a month of observation); the archive records
-  its HF revision, so restoring means re-downloading.**
-- **b12x image pin policy (2026-11-05).** All three DeepSeek lanes
-  (`deepseek` / `deepseek-vision` / `deepseek-nvfp4`, plus the A/B lane
-  `deepseek-nvfp4-tune`) share ONE image reference and the SAME two digest pins;
-  changing it is a four-lane change. `IMAGE` names an **immutable dated tag**
-  (`eugr/spark-vllm-b12x:nightly-20261102`), never `:latest` — the nightly tag
-  moves, so a bare pull would silently change the runtime and only fail later at
-  `verify_profile_image_gate`. Current pins: node0 `19ab778d…`, node1
-  `75a682a2…` (node1 re-manifests on `docker save | ssh | docker load`; content
-  proven by identical `.RootFS.Layers` (26) / `.Config` hashes). Bump order:
-  pull dated tag on node0 → transfer CX7 → measure BOTH digests → edit the 5 conf
-  files → gate. **The 2026-11-05 bump crossed eugr's 2026-10-07 "B12X is now part
-  of FlashInfer" migration**: kernels now come from FlashInfer commit
-  `9873d7a3…` (not the standalone `lukealonso/b12x` wheel), image 11.2 → 9.5 GB
-  compressed, `--load-format b12x` / `b12x` backends unchanged. The
-  `deepseek-nvfp4` draft-MXFP4 hotfix is **single-image pinned** (version +
-  stock/patched sha256): it now targets vllm `0.1.dev21830+g8244d1c44` and no
-  longer applies to `nightly-20261006`, so rolling the image back also requires
-  reverting the hotfix.
-- **`nightly-20261006` generation is archived AND its images deleted (2026-11-05).**
-  User decision: once replaced, this generation is not rolled back. The settings
-  are kept, self-contained, under
-  `_overdue_recipe/{deepseek,deepseek-vision,deepseek-nvfp4}_eugr-spark-vllm-b12x-nightly-20261006_20261105/`
-  (byte-identical pre-bump confs + the `deepseek-nvfp4-tune.conf`/`.base` pair +
-  re-rendered composes with the API key redacted + the **2026-10-06 pin** of the
-  draft-MXFP4 hotfix).
-  The docker image is **NOT** archived: `docker image rm eugr/spark-vllm-b12x:latest`
-  was run on both nodes (digest `036c3076…` / `dc0e9faa…` stay recorded in the
-  archived confs and in `_overdue_recipe/README.md`). The weights are untouched —
-  the same checkpoints are read by the `nightly-20261102` lanes.
+- **DeepSeek-V4-Flash 0731 vLLM family RETIRED 2026-12-17 (user decision).**
+  `deepseek`, `deepseek-vision`, `deepseek-nvfp4` and A/B `deepseek-nvfp4-tune` were retired
+  together; confs, rendered composes and the nvfp4 draft-MXFP4 hotfix (`patches/eugr-spark-vllm-b12x/`)
+  are archived under
+  `_overdue_recipe/{deepseek,deepseek-vision,deepseek-nvfp4}_eugr-spark-vllm-b12x-nightly-20261102_20261217/`.
+  Node assets were deleted on BOTH nodes: image `eugr/spark-vllm-b12x:nightly-20261102`
+  (pins node0 `19ab778d…`, node1 `75a682a2…`), checkpoints
+  `deepseek-v4-flash-0731-dspark-ablit` / `deepseek-v4-flash-vision-exp-ablit` /
+  `deepseek-v4-flash-0731-nvfp4` (~156–164 GB each), caches/stacks/logs (~520 GB/node
+  reclaimed). `bin/gb10` no longer registers the retired names; restore requires copying the
+  conf back, re-registering in `bin/gb10`, pulling the image and re-downloading weights (steps
+  in each archive `recipe_README.md`). Older Anemll / `nightly-20261006` generations remain
+  archived in `_overdue_recipe/`; historical details live in those archives and
+  `docs/BENCHMARKS.md` §12.
 - **Caches are per-lane and never shared**: `~/.cache/vllm-<profile>` (cluster-only) or
   `~/.cache/vllm-<profile>-{cluster,single}`. The cluster `AUTOTUNE_CACHE_REL` in each
   conf points the per-boot FlashInfer reset at the lane's own root. **Logs are unified**
@@ -195,10 +144,10 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   fields exist for things the shared builders do not cover: `COMPILATION_JSON` (raw
   `--compilation-config` override), `CAP_ADD=(...)` and `ULIMITS=(NAME=VALUE ...)`
   (compose `cap_add` / `ulimits` extras), and `SECURITY_OPT=(...)` (compose
-  `security_opt` entries — e.g. `deepseek-nvfp4` needs `seccomp=unconfined` because
+  `security_opt` entries — e.g. retired `deepseek-nvfp4` needed `seccomp=unconfined` because
   the Docker default seccomp profile blocks io_uring, which the b12x loader requires;
   upstream eugr hides this behind `--privileged`). All four are no-ops when unset —
-  keep it that way so 27b/35b/deepseek stay byte-identical.
+  keep it that way so active compose lanes stay byte-identical.
   `cluster-compose-verify` treats `SecurityOpt` as a subset match and tolerates
   exactly one Compose-added token: **Compose v5 (v5.0.2) injects
   `security_opt: ["label=disable"]` for any service with `ipc: host`**, which is every
@@ -352,7 +301,7 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   stable, so it survives every `gb10 use`): dsh `input: [text, image]` (dsh 0.2.2's live config is
   `~/.dsh/profiles/<profile>/cordis.patch.yml`; `~/.dsh/settings.yaml` was migrated to
   `.imported` and is dead), OpenCode `modalities.input`, hermes `supports_vision: true`. Cost: on
-  text-only lanes (`deepseek`/`deepseek-nvfp4`/`27b`/`35b`) the provider answers
+  text-only lanes (`27b`/`35b`) the provider answers
   400 `"aeon is not a multimodal model"` and dsh does not fall back; a graceful-degradation
   (image→placeholder) patch is still pending. dsh's modality vocabulary is `text|image` only
   (pi-ai `ModelInputModalitySchema`), so never declare `audio` there; tools are not gated by dsh
@@ -404,54 +353,19 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `ensure_tp2_down`, never the exclusive stop loop.
 - **Secrets**: `~/docker-stacks/config/{cluster,standalone}.env`, `~/docker-stacks/*/.env`,
   keys — never commit. `.gitignore` covers `config/cluster.env`, `state/last-runtime`, logs.
-- **DeepSeek is cluster-only.** The legacy single-node `runtimes.d/deepseek.conf`
-  placeholder was **retired 2026-09-05**, and `gb10-single list` no longer shows
-  `deepseek`. On the TP2 cluster, `cluster-profiles.d/deepseek.conf` is **mainline
-  (PLACEHOLDER=false since 2026-09-07)**; since the **2026-10-09 recipe
-  succession** it runs `eugr/spark-vllm-b12x:nightly-20261102` + the dspark-ablit 0731
-  checkpoint (see the succession bullet) — previously official fp8 checkpoint +
-  public Anemll runtime `ghcr.io/anemll/dspark-vllm-gx10:0.1.1`. Weights at the
-  shared pool `~/docker-stacks/models` — `gb10 use deepseek` is a real launch,
-  not a placeholder.
+- **DeepSeek cluster lanes.** The three DeepSeek-V4-Flash 0731 vLLM lanes are retired
+  (2026-12-17, see above); the active DeepSeek family is the Mia TensorFold DeepSeek-V4.1-Flash
+  set (`dsv41flash`, `dsv41flash-256k8`, `dsv41flash-1214`), all cluster-only (`LAUNCH_STYLE=kit`).
+  The legacy single-node `runtimes.d/deepseek.conf` placeholder was retired 2026-09-05.
 - **Node1 doesn't host the repo.** Only Node0. Node1 needs image + model dirs + sudo docker.
 - **Cold start** for TP2 is ~7-15 min (weight load + FlashInfer autotune + torch.compile);
   `cluster-up`/`gb10 use` waits for `/health` 200 and reports READY.
 - **Prefix caching is DELIBERATELY OFF for the TP2 27B (DFlash2) runtime.** See
   `[REDACTED:entropy:42].md` for rationale + the pre-requisites
   (vLLM #53479/#52244/#50457/#50897/#53420/#53426) to check before a new image re-enables it.
-  **This 27B rule does NOT apply to `deepseek`** — see the next bullet.
-- **DeepSeek mainline ran E5 on the Anemll image since 2026-10-06 — superseded by
-  the 2026-10-09 recipe succession above; this paragraph now documents the BACKUP
-  recipe in `_overdue_recipe/deepseek_anemll-dspark-vllm-gx10-011_20261009/deepseek-anemll.conf`** (history +
-  evidence `docs/DEEPSEEK_TUNE_AB_2026-10-06.md`). The archived conf has
-  `draft_sample_method=probabilistic` (was greedy) **and prefix caching ON**, and
-  in THAT recipe prefix caching is **not safe without its hotfix**: `CMD_WRAPPER` runs
-  `patches/dspark-vision/hotfix-vllm-dspark-swa-prefix.py` at container start (fail-closed),
-  the read-only dir is mounted from `${STACK_DIR}/patches`, and `SYNC_DIRS` stages it on
-  **both** nodes (node1 has no repo). Without the hotfix a prefix-cache hit leaves the
-  DSpark draft's 128-token sliding window unpopulated and the verifier accepts a
-  **truncated** answer. (The promoted eugr-b12x recipe needs no such hotfix — its
-  prefix-hit gate passed 38.5× with byte-identical completions.) Measured on the
-  Anemll recipe vs its pre-promotion config: decode C1..C8 median sum
-  594.2 → **670.7** tok/s (**+12.9 %**, 7/8 cells ≥+10 %), acceptance 26.9 → **31.1 %**
-  (**+4.5 pp, 8/8 positive**), warm-prefix prefill **7.6×** (the tune-lane E5 run measured
-  655.5 / +10.3 % / 32.1 % / 8.5× — same ballpark), cold prefill/boot/memory unchanged.
-  **Production acceptance gate passed 2026-10-07 00:18**: compose-verify on both ranks,
-  `gb10 smoke`, 3×3 completeness, 261K long-context (261021 tok @ 1648 tok/s), garble soak
-  3/3, `/health` 200.
-  Two sibling knobs were measured and **rejected**: `CUDAGRAPH_CAPTURE` 8→128 (E1, +2.1 %
-  = noise but +16 s boot + 1.9 GiB graph pool) and `VLLM_USE_BREAKABLE_CUDAGRAPH=0` (E4, −1.5 %).
-  Repeatable harness: `scripts/ab-setcell.sh` (single-knob cell apply) +
-  `scripts/bench-ab-deepseek.sh` (C1..C8 ×3 medians, cold prefill, engine diag,
-  auto Δ-vs-E0) + `scripts/bench-prefix-hit.sh` (warm prefix HIT/no-hit probe with a
-  temperature=0 completeness verdict) on `cluster-profiles.d/deepseek-tune.conf`
-  (**archived** to `_overdue_recipe/deepseek_anemll-dspark-vllm-gx10-011_20261009/`
-  per user decision 2026-10-09 —
-  after the succession it is a byte-copy of the OLD Anemll recipe, no longer a
-  "production sibling"; a future mainline campaign must branch a NEW lane off
-  the promoted recipe + a fresh `.base`).
-  Measured noise floor from that campaign: **decode ≈ ±7 %, prefill ≈ ±8 %** — smaller
-  deltas are not results.
+- **DeepSeek historical records** (Anemll E5, eugr-b12x succession, A/B harnesses and noise
+  floor): archived confs/patches + `recipe_README.md` under `_overdue_recipe/` and
+  `docs/BENCHMARKS.md` §3–§5, §12.
 - **ComfyUI on Node1 = `comfyui-jdaln` only (since 2026-10-14).** It runs
   `jdaln/ComfyUI-DGX-Spark-Docker-opinionated` (self-built image, ComfyUI 0.38.0,
   2811 node types — was 2812 until `ComfyUI-SAM3-DGX-Spark` was blacklisted on
@@ -636,16 +550,7 @@ The TP2 profile layer is **data-driven** (see `docs/TP2_PROFILE_REFACTOR_VALIDAT
 cluster-profiles.d/
   27b.conf           # deployed + live-validated (world_size=2, maxlen 262144)
   35b.conf           # deployed + live-validated (world_size=2, maxlen 262144)
-  deepseek.conf      # mainline (onboarded 2026-09-07; recipe succession 2026-10-09:
-                     # eugr b12x + dspark-ablit; old Anemll recipe in _overdue_recipe/)
-  deepseek-vision.conf  # Vision-EXP-ablit on eugr b12x (2026-10-09 recipe succession;
-                        # native vision, no hotfixes; old Anemll recipe in _overdue_recipe/)
-  deepseek-nvfp4.conf   # DeepSeek-V4-Flash-0731-NVFP4 on eugr/spark-vllm-b12x (built
-                        # 2026-10-07, booted 2026-10-08); same name as a retired
-                        # unrelated AEON experiment — not a revival
   mimo26flash.conf      # MiMo V2.6 Flash MOPD (MXFP4) TP2 + in-checkpoint DFlash
-  deepseek-nvfp4-tune.conf  # single-knob A/B lane for deepseek-nvfp4 (NOT a service;
-                            # also has a .conf.base sibling)
   dsv41flash.conf       # DeepSeek-V4.1-Flash-1017 EAQ v1 2.9bpw via Mia's TensorFold
                         # Zig recipe (LAUNCH_STYLE=kit; ABLIT=1; 1M × 4; max_tokens 262144)
   dsv41flash-256k8.conf # the same recipe/checkpoint/ABLIT, 256K × 8 (max_tokens 65536)

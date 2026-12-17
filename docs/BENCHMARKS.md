@@ -292,7 +292,7 @@ batched 8192、GMU 0.85、k=7 保留、prefix caching ON **無 hotfix**。
 
 ---
 
-## 4. `deepseek-vision` — DeepSeek-V4-Flash-Vision-EXP（2026-10-09）
+## 4. `deepseek-vision` — DeepSeek-V4-Flash-Vision-EXP（2026-10-09；**2026-12-17 已退役**）
 
 `docs/DEEPSEEK_VISION_B12X_RECIPE_AB_2026-10-09.md`；`docs/evidence/vision-b12x-recipe-ab-2026-10-09/`。
 Decode 為 C1…C8 ×3 中位數（`scripts/bench-ab-deepseek.sh`），`Σ` ＝ 八段中位數相加：
@@ -334,7 +334,7 @@ Decode 為 C1…C8 ×3 中位數（`scripts/bench-ab-deepseek.sh`），`Σ` ＝ 
 
 ---
 
-## 5. `deepseek-nvfp4` — 0731 NVFP4（2026-10-08 Phase 3）
+## 5. `deepseek-nvfp4` — 0731 NVFP4（2026-10-08 Phase 3；**2026-12-17 已退役**）
 
 `docs/DEEPSEEK_NVFP4_SPECDECODE_AB_2026-10-08.md`；`docs/evidence/nvfp4-ab-2026-10-08/`。
 
@@ -688,6 +688,11 @@ tensorfold **5m45s**（12:00:26→12:06:11）。與 2026-10-20 記錄相比：C1
 ---
 
 ## 12. 2026-11-05 — b12x image bump re-sweep（`nightly-20261006` → `nightly-20261102`）
+
+> **RETIRED 2026-12-17**：`deepseek` / `deepseek-vision` / `deepseek-nvfp4`（含 A/B
+> `deepseek-nvfp4-tune`）已退役，設定與 compose 封存於 `_overdue_recipe/`
+> （各 archive 的 `recipe_README.md`），兩節點 image 與三個 checkpoint、caches 已刪除。
+> 以下 §12 數據僅為歷史記錄，不再對應 live lane。
 
 三條 DeepSeek lane 共用同一顆 image，2026-11-05 一次換掉（決策、digest、hotfix re-pin 見
 `handoff.md` 同日章節）。本節是**同協定重跑**：`BENCH_IGNORE_EOS=1`、每 stream 恰 400 tok、
