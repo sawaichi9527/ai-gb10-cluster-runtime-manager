@@ -4525,3 +4525,22 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **未做**：>300 s 更長 soak、更多 reps 複驗；`gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 已於 2026-12-17 晚依指示從兩節點移除。
 - **Rollback**：conf `IMAGE`/`IMG_SHA256` 還原 0.33（TP2 11-23 `71c2b82b…`／single 11-25 `4749bd06…`）、35b `BODY_REL/DRAF_REL` 與參數還原、
   `standalone.env AEON_IMAGE` 改回 11-25 tag、35b single compose 由 `.bak-20261217-v035` 還原；舊 0.33 images 與 old 35b 權重已移除，回滾前需重新 pull／下載（`71c2b82b…`／`4749bd06…`；HF `a4837491…`／`7f5324ae…`）。
+
+### 2026-12-17（晚） session close — Validation evidence
+
+- **執行環境**：Windows OpenCode → node0 `spark-25d5`（`192.168.23.215` / `10.0.101.101`）與 node1 `spark-8095`（`192.168.23.216` / `10.0.101.102`），2× DGX Spark GB10 TP2；週邊與 runtime 版本：image `ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`（digest `sha256:b6fefb13…`）、`vllm 0.35.0+aeon.sm121a`、`torch 2.14.0+cu130`、`transformers 5.20.2`；模型 `aeon4-35b-a3b-liberated-nvfp4`＋`qwen4-35b-a3b-dflash2`。Session 時間約 **13:45–19:36 CST**（Duration ~5h50m）。
+- **Runtime／部署驗證（Pass）**：
+  - Image 匯入：parallel GHCR blob 下載 5,725,282,231 B（4 layers + config，sha256 驗證）、node0 `docker load` rc=0（2m17s）、node1 `docker load` rc=0（1m12s）、兩節點 no-op `docker pull` rc=0、`RepoDigests` pin `b6fefb13…`、image gate PASS。
+  - 模型：parallel HF 下載 66,749,887,553 B（15:58:35 complete，sha256 verify，avg 9.41 MB/s）、CX7 rsync rc=0（75 files，62G+755M）、`gb10 verify-models 35b` rc=0 PASS（node0/node1 34/34 + 6/6）。
+  - Boot gate（6 boots 全部 rc=0）：35b single node0 3m01s、node1 3m04s、35b TP2 5m06s；27b TP2 4m46s、27b single node0/node1 5m02s。`cluster-compose-verify 35b/27b` PASS 2/2、`gb10 smoke` `HELLO-TP2-OK`（35b/27b）、health 200、models `aeon`、tool/vision/thinking PASS、log ERROR 0。
+  - 功能觀察：35b single prefix cache 7.68→0.318 s（hit 48.1%）、cluster 9.09→0.351 s（48.1%）；acceptance TP2 35b mean 5.18 / 69.7%、27b mean 5.00 / 57.1%；KV 35b TP2 6,762,159（6.45× 1M）/single 3.06M；27b TP2 4,503,112（17.18× 262K）/single 1.66M；available memory 10–18 GiB ≥8 GiB floor。
+  - **C1–C8 decode sweep**（`bench-sweep.sh`、`BENCH_IGNORE_EOS=1`、400 tok、3 reps median、PREFILL_RUNS=0；4 lanes rc=0、每格 any_errors=0）：Σ 27b cluster 907.5（舊 881.5，+3.0%）／single 645.7（舊 583.4，+10.7%）；35b cluster 2177.8（舊 2558.0，−14.9%）／single 1591.6（舊 1694.0，−6.0%）。原始檔 `~/docker-stacks/logs/{27b,35b}/bench-sweep-035-{cluster,single}-*.txt`。
+  - **長 context／needle／soak**（4 lanes 全部 rc=0）：
+    - prefill 245K：27b cluster 682.3／single 384.0 tok/s；35b cluster 4,442.4／single 4,253.3 tok/s；prefill 1M（35b only）：cluster 5,108.7／single 4,605.6 tok/s（27b 1M N/A，max 262144）。
+    - needle @0.5 `ZEBRA-QUARTZ-4821`：六個 probe 全部 exact_match=true（35b 245K/1M × cluster/single、27b 245K × cluster/single）。
+    - soak C=4×300s thinking on max_tokens 512：27b cluster 61 req（0 err/0 probe mismatch/18 truncated/61.6 tok/s）、27b single 44 req（0/0/11/44.8）、35b cluster 274 req（0/0/29/251.7）、35b single 207 req（0/0/17/192.0）；原始檔 `~/docker-stacks/logs/{27b,35b}/extras-035-*.log`、`prefill-035-*.log`、`needle-035-*.{jsonl,log}`、`soak-035-*.{jsonl,log}`。
+  - **清理**：兩節點 `docker image rm` 舊 0.33 兩顆 + `rm -rf` 舊 35b 兩目錄 rc=0；post-check 只剩 0.35 image、models 無 `qwen3.6-35b-*`；磁碟 node0 51→50%、node1 45→43%。
+  - **Repo**：commits `234031b`（code/profile）、`2c36638`、`b2db7c9`、`a14b46b`（bench-needle.py）、`3a9703c`、`a95cb8c`、`9d85915`（全部 push 到 origin Forgejo + github，node0 pull、`git-sync --block` rc=0）。
+- **本次 close 的 change 驗證**：本次僅文件／handoff 更新；`git diff --check` 應無 whitespace error（提交前確認），runtime 測試 N/A（本 session 的實際 runtime 測試證據見上方各項與 logs）。無 UART／PCAP 或 DUT firmware（本 repo 為 runtime manager）。
+- **目前運行狀態（19:36）**：我們的 27b/35b 測試容器均已停止；使用者另行啟動的 `dsv41flash` kit containers（`dsv41-1214-exl3-tf`／`dsv41-1214-vision`）在線；舊 0.33 與舊 35b 資產已不存在。
+- **尚未驗證／限制**：>300 s 更長 soak、更多 reps 的 prefill/needle/decode 複驗；needle 僅量 depth 0.5；27b 1M 不適用；node1 single 只做 health/plain 基本驗證；`gb10 status` RDMA/NET 欄位因 0.35 log 格式空白；1M×8 的 8 個滿 1M 併發受 KV 容量（TP2 6.45×、single 2.92×）限制，超出會排隊/preempt。
