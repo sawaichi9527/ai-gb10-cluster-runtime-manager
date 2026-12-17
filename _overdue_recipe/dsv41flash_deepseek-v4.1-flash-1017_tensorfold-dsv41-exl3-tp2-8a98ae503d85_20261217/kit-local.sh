@@ -1,0 +1,13 @@
+WORKER=eye@10.0.101.102
+HF_CACHE=/home/eye/docker-stacks/models/deepseek-v4.1-flash-1017-Abliterated-drowzeys
+HEAD_ENGRAM_DIR=/home/eye/docker-stacks/models/deepseek-v4.1-flash-1017-engram
+WORKER_ENGRAM_DIR=/home/eye/docker-stacks/models/deepseek-v4.1-flash-1017-engram
+ABLIT=1
+PORT=1234
+SERVED_NAME=aeon
+API_KEY=1
+API_KEY_FILE=/home/eye/docker-stacks/config/tf-api-key
+TEMPERATURE=1.0
+TOP_P=1.0
+TOP_K=20
+THINKING=1

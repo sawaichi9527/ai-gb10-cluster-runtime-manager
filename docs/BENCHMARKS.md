@@ -60,7 +60,7 @@ A/B 對決、噪聲底、量測協定與歷史數字。舊版 README 另存於
 | `qwen38fn-nvfp4`（原名 `qwen38flash-tensorfold`） | 2026-10-22 | §7 | `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` |
 | `qwen38fn-ablit`（dealignai 去審查） | 2026-12-09（快檢，未跑 bench harness） | §7b | 本檔 §7b |
 | `mimo26flash` | 2026-10-22（warm 補測） | §8 | `docs/MIMO26FLASH_TP2_2026-10-03.md` |
-| **`dsv41flash` / `dsv41flash-256k8`** | **2026-12-09** | **§13** | 本檔 §13（C1–C8 全掃、200K prefill、快取、DSpark 深度 A/B） |
+| **`dsv41flash` / `dsv41flash-256k8`**（**DeepSeek-V4.1-Flash-1017**；**2026-12-17 退役**） | 2026-12-09 | §13 | 本檔 §13（C1–C8 全掃、200K prefill、快取、DSpark 深度 A/B）；僅供歷史對照 |
 
 ### 1.2 歷史／已退役（保留原始數字，勿當現行引用）
 
@@ -826,7 +826,13 @@ N 次完整 boot（每次 8 格 ×3 次取中位），再對 **boot 取中位**�
 
 ---
 
-## 13. 1017 現行配方：Mia TensorFold Zig + EAQ v1 + ABLIT（2026-12-09）
+## 13. DeepSeek-V4.1-Flash-1017：Mia TensorFold Zig + EAQ v1 + ABLIT（2026-12-09；**2026-12-17 已退役**）
+
+> **RETIRED 2026-12-17**：**DeepSeek-V4.1-Flash-1017** 版本的 `dsv41flash`（1M × 4）與
+> `dsv41flash-256k8`（256K × 8）已退役，僅保留 DeepSeek-V4.1-Flash-1214 的 `dsv41flash-1214`。
+> 設定／`kit-local.sh`／`recipe_README.md` 封存於
+> `_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`；
+> 兩節點 image、1017 EAQ v1 body、Engram、kit、cache 已刪除。以下數據僅為歷史記錄。
 
 取代 §9 的兩條舊 lane（舊配方；數字僅供對照）。設定：Mia recipe `c7f2b851`、
 EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重下）、

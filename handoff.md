@@ -4340,3 +4340,41 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - 還原：image 與 checkpoint 均已不在節點上；需照各 archive `recipe_README.md` 重新
   pull `nightly-20261102`（digest pin 記在封存 conf）與重新下載權重，再把 conf 放回
   `cluster-profiles.d/` 並在 `bin/gb10` 重新登記。
+
+### 追加：退役 DeepSeek-V4.1-Flash-1017 兩條 lane（`dsv41flash` / `dsv41flash-256k8`）
+
+- 使用者決定（2026-12-17 12:59 CST）：**直接退役 DeepSeek-V4.1-Flash-1017 版本的兩條 lane**
+  `dsv41flash`（1M × 4）與 `dsv41flash-256k8`（256K × 8），**僅保留最新的
+  DeepSeek-V4.1-Flash-1214 lane `dsv41flash-1214`**；封存與文件明確標註為
+  **DeepSeek-V4.1-Flash-1017** 版本。比照上一輪，節點資產一併刪除。服務 lane 數 **8 → 6**
+  （剩 `27b`、`35b`、`qwen38fn-nvfp4`、`qwen38fn-ablit`、`mimo26flash`、`dsv41flash-1214`；
+  kit lane 只剩 qwen38fn ×2 + dsv41flash-1214）。
+- Repo 封存：`_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`
+  - `dsv41flash.conf`、`dsv41flash-256k8.conf`（byte-identical，原 `cluster-profiles.d/` 以 `git mv` 移入）
+  - `kit-local.sh`（原 `~/docker-stacks/mia-TensorFold-dsv41flash/scripts/local.sh` 快照：ABLIT=1、
+    TOP_K=20 等；無密鑰）
+  - `recipe_README.md`（標題「DeepSeek-V4.1-Flash-1017 — 退役封存」；pins／歷史量測／刪除清單／還原步驟）
+  - kit lane 無 compose（依設計）；`_overdue_recipe/README.md` inventory + SHA256 已更新
+    （conf SHA256 `8c9edb87…`／`003ffb90…`）。
+- Repo 設定：`bin/gb10` 移除兩個 profile 名（usage／auto-protection／`PROFILES_BY_NAME`／list／
+  case 白名單）；`README.md`（6 條服務 lane、§2.2 表、§2.3 與 §5.8 改为 DeepSeek-V4.1-Flash-1017
+  退役摘要、§3.3／§4.3／§7／§8／§9 History）、`AGENTS.md`（layout、1017 facts 改退役、
+  1214 為唯一 DeepSeek-V4.1 lane、cluster portfolio、profile registry）、
+  `docs/BENCHMARKS.md`（§1.1 標退役、§13 加 RETIRED 標題／banner）、
+  `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md`（註明 1017 同日退役）皆已更新。
+- 節點刪除（12:59 CST；清理前確認無 1017 容器，1214 health 200）：
+  - node0：`docker image rm tensorfold-dsv41:exl3-tp2-8a98ae503d85`（`Untagged` + `Deleted sha256:0a98786e…`）；
+    `rm -rf` `models/deepseek-v4.1-flash-1017-Abliterated-drowzeys`、
+    `models/deepseek-v4.1-flash-1017-engram`、kit `~/docker-stacks/mia-TensorFold-dsv41flash`、
+    `logs/dsv41flash`、`logs/dsv41flash-256k8`、`~/.cache/dsv41-tensorfold`（含 sudo 清 root 殘留）；
+    `/etc/exports` 刪除 1017 export 列並 `exportfs -ra`（保留 1214 export）。
+  - node1：刪除同一 image（`Untagged` + `Deleted sha256:fe2fe9cf…`）、1017 body／Engram、
+    `~/.cache/dsv41-tensorfold`（99G rank cache，sudo 清）；無 kit clone／logs。
+  - 磁碟：node0 `2.3T used / 1.3T avail / 66%` → **`1.7T / 1.9T / 49%`**；node1
+    `2.0T / 1.6T / 56%` → **`1.5T / 2.1T / 43%`**（兩節點各回收約 0.5–0.6T）。
+  - 服務未受影響：清理後 `dsv41flash-1214` health 200、status ready
+    （image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`）；node0 仍留舊 v1.4 image
+    `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`（27G；非本次退役範圍）。
+- 還原：需依 archive `recipe_README.md` 重新 clone Mia 1017 recipe @ `c7f2b851`、重建 image、
+  重新下載 1017 EAQ v1 2.9bpw checkpoint + Engram 47/48、重加 NFS export 並重跑 prepare，
+  再把 conf 放回 `cluster-profiles.d/` 並在 `bin/gb10` 重新登記。

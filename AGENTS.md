@@ -78,13 +78,12 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
 - **Node-local layout (2026-09-20; retired stacks pruned 2026-12-17).** Every runtime's
   node-side artifacts live under `~/docker-stacks/<stack>/`, the stack named after
   the image source: `aeon-vllm-ultimate` (27b/35b), `mia-TensorFold-qwen38fn-nvfp4` /
-  `mia-TensorFold-qwen38fn-ablit`, `tonyd2wild-vllm-mimo26flash`, `mia-TensorFold-dsv41flash` /
-  `mia-TensorFold-dsv41flash-1214`, `comfyui-dgx-spark`. A stack dir holds the materialized
-  compose, `patches/` (SYNC_DIRS staging), etc. **Nothing deploys at the `~/` root.** Lanes
-  that run BOTH cluster and single (27b/35b) suffix the compose `-cluster`/`-single`;
-  cluster-only lanes use `docker-compose.<profile>.yml`. Retired stacks
-  (`eugr-spark-vllm-b12x{,-deepseek,-vision,-tune}`, old `anemll-*`, `mia-vllm-*`) were
-  deleted with their lanes.
+  `mia-TensorFold-qwen38fn-ablit`, `tonyd2wild-vllm-mimo26flash`, `mia-TensorFold-dsv41flash-1214`,
+  `comfyui-dgx-spark`. A stack dir holds the materialized compose, `patches/` (SYNC_DIRS staging),
+  etc. **Nothing deploys at the `~/` root.** Lanes that run BOTH cluster and single (27b/35b)
+  suffix the compose `-cluster`/`-single`; cluster-only lanes use `docker-compose.<profile>.yml`.
+  Retired stacks (`eugr-spark-vllm-b12x{,-deepseek,-vision,-tune}`, old `anemll-*`, `mia-vllm-*`,
+  `mia-TensorFold-dsv41flash`) were deleted with their lanes.
 - **`~/` root is not a scratch area (2026-12-01).** Ad-hoc agent artefacts (bench logs, one-off
   scripts, maintenance tooling) go under **`~/Downloads/gb10-workspace/`**, whose
   `space-rules.md` is the authoritative rulebook for both nodes (`_archive/ bin/ data/ input/
@@ -154,22 +153,22 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   TP2 lane, and these hosts run apparmor+seccomp only (no SELinux) so it is a no-op.
   Do not "fix" that by declaring `SECURITY_OPT=("label=disable")` in profiles — that
   would change every render; keep the tolerance in the verifier.
-- **The two 1017 lanes are SERVING SHAPES of one recipe (decision 2026-12-09).**
-  `dsv41flash` (1M × 4) and `dsv41flash-256k8` (256K × 8) run the SAME Mia TensorFold
-  Zig recipe (`MiaAI-Lab/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks` @ `c7f2b851`), the same
-  EAQ v1 checkpoint, the same abliterated tree (`ABLIT=1`) and the same locally built image
-  (`tensorfold-dsv41:exl3-tp2-8a98ae503d85`). They differ only in `CONTEXT`/`PARALLEL`/
-  `MAX_TOKENS`, which each profile passes as an env prefix on `KIT_START`. They are mutually
-  exclusive like every TP2 lane (both consume both GB10s and bind `:1234`), and switching
-  does NOT re-run prepare (`prepared_state` excludes those knobs) — a switch is ~20-30 s.
-  Both are first class: no "fallback"/primary-secondary field, and the external id stays
-  `aeon`. The earlier `dsv41flash-exl3-vllm` (Mia vLLM kit) and `dsv41flash-tensorfold`
-  (x00byte Python TensorFold 0.6.0) were retired the same day; their confs and restore steps
-  are archived under `_overdue_recipe/` (the vLLM kit had no upstream commits after
-  2026-09-19 and no newer base image; the Python TF engine was superseded by this Zig one).
-- **`dsv41flash-1214` is the 1214 generation lane, added 2026-12-17 alongside the two 1017 lanes**
-  (`dsv41flash` / `dsv41flash-256k8` are intentionally KEPT until the new lane has been stable and
-  the user decides to retire them). It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone
+- **DeepSeek-V4.1-Flash-1017 lanes RETIRED 2026-12-17 (user decision).**
+  The two serving shapes of the DeepSeek-V4.1-Flash-1017 Mia TensorFold Zig recipe
+  (`MiaAI-Lab/DeepSeek-V4.1-Flash-1017-2x-DGX-Sparks` @ `c7f2b851`: `dsv41flash` 1M × 4 and
+  `dsv41flash-256k8` 256K × 8; EAQ v1 2.9bpw + ABLIT; image
+  `tensorfold-dsv41:exl3-tp2-8a98ae503d85`) were retired together; only the 1214 lane
+  `dsv41flash-1214` remains. Confs, `kit-local.sh` and `recipe_README.md` are archived at
+  `_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`.
+  Node assets were deleted on BOTH nodes: the image, `models/deepseek-v4.1-flash-1017-Abliterated-drowzeys`,
+  `models/deepseek-v4.1-flash-1017-engram`, node0 kit `~/docker-stacks/mia-TensorFold-dsv41flash`,
+  `~/.cache/dsv41-tensorfold`, `logs/dsv41flash*`, and the 1017 NFS export line. Restore requires
+  re-cloning the recipe, rebuilding the image, re-downloading the 1017 checkpoint + Engram, and
+  re-registering `dsv41flash`/`dsv41flash-256k8` in `bin/gb10` (steps in the archive README).
+  Earlier 1017 vLLM (`dsv41flash-exl3-vllm`) / Python TF (`dsv41flash-tensorfold`) archives remain
+  in `_overdue_recipe/` (2026-12-09).
+- **`dsv41flash-1214` is the 1214 generation lane, added 2026-12-17 — now the only DeepSeek-V4.1
+  lane** (the two 1017 lanes retired the same day). It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone
   `~/docker-stacks/mia-TensorFold-dsv41flash-1214` pinned at
   `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `e3eaf5b8` (tag `v1.4.2`, 2026-12-17
   upgrade from v1.4 `b8e638da`; patches 0001–0093; TensorFold `83b5b7f1`); image locally built
@@ -272,24 +271,24 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   when the background job dies immediately. Do not "simplify" these away: the kit launcher
   legitimately exits **0** several minutes before `/health`, so liveness must be judged by
   the exit code, never by "is the process still running".
-- **Thinking is ON by default on the 1017 lanes (effort 75) — keep it that way (user decision 2026-10-21).**
+- **Thinking is ON by default on the DeepSeek-V4.1 / qwen38fn TensorFold lanes (user decision 2026-10-21).**
   The downside is budget, not correctness: a small `max_tokens` is consumed entirely by
   reasoning and the response comes back with `finish_reason=length` and **empty `content`**
-  (measured 2/20 at 256 tokens on the retired 1017 TF lane; the new lanes ship
-  `MAX_TOKENS` 262144 / 65536 for exactly this reason). Do not disable thinking on the
+  (measured 2/20 at 256 tokens on the retired 1017 TF lane; `dsv41flash-1214` ships
+  `MAX_TOKENS` 262144 for exactly this reason). Do not disable thinking on the
   service side; clients that need formatted output must allow ≥1024 tokens (or send
   `chat_template_kwargs: {"thinking": false}` themselves). `scripts/bench-1017.py` does the
   latter by default (`--thinking` restores the long path) because a validation run measures
   the format contract, not reasoning.
 - **`aeon` is THE external model id (aligned 2026-10-21).** Clients never need to know which
-  runtime is live: compose lanes default to `SERVED_MODEL=aeon`, and both 1017 profiles declare
+  runtime is live: compose lanes default to `SERVED_MODEL=aeon`, and `dsv41flash-1214` declares
   `SERVED_MODEL="aeon"`. The Mia TF recipe serves `aeon` natively (`SERVED_NAME=aeon` in its
   `scripts/local.sh`), so `/v1/models` advertises it as-is. (The retired vLLM kit needed a
   node-side `SERVED_MODEL_NAME=aeon` fix, and the retired Python TF lane advertised
   `deepseek-flash` because the name was baked into the vendored server — both are gone.)
   Key parsing note: `cluster.env` holds `export VLLM_API_KEY=...` and mentions the same name
   in a comment first, so any parser must skip `#` lines and let the **last** assignment win.
-  The 1017 lanes reuse that key: `~/docker-stacks/config/tf-api-key` (mode 600) holds it for
+  `dsv41flash-1214` reuses that key: `~/docker-stacks/config/tf-api-key` (mode 600) holds it for
   the kit's `API_KEY_FILE`.
 - **Image input is a CLIENT declaration; `aeon` cannot advertise it (established 2026-11-26).**
   vLLM's `/v1/models` has no capability field (only `id/root/max_model_len/permission`), and the
@@ -353,10 +352,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `ensure_tp2_down`, never the exclusive stop loop.
 - **Secrets**: `~/docker-stacks/config/{cluster,standalone}.env`, `~/docker-stacks/*/.env`,
   keys — never commit. `.gitignore` covers `config/cluster.env`, `state/last-runtime`, logs.
-- **DeepSeek cluster lanes.** The three DeepSeek-V4-Flash 0731 vLLM lanes are retired
-  (2026-12-17, see above); the active DeepSeek family is the Mia TensorFold DeepSeek-V4.1-Flash
-  set (`dsv41flash`, `dsv41flash-256k8`, `dsv41flash-1214`), all cluster-only (`LAUNCH_STYLE=kit`).
-  The legacy single-node `runtimes.d/deepseek.conf` placeholder was retired 2026-09-05.
+- **DeepSeek cluster lanes.** The three DeepSeek-V4-Flash 0731 vLLM lanes and the two
+  DeepSeek-V4.1-Flash-1017 lanes are retired (2026-12-17, see above); the only active DeepSeek
+  lane is `dsv41flash-1214` (Mia TensorFold DeepSeek-V4.1-Flash-1214, cluster-only,
+  `LAUNCH_STYLE=kit`). The legacy single-node `runtimes.d/deepseek.conf` placeholder was retired
+  2026-09-05.
 - **Node1 doesn't host the repo.** Only Node0. Node1 needs image + model dirs + sudo docker.
 - **Cold start** for TP2 is ~7-15 min (weight load + FlashInfer autotune + torch.compile);
   `cluster-up`/`gb10 use` waits for `/health` 200 and reports READY.
@@ -551,16 +551,11 @@ cluster-profiles.d/
   27b.conf           # deployed + live-validated (world_size=2, maxlen 262144)
   35b.conf           # deployed + live-validated (world_size=2, maxlen 262144)
   mimo26flash.conf      # MiMo V2.6 Flash MOPD (MXFP4) TP2 + in-checkpoint DFlash
-  dsv41flash.conf       # DeepSeek-V4.1-Flash-1017 EAQ v1 2.9bpw via Mia's TensorFold
-                        # Zig recipe (LAUNCH_STYLE=kit; ABLIT=1; 1M × 4; max_tokens 262144)
-  dsv41flash-256k8.conf # the same recipe/checkpoint/ABLIT, 256K × 8 (max_tokens 65536)
-                        # ^ the two 1017 lanes above differ ONLY in CONTEXT/PARALLEL/
-                        #   MAX_TOKENS passed on KIT_START (see the Fact above); the earlier
-                        #   dsv41flash-exl3-vllm / dsv41flash-tensorfold are archived under
-                        #   _overdue_recipe/ (2026-12-09)
   dsv41flash-1214.conf  # DeepSeek-V4.1-Flash-1214 EXL3 v3 2.9bpw + drowzeys ABLIT graft via
                         # Mia's v1214 TensorFold recipe @ e3eaf5b8 / v1.4.2 (kit; 1M × 4;
-                        # max_tokens 262144; kept alongside the 1017 lanes, added 2026-12-17)
+                        # max_tokens 262144; added 2026-12-17; the only remaining DeepSeek
+                        # V4.1 lane after the DeepSeek-V4.1-Flash-1017 two lanes retired the
+                        # same day — archived under _overdue_recipe/)
   qwen38fn-nvfp4.conf      # Qwen3.8 Flash-Next 125B NVFP4 **stock** (not abliterated) on
                            # MiaAI's TensorFold TP2 recipe (LAUNCH_STYLE=kit; locally built
                            # image tensorfold-qwen38fn:zig-db28187, tf.patches=3dfe4594;

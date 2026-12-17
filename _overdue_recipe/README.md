@@ -78,6 +78,13 @@ tag 的點去掉（`0.1.1` → `011`）；日期 = 退役（封存）日。
 | `deepseek-nvfp4-tune.conf` = `.base` | `2b45111a04173c99f56acc1daa19aa4cccb32ea1ecb9cfea993717854b3a95e4` |
 | `patches/eugr-spark-vllm-b12x/hotfix-dspark-draft-mxfp4.py` | `dba043f9be0dff003a797c95416fb477013a104e50de6dc9ca0fb8fbe9c34817` |
 
+封存檔案 SHA256（2026-12-17 驗證，**DeepSeek-V4.1-Flash-1017** 兩條 lane 退役）：
+
+| 檔案 | sha256 |
+|---|---|
+| `dsv41flash.conf` | `8c9edb87493b9484d2f6b224a50656d79302f66ca2a8cc48410c2e2c8e6e9073` |
+| `dsv41flash-256k8.conf` | `003ffb90d936b2b6b2a9f98ac934cbd078cbd58b24e33ee1deb3908b092fc583` |
+
 **不入庫（by design）：**
 
 - Docker image —— 所有世代的 digest pin 都記在各 conf 的 `IMG_SHA256` /
@@ -91,6 +98,9 @@ tag 的點去掉（`0.1.1` → `011`）；日期 = 退役（封存）日。
   （`deepseek-v4-flash-0731-dspark-ablit`、`deepseek-v4-flash-vision-exp-ablit`、
   `deepseek-v4-flash-0731-nvfp4`，各節點約 477 GB；image `eugr/spark-vllm-b12x:nightly-20261102`
   亦已自兩節點刪除）。還原需重新下載權重／重新 pull image。
+  同樣在 2026-12-17，**DeepSeek-V4.1-Flash-1017** 的 EAQ v1 2.9bpw checkpoint、Engram 47/48、
+  kit clone 與自建 image `tensorfold-dsv41:exl3-tp2-8a98ae503d85` 已自兩節點刪除（僅保留
+  DeepSeek-V4.1-Flash-1214 的 checkpoint／Engram／image）。
 
 ## Loader 安全性
 
@@ -124,3 +134,4 @@ gb10 use <profile>
 | `deepseek_eugr-spark-vllm-b12x-nightly-20261102_20261217/` | `deepseek` | `eugr/spark-vllm-b12x:nightly-20261102` | 2026-12-17 | 0731 fp8 DSpark mainline（k=7、`CUDAGRAPH_CAPTURE=64`）；由 Mia TF DeepSeek-V4.1-Flash lanes 整體取代，節點資產已刪 |
 | `deepseek-vision_eugr-spark-vllm-b12x-nightly-20261102_20261217/` | `deepseek-vision` | 同上 | 2026-12-17 | 0731 Vision-EXP ablit（原生 vision、k=6、capture 56）；同上，節點資產已刪 |
 | `deepseek-nvfp4_eugr-spark-vllm-b12x-nightly-20261102_20261217/` | `deepseek-nvfp4` + `deepseek-nvfp4-tune` | 同上 | 2026-12-17 | 0731 NVFP4（k=5）+ draft-MXFP4 fail-closed hotfix；同上，節點資產已刪 |
+| `dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/` | `dsv41flash` + `dsv41flash-256k8`（**DeepSeek-V4.1-Flash-1017**） | `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（自建） | 2026-12-17 | **DeepSeek-V4.1-Flash-1017**（EAQ v1 2.9bpw + ABLIT；Mia TF Zig @ `c7f2b851`；1M×4／256K×8）整體退役，僅留 1214；image／body／Engram／kit／cache 已刪 |
