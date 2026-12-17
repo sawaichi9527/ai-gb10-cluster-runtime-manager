@@ -20,8 +20,8 @@ compose are kept here).
 ## Why it was retired
 
 User decision **2026-12-17**: retire the DeepSeek-V4-Flash 0731 vLLM family in
-favour of the Mia TensorFold DeepSeek-V4.1-Flash lanes (`dsv41flash` /
-`dsv41flash-256k8` / `dsv41flash-1214`). The 1017/1214 lanes carry vision
+favour of the Mia TensorFold DeepSeek-V4.1-Flash lanes (1214 `dsv41flash`;
+retired 1017 `dsv41flash`/`dsv41flash-256k8`). The 1017/1214 lanes carry vision
 natively via their kit, so this lane's multimodal role is covered. Node assets
 (image, checkpoint, caches/stacks/logs) were deleted from both nodes the same
 day; restore requires re-downloading the checkpoint and re-pulling the image.

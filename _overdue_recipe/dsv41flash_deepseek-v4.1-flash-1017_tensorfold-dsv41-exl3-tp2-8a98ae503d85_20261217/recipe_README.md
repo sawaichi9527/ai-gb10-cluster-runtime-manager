@@ -2,12 +2,16 @@
 
 **狀態：退役。** 依使用者決定（2026-12-17），**DeepSeek-V4.1-Flash-1017** 版本的兩條
 Mia TensorFold Zig lane（1M × 4 的 `dsv41flash` 與 256K × 8 的 `dsv41flash-256k8`）
-一併退役，僅保留最新的 **DeepSeek-V4.1-Flash-1214** lane `dsv41flash-1214`。
+一併退役，僅保留最新的 **DeepSeek-V4.1-Flash-1214** lane `dsv41flash`。
 兩節點上的 image、DeepSeek-V4.1-Flash-1017 body checkpoint、Engram、kit clone、
 NFS export、caches／logs 已於同日刪除；repo 端封存於本目錄。
 
 > **版本標註**：本封存是 **DeepSeek-V4.1-Flash-1017（EAQ v1 2.9bpw）**，不是 1214。
-> 1214（`dsv41flash-1214`）使用不同的 recipe／checkpoint／Engram／image／kit clone，仍為現役。
+> 1214（現役 lane 名稱 `dsv41flash`，原 `dsv41flash-1214`）使用不同的 recipe／checkpoint／
+> Engram／image／kit clone。
+> **注意**：現役 `dsv41flash` 現在指的是 1214；還原本 1017 封存時不可把 `dsv41flash.conf`
+> 直接覆蓋回 `cluster-profiles.d/`（會蓋掉 1214），需改用不同 profile 名（例如
+> `dsv41flash-1017`）並重新登記。
 
 ## Identity（DeepSeek-V4.1-Flash-1017）
 
@@ -16,7 +20,7 @@ NFS export、caches／logs 已於同日刪除；repo 端封存於本目錄。
 | profiles | `dsv41flash`（CONTEXT 1048576 × PARALLEL 4，max_tokens 262144）＋ `dsv41flash-256k8`（CONTEXT 262144 × PARALLEL 8，max_tokens 65536） |
 | model | `Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw` @ `45ee5d0fd106c94a3d77f721e09cbb2f50e5a16b`（210.6 GB，39 shards）＋ drowzeys `keys-DeepSeek-V4.1-Flash-1017-Abliterated` @ `0bdc2036`（`exl3_wo_b_l10_35_mia29.safetensors`，`ABLIT=1`） |
 | Engram | `deepseek-ai/DeepSeek-V4.1-Flash-1017` @ `1bae0e10` shards 47/48 (`models/deepseek-v4.1-flash-1017-engram`, 190G) |
-| recipe / kit | `MiaAI-Lab/DeepSeek-V4.1-Flash-1017-2x-DGX-Sparks` @ `c7f2b851`（flat checkout；TensorFold `fbbc97132cd0` ＋ inputs `59402086381a`；53 engine + 2 inputs patches；Zig 0.17.0）；kit clone `~/docker-stacks/mia-TensorFold-dsv41flash/` |
+| recipe / kit | `MiaAI-Lab/DeepSeek-V4.1-Flash-1017-2x-DGX-Sparks` @ `c7f2b851`（flat checkout；TensorFold `fbbc97132cd0` ＋ inputs `59402086381a`；53 engine + 2 inputs patches；Zig 0.17.0）；kit clone 當時為 `~/docker-stacks/mia-TensorFold-dsv41flash/`（已刪；該路徑現由 1214 kit 使用） |
 | image | `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（node0 本地建置，24.9 GB） |
 | contract | 1M × 4 / 256K × 8 · vision · thinking on · `temperature 1.0`, `top_p 1.0`, `top_k 20`（recipe 值）· `aeon` / `:1234` · API key `tf-api-key` |
 | kit override | 見本目錄 `kit-local.sh`（原 `scripts/local.sh`：ABLIT=1、TOP_K=20、container `dsv41-1017-exl3-tf`、NFS export 等） |
@@ -63,9 +67,11 @@ NFS export、caches／logs 已於同日刪除；repo 端封存於本目錄。
 ## Restore (if ever needed)
 
 ```sh
+# 注意：現役 `dsv41flash` 現在是 DeepSeek-V4.1-Flash-1214；還原 1017 版時請改用不同
+# profile 名稱（例如 dsv41flash-1017），不要直接覆蓋 cluster-profiles.d/dsv41flash.conf。
 # 1. restore confs + re-register names in bin/gb10
 cp _overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/dsv41flash.conf \
-   cluster-profiles.d/dsv41flash.conf
+   cluster-profiles.d/dsv41flash-1017.conf   # 需同步改 PROFILE_ID 並重新登記
 cp _overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/dsv41flash-256k8.conf \
    cluster-profiles.d/dsv41flash-256k8.conf
 # 2. clone Mia recipe @ c7f2b851 -> ~/docker-stacks/mia-TensorFold-dsv41flash

@@ -4227,7 +4227,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - 27b／35b／deepseek 三條與 deepseek-vision 本 session 未重測（未變更）。
 - `v2.6.1` 從未打 tag（已被 v2.7.0 取代）。
 
-## 2026-12-17 — `dsv41flash-1214` 上線（Mia TF v1.4 + EXL3 v3 2.9bpw + drowzeys ABLIT）
+## 2026-12-17 — `dsv41flash` 上線（Mia TF v1.4 + EXL3 v3 2.9bpw + drowzeys ABLIT）
 
 **決策**：新增 1214 lane、舊 1017 兩條（`dsv41flash`／`dsv41flash-256k8`）**暫不移除**、暫不退役；
 等新 lane 觀察一段時間穩定後再另案處理（舊 lane 資產、NFS export、container 名稱全部保留未改）。
@@ -4238,7 +4238,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 | 項目 | 值 |
 |---|---|
-| recipe / kit | `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `b8e638da`（v1.4；patches 0001–0078；TensorFold `83b5b7f1`）；clone `~/docker-stacks/mia-TensorFold-dsv41flash-1214/` |
+| recipe / kit | `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `b8e638da`（v1.4；patches 0001–0078；TensorFold `83b5b7f1`）；clone `~/docker-stacks/mia-TensorFold-dsv41flash/` |
 | base pack | `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`（41 shards、199 GiB，`cal_v3.1`，卡面 KL 0.01014／Top-1 97.13%）→ `…/deepseek-v4.1-flash-1214-Abliterated-drowzeys/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw/` |
 | ablit overlay | `drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo` @ `1a12e48d`（`wo_b_l10_35_1214.safetensors`，52 tensors／26 layers）→ zerozik `…-EXL3-mul1-wo_b-drowzeys-ablit` @ `0a33e2e9`（`exl3_wo_b_l10_35_drowzeys.safetensors`，682,276,176 B，sha256 `7d6d6c06…a520af4a`，104 tensors／L10–35） |
 | graft 後 MODEL_DIR | `…/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit/`（41 shards、199G；`ABLIT_META.json`: n_edited 104, layers 10–35, rewritten_shards 26；stock 保留） |
@@ -4246,7 +4246,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 | image | `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`（node0 本地建置，`docker save \| ssh docker load` 到 node1） |
 | kit local.sh | `CONTAINER_NAME=dsv41-1214-exl3-tf`、`VISION_CONTAINER=dsv41-1214-vision`、`NFS_VOLUME=dsv41-1214-exl3-hf`、`CACHE_ROOT=…/tensorfold-dsv41`、`STATE_DIR=…/state`、`LOG_DIR=…/tensorfold-dsv41/logs`、`WORKER=eye@10.0.101.102`、`PORT=1234`、`SERVED_NAME=aeon`、`API_KEY=1`、`API_KEY_FILE=…/config/tf-api-key`、`MAX_TOKENS=262144`、`REASONING_EFFORT=high`；v1214 config 無 sampling env 旋鈕；`EXPERT_TOPP` 預設 0.85（測試後已還原） |
 | NFS | `/etc/exports` 新增 `…/deepseek-v4.1-flash-1214-Abliterated-drowzeys 10.0.101.102(ro,no_subtree_check)`（舊 1017 export 保留），`exportfs -ra`，server active |
-| repo | `cluster-profiles.d/dsv41flash-1214.conf`＋`bin/gb10` 6 處註冊（commit `5d18dc9`，push origin＋github、node0 pull）；README／AGENTS／BENCHMARKS／新部署 doc 後續 commit |
+| repo | `cluster-profiles.d/dsv41flash.conf`＋`bin/gb10` 6 處註冊（commit `5d18dc9`，push origin＋github、node0 pull）；README／AGENTS／BENCHMARKS／新部署 doc 後續 commit |
 
 ### 執行紀錄
 
@@ -4256,7 +4256,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - graft（舊 image python）：104 tensors、26 shards rewritten、其餘 hardlink。
 - CX7 rsync node0→node1：212,950,868,543 B、9m07s、371 MB/s；node1 41 shards／199G。
 - `prepare.sh`：09:13 起（第一次 Docker build apt 暫時失敗，重跑成功）→ 09:48 完成（prepared 99G、Engram packed、assets 528M、marker）。
-- 首次 `gb10 use dsv41flash-1214` 09:48:52 → READY 09:56:47（~8 分）；暖重啟 10:15:11 → READY 10:20:24（~5m13s；每次仍重讀 199G 權重）。
+- 首次 `gb10 use dsv41flash` 09:48:52 → READY 09:56:47（~8 分）；暖重啟 10:15:11 → READY 10:20:24（~5m13s；每次仍重讀 199G 權重）。
 
 ### 驗收證據（2026-12-17）
 
@@ -4285,7 +4285,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - 11:09 `gb10 stop` → kit `git checkout e3eaf5b8`（tag `v1.4.2`；`scripts/local.sh` 未改）→
   `prepare.sh` 背景重跑（約 38 分；模型／Engram 沿用）→ profile image pin 更新為
   `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（commit `eb477be`，push 兩遠端、node0 pull）→
-  11:47:58 `gb10 use dsv41flash-1214` → 11:55:43 `/health` 200（~7m45s；`loaded in 418.0s`）。
+  11:47:58 `gb10 use dsv41flash` → 11:55:43 `/health` 200（~7m45s；`loaded in 418.0s`）。
 - 新 image 兩節點 id（儲存驅動差異如常）：node0 `sha256:1bff0dfe…`、node1 `sha256:ebef16b8…`。
 - Gate：`gb10 smoke` DONE；kit `tools/smoke.py` OK；`tools/validate.py` text/thinking/tool/tool-result/
   image/long(21,875 tok, 7.4s) PASS、video SKIP、`concurrent == solo` FAIL 4/8（同 #160）。
@@ -4304,14 +4304,14 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   40K 1214 decode 中位 98.5／TTFT 12.920s vs 1017 87.7／16.773s；160K 1214 **88.0**／58.726s vs
   1017 **74.1**／70.095s → 1214 反而快 +12.3 %／+18.8 %（TTFT 快 16–23 %），與 #186 方向相反
   （原因未分離；1017 為 c7f2b851 舊配方、#186 為不同設定／32K·128K）。量測期間曾切到 1017
-  `dsv41flash` 約 6 分鐘，12:21:45 已切回 `dsv41flash-1214` READY 並維持在線。
+  `dsv41flash` 約 6 分鐘，12:21:45 已切回 `dsv41flash` READY 並維持在線。
 
 ### 追加：退役 `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 `deepseek-nvfp4-tune`）
 
 - 使用者決定（2026-12-17 12:37–12:43 CST）：三條 0731 vLLM lane 與其 A/B `deepseek-nvfp4-tune`
   一併退役，且**同時刪除兩節點上的重型資產**（使用者在選項中選擇「一併刪除節點資產」）。
   服務 lane 數 **11 → 8**（剩 `27b`、`35b`、`qwen38fn-nvfp4`、`qwen38fn-ablit`、`mimo26flash`、
-  `dsv41flash`、`dsv41flash-1214`、`dsv41flash-256k8`）；`bin/gb10` 已不再接受退役名稱。
+  `dsv41flash`、`dsv41flash`、`dsv41flash-256k8`）；`bin/gb10` 已不再接受退役名稱。
 - Repo 封存（依 `_overdue_recipe/` 原則）：
   - `_overdue_recipe/deepseek_eugr-spark-vllm-b12x-nightly-20261102_20261217/`
     （`deepseek.conf`、redacted `docker-compose.deepseek.yml`、`recipe_README.md`）
@@ -4335,7 +4335,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
     stack dirs、logs、六個 caches。
   - 磁碟：node0 `2.8T used / 745G avail / 80%` → **`2.3T / 1.3T / 66%`**；node1
     `2.5T / 1.1T / 70%` → **`2.0T / 1.6T / 56%`**（兩節點各回收約 0.5T）。
-  - 服務未受影響：清理後 `dsv41flash-1214` health 200、status ready
+  - 服務未受影響：清理後 `dsv41flash` health 200、status ready
     （image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`）。
 - 還原：image 與 checkpoint 均已不在節點上；需照各 archive `recipe_README.md` 重新
   pull `nightly-20261102`（digest pin 記在封存 conf）與重新下載權重，再把 conf 放回
@@ -4345,10 +4345,10 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 - 使用者決定（2026-12-17 12:59 CST）：**直接退役 DeepSeek-V4.1-Flash-1017 版本的兩條 lane**
   `dsv41flash`（1M × 4）與 `dsv41flash-256k8`（256K × 8），**僅保留最新的
-  DeepSeek-V4.1-Flash-1214 lane `dsv41flash-1214`**；封存與文件明確標註為
+  DeepSeek-V4.1-Flash-1214 lane `dsv41flash`**；封存與文件明確標註為
   **DeepSeek-V4.1-Flash-1017** 版本。比照上一輪，節點資產一併刪除。服務 lane 數 **8 → 6**
-  （剩 `27b`、`35b`、`qwen38fn-nvfp4`、`qwen38fn-ablit`、`mimo26flash`、`dsv41flash-1214`；
-  kit lane 只剩 qwen38fn ×2 + dsv41flash-1214）。
+  （剩 `27b`、`35b`、`qwen38fn-nvfp4`、`qwen38fn-ablit`、`mimo26flash`、`dsv41flash`；
+  kit lane 只剩 qwen38fn ×2 + dsv41flash）。
 - Repo 封存：`_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`
   - `dsv41flash.conf`、`dsv41flash-256k8.conf`（byte-identical，原 `cluster-profiles.d/` 以 `git mv` 移入）
   - `kit-local.sh`（原 `~/docker-stacks/mia-TensorFold-dsv41flash/scripts/local.sh` 快照：ABLIT=1、
@@ -4372,9 +4372,26 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
     `~/.cache/dsv41-tensorfold`（99G rank cache，sudo 清）；無 kit clone／logs。
   - 磁碟：node0 `2.3T used / 1.3T avail / 66%` → **`1.7T / 1.9T / 49%`**；node1
     `2.0T / 1.6T / 56%` → **`1.5T / 2.1T / 43%`**（兩節點各回收約 0.5–0.6T）。
-  - 服務未受影響：清理後 `dsv41flash-1214` health 200、status ready
+  - 服務未受影響：清理後 `dsv41flash` health 200、status ready
     （image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`）；node0 仍留舊 v1.4 image
     `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`（27G；非本次退役範圍）。
 - 還原：需依 archive `recipe_README.md` 重新 clone Mia 1017 recipe @ `c7f2b851`、重建 image、
   重新下載 1017 EAQ v1 2.9bpw checkpoint + Engram 47/48、重加 NFS export 並重跑 prepare，
-  再把 conf 放回 `cluster-profiles.d/` 並在 `bin/gb10` 重新登記。
+  再把 conf 放回 `cluster-profiles.d/` 並在 `bin/gb10` 重新登記（注意現役 `dsv41flash` 已是 1214，
+  還原 1017 需改用不同 profile 名如 `dsv41flash-1017`）。
+
+### 追加：1214 lane 改名 `dsv41flash-1214` → `dsv41flash`（2026-12-17 13:0x CST）
+
+- 使用者手動停止 `dsv41flash-1214`（當時容器 none、health 000）後，要求把該 lane 名稱改為 `dsv41flash`。
+- Repo：`git mv cluster-profiles.d/dsv41flash-1214.conf cluster-profiles.d/dsv41flash.conf`，
+  `PROFILE_ID="dsv41flash"`；`bin/gb10` 全部改為 `dsv41flash`；README／AGENTS／BENCHMARKS／
+  deploy doc／_overdue_recipe 註記同步改名；1017 封存與退役說明仍標註為 **DeepSeek-V4.1-Flash-1017**
+  版本，並加上「現役 `dsv41flash` 為 1214；還原 1017 需另用不同 profile 名」的警告。
+- node0 狀態：kit clone `mia-TensorFold-dsv41flash-1214` → `mia-TensorFold-dsv41flash`；
+  `logs/dsv41flash-1214` → `logs/dsv41flash`；`state/last-cluster-profile` = `dsv41flash`。
+  容器名 `dsv41-1214-exl3-tf`／`dsv41-1214-vision`、NFS export 路徑、model／Engram 目錄、
+  image tag 均未改（只改 profile／lane 名）。
+- 再依使用者要求清除 1214 的舊 v1.4 image：node0 `docker image rm tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`
+  （`Deleted sha256:3e01a1d3…`、27G）與 node1（`Deleted sha256:95e5a280…`、55.2G）；兩節點現只留
+  v1.4.2 現役 image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`。
+- 未自動啟動 lane（維持使用者手動停止的狀態）；`gb10 list` 顯示 6 條，`gb10 use dsv41flash` 可用。

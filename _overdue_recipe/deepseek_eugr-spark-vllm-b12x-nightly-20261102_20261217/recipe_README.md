@@ -22,7 +22,7 @@ composes and patches are kept here).
 User decision **2026-12-17**: retire the old DeepSeek-V4-Flash 0731 vLLM family
 (`deepseek`, `deepseek-vision`, `deepseek-nvfp4` plus the `deepseek-nvfp4-tune`
 A/B lane) in favour of the Mia TensorFold DeepSeek-V4.1-Flash lanes
-(`dsv41flash`, `dsv41flash-256k8`, `dsv41flash-1214`). All node-side assets
+(1214 `dsv41flash`, plus the retired 1017 `dsv41flash`/`dsv41flash-256k8`). All node-side assets
 (image, 3 checkpoints, caches/stacks/logs) were deleted from both nodes the same
 day; restore requires re-downloading the checkpoint and re-pulling the image.
 

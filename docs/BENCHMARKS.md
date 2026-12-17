@@ -829,7 +829,7 @@ N 次完整 boot（每次 8 格 ×3 次取中位），再對 **boot 取中位**�
 ## 13. DeepSeek-V4.1-Flash-1017：Mia TensorFold Zig + EAQ v1 + ABLIT（2026-12-09；**2026-12-17 已退役**）
 
 > **RETIRED 2026-12-17**：**DeepSeek-V4.1-Flash-1017** 版本的 `dsv41flash`（1M × 4）與
-> `dsv41flash-256k8`（256K × 8）已退役，僅保留 DeepSeek-V4.1-Flash-1214 的 `dsv41flash-1214`。
+> `dsv41flash-256k8`（256K × 8）已退役，僅保留 DeepSeek-V4.1-Flash-1214 的 `dsv41flash`。
 > 設定／`kit-local.sh`／`recipe_README.md` 封存於
 > `_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`；
 > 兩節點 image、1017 EAQ v1 body、Engram、kit、cache 已刪除。以下數據僅為歷史記錄。
@@ -951,7 +951,7 @@ EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重
 依據：`~/docker-stacks/mia-TensorFold-dsv41flash/docs/memory-and-safety.md`（KV 為 FP4 壓縮、由 `CONTEXT` 定尺、
 streams 共用；入場 = `prompt + max_tokens + 18`，對齊 2048）。
 
-## 14. `dsv41flash-1214` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17）
+## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17）
 
 Mia v1214 recipe 初始 `b8e638da`（v1.4），2026-12-17 升級至官方 tag **v1.4.2** `e3eaf5b8`
 （patches 0001–0093）、image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（v1.4 舊 image
@@ -1009,7 +1009,7 @@ Mia v1214 recipe 初始 `b8e638da`（v1.4），2026-12-17 升級至官方 tag **
 
 ### 14.4 開機與記憶體
 
-- 首次 `gb10 use dsv41flash-1214`：09:48:52 → READY 09:56:47（~8 分，含初次 prepared 99G 寫入）。
+- 首次 `gb10 use dsv41flash`：09:48:52 → READY 09:56:47（~8 分，含初次 prepared 99G 寫入）。
 - 暖重啟：10:15:11 → READY 10:20:24（~5m13s；每次仍重讀 199G 權重）。
 - `MemAvailable`：node0 ~4.1 GiB、node1 ~6.4 GiB（含 node0 vision sidecar ~1.0GB；guard floor 2.0 GiB）。
 

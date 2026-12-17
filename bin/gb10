@@ -38,7 +38,7 @@ gb10 - DGX Spark GB10 2-node cluster (TP2) helper
 
   gb10 list
   gb10 use <profile>          # 27b (default) | 35b | qwen38fn-nvfp4 | qwen38fn-ablit
-                              #   | mimo26flash | dsv41flash-1214 (1M×4)
+                              #   | mimo26flash | dsv41flash (1M×4)
   gb10 start <profile>        # same as use (cluster profiles are exclusive)
   gb10 stop                   # stop & remove both cluster containers
   gb10 restart [profile]      # down then background up
@@ -54,7 +54,7 @@ Boot is backgrounded by default: `use/start` returns immediately,
 boot continues in the background.  Poll status with `gb10 status`,
 or foreground-wait with `gb10 wait <profile>`.
 
-Auto-protection: `use/start 27b|35b|qwen38fn-nvfp4|qwen38fn-ablit|mimo26flash|dsv41flash-1214` frees node1
+Auto-protection: `use/start 27b|35b|qwen38fn-nvfp4|qwen38fn-ablit|mimo26flash|dsv41flash` frees node1
 of any active single-node runtime (gb10-single free node1) before TP2
 comes up.  Placeholder profiles (PLACEHOLDER=true, not in the boot set)
 short-circuit in gb10 itself: they print "not deployed yet" and never
@@ -64,7 +64,7 @@ Single-node runtimes are managed with the sibling command: gb10-single
 HELP
 }
 
-PROFILES_BY_NAME="27b:35b:qwen38fn-nvfp4:qwen38fn-ablit:mimo26flash:dsv41flash-1214"
+PROFILES_BY_NAME="27b:35b:qwen38fn-nvfp4:qwen38fn-ablit:mimo26flash:dsv41flash"
 
 valid_profile(){
   case ":$PROFILES_BY_NAME:" in
@@ -128,7 +128,7 @@ case "${1:-help}" in
     echo "  qwen38fn-nvfp4  Qwen3.8 Flash-Next 125B NVFP4 stock (TensorFold TP2, 256K)"
     echo "  qwen38fn-ablit  Qwen3.8 Flash-Next 125B NVFP4 abliterated, dealignai (TensorFold TP2, 256K)"
     echo "  mimo26flash     MiMo V2.6 Flash MOPD (vLLM TP2 + DFlash, 256K)"
-    echo "  dsv41flash-1214  DeepSeek-V4.1-Flash-1214 EXL3-v3 2.9bpw (Mia TF + drowzeys ABLIT, 1M × 4)"
+    echo "  dsv41flash  DeepSeek-V4.1-Flash-1214 EXL3-v3 2.9bpw (Mia TF + drowzeys ABLIT, 1M × 4)"
     ;;
   use|start)
     # Preflight: refuse to deploy from a checkout drifted from upstream.
@@ -137,7 +137,7 @@ case "${1:-help}" in
     P="${2:-27b}"
     valid_profile "$P" || die "unknown profile: $P"
     case "$P" in
-      27b|35b|qwen38fn-nvfp4|qwen38fn-ablit|mimo26flash|dsv41flash-1214)
+      27b|35b|qwen38fn-nvfp4|qwen38fn-ablit|mimo26flash|dsv41flash)
         # prevent concurrent boots (any cluster profile shares port 1234 + GPUs)
         if cluster_boot_alive; then
           pid="$(cat "$(ls -t "${STATE}"/boot-cluster.*.pid 2>/dev/null | head -n1)")"
@@ -219,7 +219,7 @@ case "${1:-help}" in
     P="${2:-$(cat "${STATE}/last-cluster-profile" 2>/dev/null || echo 27b)}"
     valid_profile "$P" || die "unknown profile: $P"
     case "$P" in
-      27b|35b|qwen38fn-nvfp4|qwen38fn-ablit|mimo26flash|dsv41flash-1214)
+      27b|35b|qwen38fn-nvfp4|qwen38fn-ablit|mimo26flash|dsv41flash)
         _kill_boot
         down
         # launch background boot (same as use|start, except the teardown just

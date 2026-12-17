@@ -20,8 +20,8 @@ composes and the runtime patch are kept here).
 ## Why it was retired
 
 User decision **2026-12-17**: retire the DeepSeek-V4-Flash 0731 vLLM family in
-favour of the Mia TensorFold DeepSeek-V4.1-Flash lanes (`dsv41flash` /
-`dsv41flash-256k8` / `dsv41flash-1214`). The A/B `-tune` lane is retired with it
+favour of the Mia TensorFold DeepSeek-V4.1-Flash lanes (1214 `dsv41flash`;
+retired 1017 `dsv41flash`/`dsv41flash-256k8`). The A/B `-tune` lane is retired with it
 (it was a byte-copy of `deepseek-nvfp4.conf` for single-knob experiments and
 cannot exist without its production sibling). Node assets (image, checkpoint,
 caches/stacks/logs) were deleted from both nodes the same day; restore requires
