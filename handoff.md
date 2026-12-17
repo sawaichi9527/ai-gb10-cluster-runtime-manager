@@ -4308,7 +4308,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 ### 追加：退役 `deepseek`／`deepseek-vision`／`deepseek-nvfp4`（含 `deepseek-nvfp4-tune`）
 
-- 使用者決定（2026-12-17 12:37 CST）：三條 0731 vLLM lane 與其 A/B `deepseek-nvfp4-tune`
+- 使用者決定（2026-12-17 12:37–12:43 CST）：三條 0731 vLLM lane 與其 A/B `deepseek-nvfp4-tune`
   一併退役，且**同時刪除兩節點上的重型資產**（使用者在選項中選擇「一併刪除節點資產」）。
   服務 lane 數 **11 → 8**（剩 `27b`、`35b`、`qwen38fn-nvfp4`、`qwen38fn-ablit`、`mimo26flash`、
   `dsv41flash`、`dsv41flash-1214`、`dsv41flash-256k8`）；`bin/gb10` 已不再接受退役名稱。

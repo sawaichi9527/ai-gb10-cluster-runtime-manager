@@ -25,7 +25,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | 看現在誰在線／打一發 smoke | `gb10 status` · `gb10 smoke` |
 | 停掉／重啟上次的 lane | `gb10 stop` · `gb10 restart [lane]`（無參數＝`state/last-cluster-profile`） |
 
-**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-17**（新增 `dsv41flash-1214` 並升級官方 v1.4.2）；當時
+**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-17**（新增 `dsv41flash-1214`、升級官方 v1.4.2、退役三條 0731 vLLM lane）；當時
 **`dsv41flash-1214` 在線**（1M × 4、drowzeys ABLIT），舊 1017 的 `dsv41flash`／`dsv41flash-256k8`
 **暫時並存保留、尚未移除**（待新 lane 觀察一段時間後再評估退役）。要看此刻誰在線就
 `gb10 status`，不要相信本文的任何「現役」字樣。「現役」只表示**此刻在線**：
