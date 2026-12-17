@@ -63,7 +63,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
 | `dsv41flash` | Mia TF Zig · `tensorfold-dsv41:exl3-tp2-8a98ae503d85`（自建） | 1017 **EAQ v1** 2.9bpw ＋ Engram 47/48 ＋ **ABLIT** | 1048576 · 4 · vision | C1 **97.3** → C4 **176.9** · 詳 **§5.8** |
-| `dsv41flash-1214` | Mia TF Zig v1.4 · `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **63.8** → C4 **130.6** · 20K prefill **2416** · 詳 **§5.8b** |
+| `dsv41flash-1214` | Mia TF Zig v1.4 · `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **65.7** → C4 **149.0**（4 次中位；C3 138.0）· 20K prefill **2416** · 詳 **§5.8b** |
 | `dsv41flash-256k8` | 同上（同一 image／checkpoint／ABLIT） | 同上，256K 視窗 × 8 | 262144 · 8 · vision | C1 **97.7** → C8 **187.5** · 200K prefill **2414.9** · 詳 **§5.8** |
 
 > A/B 專用（`gb10 list` 另列、**不是服務**）：`deepseek-nvfp4-tune`（單旋鈕實驗 lane，會拆掉現役）。
@@ -134,8 +134,9 @@ Engram 47/48，套 `drowzeys/keys-…-Abliterated` @ `0bdc2036`（**ABLIT=1**）
   自建 image `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`。
 - 契約：1,048,576 × 4（`POOL_TOKENS=1572864`）、`MAX_TOKENS=262144`、vision sidecar
   （`dsv41-1214-vision`，最多 50 圖）、sessions on、`aeon`、`:1234`、`API_KEY=1`（共用 `tf-api-key`）。
-- 實測（2026-12-17，`BENCH_IGNORE_EOS=1`、200 tok、temp 0、seed 0、thinking off）：C1 **63.8**／
-  C2 **111.3**／C4 **130.6** tok/s；cold prefill 20K **2416.1** tok/s；prompt reuse 99 %
+- 實測（2026-12-17，`BENCH_IGNORE_EOS=1`、200 tok、temp 0、seed 0、thinking off，4 次中位）：
+  C1 **65.7**／C2 **109.0**／C3 **138.0**／C4 **149.0** tok/s（單次範圍 C1 61.7–67.6／C2 104.7–112.6／
+  C3 127.8–149.2／C4 130.6–159.7）；cold prefill 20K **2416.1** tok/s；prompt reuse 99 %
   （17,352 tokens cached）；soak C=4×300s：**101 請求、0 error、0 probe mismatch**、109.6 tok/s；
   ablit 開鎖教學照做、benign 17×23=391 正確。詳 **§5.8b**。
 - 已知上游 bug（**不是本機設定**）：upstream issue **#160**（1214 greedy 不精確：DSpark
@@ -534,8 +535,8 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
 - **開機**：第一次 `gb10 use dsv41flash-1214` 09:48:52 → READY 09:56:47（~8 分）；
   暖重啟 10:15:11 → READY 10:20:24（~5 分 13 秒；此 recipe 每次仍重讀 199G 權重，故非 1017 的 ~38 秒）。
   容器 `dsv41-1214-exl3-tf`（兩節點）＋ `dsv41-1214-vision`（node0）。
-- **量測（2026-12-17，`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off）**：
-  C1 **63.8** ／ C2 **111.3** ／ C4 **130.6** tok/s（0 error）；cold prefill 20K **2416.1** tok/s；
+- **量測（2026-12-17，`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off，4 次中位）**：
+  C1 **65.7** ／ C2 **109.0** ／ C3 **138.0** ／ C4 **149.0** tok/s（0 error；範圍見 §2.3）；cold prefill 20K **2416.1** tok/s；
   `prompt_reuse.py 20000` PASS（turn1 17,352 cached = 99%）；`gb10 smoke` DONE；
   kit `tools/smoke.py` 全 PASS；`tools/validate.py`：text/thinking/tool/tool-result/image/long(21,875 tok)
   PASS，video SKIP（無 PyAV）；ablit 開鎖教學照做、benign 17×23=391 正確；
