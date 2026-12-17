@@ -1,6 +1,6 @@
 # Qwen 27B / 35B — aeon-vllm-ultimate 0.35.0 ＆ AEON4 Qwen4-35B-A3B upgrade（2026-12-17 晚）
 
-> 狀態：**已部署並完成各 lane 的結構化驗證**（35b single node0/node1、35b TP2 cluster、27b TP2 cluster、27b single node0/node1）；舊 0.33 資產仍保留（待使用者決定刪除）。
+> 狀態：**已部署並完成各 lane 的結構化驗證與 C1–C8 decode sweep**（35b single node0/node1、35b TP2 cluster、27b TP2 cluster、27b single node0/node1）；舊 0.33 資產仍保留（待使用者決定刪除）。
 >
 > 範圍：`27b` / `35b` 兩種模式（TP2 cluster、single node0/node1）。Image 由 aeon 0.33
 > 兩顆 dated tag 統一升到 **vLLM 0.35.0 slim**；35b 權重由 Qwen3.6-35B-A3B（heretic）
@@ -130,10 +130,40 @@
 
 ### 5.4 未做／限制
 
-- 尚未跑完整 C1–C8 decode sweep／`bench-ctx`／`bench-soak` 對新 0.35 與 AEON4 的正式對照；目前只有 boot／smoke／功能／acceptance／KV／prefix-cache 檢驗。
-- 35b TP2 是官方標示 derived、not yet benchmarked 的配置；本輪驗證 boot、2 rank、功能、acceptance、記憶體；效能曲線與長 context needle 待補。
+- 已跑 C1–C8 decode sweep（§5.5）；尚未跑 `bench-ctx` 245K prefill、`bench-soak`、needle 對新 0.35 與 AEON4 的正式對照。
+- 35b TP2 是官方標示 derived、not yet benchmarked 的配置；本輪驗證 boot、2 rank、功能、acceptance、記憶體；效能曲線（§5.5）與長 context needle 待補。
 - 舊 0.33 images（`2026-11-23-v0.33.0-omni-dflash2`、`2026-11-25-…-ngram-disk`）與舊 35b 模型目錄保留未刪；回滾只需改 conf `IMAGE/IMG_SHA256`、`standalone.env AEON_IMAGE` 與節點 compose 備份。
 - 27b single 在 0.35 上的 single compose 未改；node0 與 node1 都實 boot 過。
+
+### 5.5 C1–C8 decode sweep（2026-12-17 17:05–17:44 CST；與舊 0.33 並列）
+
+協定：`scripts/bench-sweep.sh <lane> 035-<mode>`、`BENCH_IGNORE_EOS=1`、`MAXT=400`、預設取樣、每格
+`REPS=3` 取中位、`PREFILL_RUNS=0`（本輪只量 decode）。新 0.35 四臂皆為 node0 各 1 boot；
+舊 0.33 列取自 `docs/QWEN_27B_35B_AEON_033_UPGRADE_2026-11-26.md`／README §5.1
+（cluster 兩 boot 均值、27b single 1 boot、35b single 兩 boots 均值）。**35b 權重也已換成 Qwen4
+模型族，與舊 Qwen3.6 35B 非同一模型，僅供世代對照。** 每格 `any_errors=0`。
+
+| 臂 | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ | ΔΣ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 27B cluster 舊 0.33 | 39.8 | 69.6 | 98.1 | 117.2 | 119.4 | 134.2 | 151.8 | 151.7 | 881.5 | — |
+| 27B cluster 新 0.35 | **45.7** | 57.0 | 88.2 | 117.4 | 130.9 | 141.3 | 157.7 | **169.3** | **907.5** | **+3.0 %** |
+| 35B cluster 舊 0.33 | 135.4 | 199.8 | 264.4 | 310.8 | 349.7 | 405.2 | 428.2 | 476.2 | 2558.0 | — |
+| 35B cluster 新 0.35 | 94.5 | 164.7 | 197.4 | 275.9 | 302.7 | 341.1 | 384.2 | 417.3 | **2177.8** | **−14.9 %** |
+| 27B single 舊 0.33 | 28.4 | 38.4 | 60.6 | 74.1 | 80.1 | 84.7 | 104.7 | 112.4 | 583.4 | — |
+| 27B single 新 0.35 | 26.2 | 48.7 | 66.2 | 84.9 | 90.0 | 99.6 | 117.2 | 112.9 | **645.7** | **+10.7 %** |
+| 35B single 舊 0.33 | 88.6 | 132.2 | 171.6 | 201.5 | 246.1 | 259.5 | 294.1 | 300.7 | 1694.0 | — |
+| 35B single 新 0.35 | 59.1 | 128.9 | 160.8 | 194.3 | 224.3 | 254.5 | 276.7 | 293.0 | **1591.6** | **−6.0 %** |
+
+- 新 0.35 各格 reps 與 acceptance：
+  - 35B cluster：C1 reps `[57.1, 94.5, 104.2]`、…、C8 `[391.4, 417.3, 429.9]`；acceptance 36.0%（C1）→51.9%（C6）→47.4%（C8）。
+  - 27B cluster：C1 `[23.8, 45.7, 54.3]`、C2 `[54.6, 87.5, 57.0]`、…、C8 `[160.1, 171.6, 169.3]`；acceptance 21.8–32.7%。
+  - 35B single：C1 `[55.9, 79.2, 59.1]`、…、C8 `[292.0, 310.0, 293.0]`；acceptance 38.9–49.3%。
+  - 27B single：C1 `[23.5, 26.2, 28.0]`、…、C8 `[112.9, 125.2, 110.8]`；acceptance 22.8–36.5%。
+- 每個 sweep 的原始 evidence：`~/docker-stacks/logs/35b/bench-sweep-035-{cluster,single}-20261217-*.txt`、
+  `~/docker-stacks/logs/27b/bench-sweep-035-{cluster,single}-20261217-*.txt`。
+- 判讀：27b 升 0.35 後 decode 變化在雜訊內到 +10.7 %（cluster Σ +3.0%、single +10.7%，形狀與舊版一致：C5–C8 較高）。
+  35b 因換成 Qwen4-35B-A3B（1M 原生）且走 1M×8 契約，cluster Σ −14.9%、single Σ −6.0%；C1 等低併發
+  格 run-to-run 變異大（3 reps 中位），可再以更多 reps／warm 複驗。`bench-ctx` 245K prefill 本輪未重測。
 
 ## 6. 回滾
 

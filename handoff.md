@@ -4497,7 +4497,15 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 - 收工：`gb10 stop`＋`gb10-single stop node0/node1 35b/27b`，兩節點無容器、`:1234` health 000；舊 0.33 images／舊 35b 權重未刪。
 - **注意**：1M×8 契約不代表 8 個滿 1M 請求同時駐留（TP2 KV 6.45×、single 2.92×；超出會排隊/preempt）。
-- **未做**：完整 C1–C8／`bench-ctx`／soak／needle（新 0.35＋AEON4 的效能對照尚未量，現有 §2 為 0.33 基線）；
-  `gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 待使用者確認後才清理。
+- **C1–C8 decode sweep（2026-12-17 17:05–17:44 CST，`bench-sweep.sh`、`BENCH_IGNORE_EOS=1`、400 tok、預設取樣、3 reps 中位、`PREFILL_RUNS=0`）**：
+  - 27B cluster 新 0.35：**45.7 / 57.0 / 88.2 / 117.4 / 130.9 / 141.3 / 157.7 / 169.3，Σ 907.5**（舊 0.33 Σ 881.5，+3.0 %）
+  - 35B cluster 新 0.35：**94.5 / 164.7 / 197.4 / 275.9 / 302.7 / 341.1 / 384.2 / 417.3，Σ 2177.8**（舊 0.33 Σ 2558.0，−14.9 %；權重已換 Qwen4 族）
+  - 27B single 新 0.35：**26.2 / 48.7 / 66.2 / 84.9 / 90.0 / 99.6 / 117.2 / 112.9，Σ 645.7**（舊 0.33 Σ 583.4，+10.7 %）
+  - 35B single 新 0.35：**59.1 / 128.9 / 160.8 / 194.3 / 224.3 / 254.5 / 276.7 / 293.0，Σ 1591.6**（舊 0.33 Σ 1694.0，−6.0 %）
+  - 每格 `any_errors=0`；acceptance 中位約 30–52 %（35b cluster）／22–37 %（27b cluster）；C1 等低併發 reps 變異大
+    （35b cluster C1 57.1/94.5/104.2、27b cluster C2 54.6/87.5/57.0）。原始檔 `~/docker-stacks/logs/{27b,35b}/bench-sweep-035-*.txt`。
+  - README §5.1 已與舊 0.33 並列；完整紀錄 `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §5.5／`docs/BENCHMARKS.md` §15.5。
+  - 收工時所有 sweep 容器已停（兩節點無容器）。
+- **未做**：`bench-ctx` 245K/1M prefill、soak、needle；`gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 待使用者確認後才清理。
 - **Rollback**：conf `IMAGE`/`IMG_SHA256` 還原 0.33（TP2 11-23 `71c2b82b…`／single 11-25 `4749bd06…`）、35b `BODY_REL/DRAF_REL` 與參數還原、
   `standalone.env AEON_IMAGE` 改回 11-25 tag、35b single compose 由 `.bak-20261217-v035` 還原即可（舊資產仍在兩節點）。

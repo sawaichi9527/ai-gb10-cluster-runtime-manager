@@ -51,8 +51,8 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 
 | lane | 引擎／image | 權重 | 契約 | 最新實測 |
 |---|---|---|---|---|
-| `27b` | vLLM · `aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`（2026-12-17 升版，模型/參數不變） | 27B NVFP4-mixed ＋ AEON DFlash2 n=7 | 262144 · 8 · prefix cache OFF | 0.35 驗證：TP2 READY **4m46s**／single **5m02s**、smoke/tool/vision PASS、acceptance mean 5.00（57.1 %，TP2）、KV 4.50M tok（17.18×）· 完整 C1–C8 待補；詳 **§5.1** |
-| `35b` | vLLM · 同上 0.35.0 image（2026-12-17 改 AEON4 Qwen4-35B-A3B） | AEON4 **Qwen4-35B-A3B LIBERATED NVFP4** ＋ incoai Qwen4 DFlash2 n=6 | 1048576 · 8 · GMU 0.80 · prefix cache ON | 0.35 驗證：TP2 READY **5m06s**／single **3m**、smoke/tool/vision PASS、acceptance 5.18（69.7 %，TP2）、KV 6.76M tok（6.45×）、prefix hit 48.1 % · 完整 C1–C8 待補；詳 **§5.1** |
+| `27b` | vLLM · `aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`（2026-12-17 升版，模型/參數不變） | 27B NVFP4-mixed ＋ AEON DFlash2 n=7 | 262144 · 8 · prefix cache OFF | 0.35 decode Σ **907.5**（cluster，舊 **881.5**，+3.0%）／**645.7**（single，舊 **583.4**，+10.7%）· C1–C8 詳 **§5.1** |
+| `35b` | vLLM · 同上 0.35.0 image（2026-12-17 改 AEON4 Qwen4-35B-A3B） | AEON4 **Qwen4-35B-A3B LIBERATED NVFP4** ＋ incoai Qwen4 DFlash2 n=6 | 1048576 · 8 · GMU 0.80 · prefix cache ON | 0.35 decode Σ **2177.8**（cluster，舊 **2558.0**，−14.9%）／**1591.6**（single，舊 **1694.0**，−6.0%）· C1–C8 詳 **§5.1** |
 | `qwen38fn-nvfp4` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建） | Qwen3.8 Flash-Next 125B NVFP4 **stock**（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
 | `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
@@ -274,7 +274,7 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
 **契約** 27b **262144 · 8 · GMU 0.85 · prefix cache OFF**；35b **1048576 · 8 · GMU 0.80 · prefix cache ON**
 （模型 `max_position_embeddings=1048576` 原生支援 1M、無 YaRN；官方 measured 為 65536×64，1M×8 屬 operator 擴充）
 
-**2026-12-17 0.35.0 驗證（功能/結構 gate；完整 C1–C8 尚未跑）**
+**2026-12-17 0.35.0 驗證（功能/結構 gate）**
 
 | 項目 | 27b（模型/參數不變） | 35b（NEW AEON4 Qwen4-35B-A3B） |
 |---|---|---|
@@ -288,7 +288,26 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
 | Prefix caching | **OFF**（同 prompt 37.84→36.97 s，未命中） | **ON**：long prompt 7.68→0.318 s（cluster 9.09→0.351 s），log hit **48.1 %** |
 | 錯誤 | node0/node1 log ERROR/Traceback 0 | node0/node1 log ERROR/Traceback 0 |
 
-> **0.33 世代歷史基線（2026-11-26～28；供對照，新 0.35 尚未重跑）**
+**C1–C8 decode 並列：舊 0.33 vs 新 0.35**（`bench-sweep.sh`、`BENCH_IGNORE_EOS=1`、400 tok、預設取樣、每格 3 reps 中位；新 0.35 = node0 各 1 boot；舊 cluster = 2-boot 均值、舊 27b single = 1 boot、舊 35b single = 2-boot 均值；245K prefill 本輪未重測）
+
+| 臂 | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ | Σ Δ vs 舊 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 27B cluster **舊 0.33** | 39.8 | 69.6 | 98.1 | 117.2 | 119.4 | 134.2 | 151.8 | 151.7 | 881.5 | — |
+| 27B cluster **新 0.35** | **45.7** | 57.0 | 88.2 | 117.4 | 130.9 | 141.3 | 157.7 | **169.3** | **907.5** | **+3.0 %** |
+| 35B cluster **舊 0.33** | 135.4 | 199.8 | 264.4 | 310.8 | 349.7 | 405.2 | 428.2 | 476.2 | 2558.0 | — |
+| 35B cluster **新 0.35** | 94.5 | 164.7 | 197.4 | 275.9 | 302.7 | 341.1 | 384.2 | 417.3 | **2177.8** | **−14.9 %** |
+| 27B single **舊 0.33** | 28.4 | 38.4 | 60.6 | 74.1 | 80.1 | 84.7 | 104.7 | 112.4 | 583.4 | — |
+| 27B single **新 0.35** | 26.2 | 48.7 | 66.2 | 84.9 | 90.0 | 99.6 | 117.2 | 112.9 | **645.7** | **+10.7 %** |
+| 35B single **舊 0.33** | 88.6 | 132.2 | 171.6 | 201.5 | 246.1 | 259.5 | 294.1 | 300.7 | 1694.0 | — |
+| 35B single **新 0.35** | 59.1 | 128.9 | 160.8 | 194.3 | 224.3 | 254.5 | 276.7 | 293.0 | **1591.6** | **−6.0 %** |
+
+> 新 0.35 每格 `any_errors=0`、`reps` 全在各自的 sweep log（`~/docker-stacks/logs/{27b,35b}/bench-sweep-035-*.txt`）；
+> acceptance 中位範圍約 30–52 %（35b cluster）／22–37 %（27b cluster），細節見 `docs/BENCHMARKS.md` §15.5。
+> C1 等低併發 run-to-run 變異大（如 35b cluster C1 reps 57.1/94.5/104.2、27b cluster C2 54.6/87.5/57.0），
+> 結論以 **Σ** 與趨勢為主；35b 換了整個 Qwen4 模型族（1M 原生），與舊 0.33 的 35B Qwen3.6 不是同一權重，
+> 並列僅供世代對照，不是同模型 A/B。
+
+> **0.33 世代歷史基線（2026-11-26～28；已列於上方對照表）**
 
 | 2026-11-26 全掃（`BENCH_IGNORE_EOS=1`、400 tok、warm、每格 3 reps 中位） | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ |
 |---|---|---|---|---|---|---|---|---|---|
@@ -304,7 +323,9 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
   契約改 **1M × 8 / GMU 0.80 / prefix caching ON**，完整採用官方 0.35 Qwen4 flags（`--block-size 2304`、
   `flashinfer_cutlass`、`--engram-config {"disk_offload":true}` 搭 `AEON_PLE_FILE_DIR=`、`qwen4` parsers、
   `--override-generation-config {"repetition_penalty":1.0}`、`--async-scheduling`、FP8 draft/target lm heads）。
-  四種 lane 冷啟/功能/工具/影像/thinking/acceptance 驗證通過（見上表）；**舊 0.33 images 與舊 35b 權重保留**。
+  四種 lane 冷啟/功能/工具/影像/thinking/acceptance 驗證通過（見上表）；C1–C8 decode（3 reps 中位）
+  亦已量：cluster Σ 907.5（27b，舊 881.5，+3.0%）／2177.8（35b，舊 2558.0，−14.9%）；
+  single Σ 645.7（27b，舊 583.4，+10.7%）／1591.6（35b，舊 1694.0，−6.0%）；**舊 0.33 images 與舊 35b 權重保留**。
   詳細記錄：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`。
 - **27B 已遷入 0.33（2026-11-27，operator decision）**（0.33 歷史）：TP2 Σ **−9.9 %**（881.5 vs 978.3，
   同 drafter、各兩 boot），形狀是 **C1–C4 持平或 +4~5 %、C5–C8 −13~−17 %**，而 245K prefill
