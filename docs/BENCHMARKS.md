@@ -1116,7 +1116,8 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
 
 收工時（16:51 後）所有 TP2/single 容器已停；兩節點無容器、`:1234` health 000。舊 0.33 images
 （11-23 / 11-25）與舊 35b 權重（`qwen3.6-35b-a3b-heretic-nvfp4`、`qwen3.6-35b-a3b-dflash`）
-仍保留，未刪除。Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
+原保留供 rollback，**已於 2026-12-17 晚依使用者指示從兩節點移除**（回滾需重新 pull／下載）。
+Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
 
 ### 15.2 35b（AEON4 Qwen4-35B-A3B LIBERATED NVFP4；1M×8、GMU 0.80、prefix cache ON）
 

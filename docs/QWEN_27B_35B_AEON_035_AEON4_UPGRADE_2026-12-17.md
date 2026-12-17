@@ -1,6 +1,6 @@
 # Qwen 27B / 35B — aeon-vllm-ultimate 0.35.0 ＆ AEON4 Qwen4-35B-A3B upgrade（2026-12-17 晚）
 
-> 狀態：**已部署並完成各 lane 的結構化驗證、C1–C8 decode sweep、245K/1M prefill、needle、soak**（35b single node0/node1、35b TP2 cluster、27b TP2 cluster、27b single node0/node1）；舊 0.33 資產仍保留（待使用者決定刪除）。
+> 狀態：**已部署並完成各 lane 的結構化驗證、C1–C8 decode sweep、245K/1M prefill、needle、soak**（35b single node0/node1、35b TP2 cluster、27b TP2 cluster、27b single node0/node1）；舊 0.33 images 與舊 35b 權重已於 2026-12-17 晚依使用者指示移除。
 >
 > 範圍：`27b` / `35b` 兩種模式（TP2 cluster、single node0/node1）。Image 由 aeon 0.33
 > 兩顆 dated tag 統一升到 **vLLM 0.35.0 slim**；35b 權重由 Qwen3.6-35B-A3B（heretic）
@@ -47,7 +47,7 @@
 3. **Prefix caching**：35b **ON**（官方 recipe）；27b **維持 OFF**（依既有 ADR／operator decision，待未來 qwen4-27b 再評估）。
 4. **27b**：模型與全部運維參數不變（262144 · 8 · GMU 0.85、TRITON_ATTN、fp8 KV、qwen3 parsers、TP2 fixed n=7 probabilistic / single K9+lattice）。
 5. **35b TP2 採官方 derived 配方先實作並驗證**；若 boot／acceptance 失敗則停用並回報。
-6. **舊資產先保留**：舊 0.33 images（11-23 / 11-25）與舊 35b 權重（`qwen3.6-35b-a3b-heretic-nvfp4`、`qwen3.6-35b-a3b-dflash`）尚未刪除；等使用者確認後才清理。
+6. **舊資產先保留、後續移除**：舊 0.33 images（11-23 / 11-25）與舊 35b 權重（`qwen3.6-35b-a3b-heretic-nvfp4`、`qwen3.6-35b-a3b-dflash`）先保留至驗證完成，**已於 2026-12-17 晚依使用者指示從兩節點移除**（見 §5.7）。
 7. 官方 0.35 頁面沒有現行 Qwen3.8-27B recipe（舊 recipe 已從頁面移除，標「not measured on 0.35」），因此 27b 只換 image 並做相容性驗證，不順手改參數。
 8. 官方配方**沒有** max output tokens 設定：`--max-model-len` 是 context、`--max-num-batched-tokens` 是 prefill 批次預算；
    模型 `generation_config.json` 只有取樣參數，無 `max_new_tokens`；輸出長度由 client 的 `max_tokens` 控制（官方 smoke 用 16）。
@@ -132,7 +132,7 @@
 
 - 已跑 C1–C8 decode sweep（§5.5）＋ 245K/1M prefill、245K/1M needle @50%、C=4×300s soak（§5.6）；尚未跑更長 soak（>300 s）與更多 reps 的複驗。
 - 35b TP2 是官方標示 derived、not yet benchmarked 的配置；本輪驗證 boot、2 rank、功能、acceptance、記憶體、prefill/needle/soak（§5.5–§5.6）；更多 reps 複驗待補。
-- 舊 0.33 images（`2026-11-23-v0.33.0-omni-dflash2`、`2026-11-25-…-ngram-disk`）與舊 35b 模型目錄保留未刪；回滾只需改 conf `IMAGE/IMG_SHA256`、`standalone.env AEON_IMAGE` 與節點 compose 備份。
+- 舊 0.33 images（`2026-11-23-v0.33.0-omni-dflash2`、`2026-11-25-…-ngram-disk`）與舊 35b 模型目錄於 2026-12-17 晚依使用者指示移除；現存僅 0.35.0 image、`aeon4-35b-a3b-liberated-nvfp4`、`qwen4-35b-a3b-dflash2` 與舊 `docker-compose-35b-single.yml.bak-20261217-v035` 備份。
 - 27b single 在 0.35 上的 single compose 未改；node0 與 node1 都實 boot 過。
 
 ### 5.5 C1–C8 decode sweep（2026-12-17 17:05–17:44 CST；與舊 0.33 並列）
@@ -187,8 +187,24 @@
 - 證據：`~/docker-stacks/logs/{27b,35b}/extras-035-{cluster,single}-*.log`、`prefill-035-*.log`、`needle-035-*.jsonl`、`soak-035-*.jsonl`。
 - 新增通用工具 `scripts/bench-needle.py`（commit `a14b46b`）；四臂結束後容器均已停止。
 
+### 5.7 舊 0.33 資產移除（2026-12-17 晚，依使用者指示）
+
+- 兩節點 `docker image rm`：
+  - `ghcr.io/aeon-7/aeon-vllm-ultimate:2026-11-23-v0.33.0-omni-dflash2`
+  - `ghcr.io/aeon-7/aeon-vllm-ultimate:2026-11-25-v0.33.0-omni-dflash2-ngram-disk`
+  - node0 刪除 21 個 layer blob；node1 Untagged + Deleted `sha256:71c2b82b…` 與 `sha256:4749bd06…`
+- 兩節點 `rm -rf`：
+  - `~/docker-stacks/models/qwen3.6-35b-a3b-heretic-nvfp4`（22G）
+  - `~/docker-stacks/models/qwen3.6-35b-a3b-dflash`（905M）
+- 清理後兩節點 image list 只剩 0.35.0；models 目錄不再有 `qwen3.6-35b-*`；兩節點無容器。
+  磁碟：node0 `1.8T used / 1.8T avail / 51%` → `1.8T / 1.8T / 50%`（avail 1.8T 四捨五入不變）；
+  node1 `1.6T / 2.0T / 45%` → `1.5T / 2.0T / 43%`。
+- 保留：`docker-compose-35b-single.yml.bak-20261217-v035`（compose 備份檔，非權重）。
+
 ## 6. 回滾
 
 1. Repo：`git revert` 本次升級 commit（或把 `cluster-profiles.d/{27b,35b}.conf` 的 `IMAGE`/`IMG_SHA256` 改回 0.33：TP2 11-23 `sha256:71c2b82b…`、single 11-25 `sha256:4749bd06…`；35b 的 `BODY_REL/DRAF_REL` 改回 `qwen3.6-35b-a3b-heretic-nvfp4`/`qwen3.6-35b-a3b-dflash`、MAXLEN 262144、GMU 0.80 等）。
 2. 節點：`standalone.env` `AEON_IMAGE` 改回 `2026-11-25-v0.33.0-omni-dflash2-ngram-disk`；`docker-compose-35b-single.yml` 由 `.bak-20261217-v035` 還原（兩節點）；`docker-compose-27b-single.yml` 不變。
-3. 舊 0.33 images 與 old 35b 權重目前仍在兩節點；若日後刪除，回滾需重新下載權重與 pull image。
+3. 舊 0.33 images 與 old 35b 權重已於 2026-12-17 晚從兩節點刪除；回滾需重新 pull 兩顆 0.33 image
+   （digest `71c2b82b…`／`4749bd06…`）並重新下載 old 35b 權重（`AEON-7/Qwen3.6-35B-A3B-heretic-NVFP4` @ `a4837491…`、
+   `AEON-7/AEON-DFlash-Qwen3.6-35B-A3B` @ `7f5324ae…`）。

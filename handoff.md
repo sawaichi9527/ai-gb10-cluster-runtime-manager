@@ -4465,8 +4465,10 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   `--async-scheduling`、DFlash2 depth schedule n=6 fp8、FP8 draft/target lm-head env）。官方 measured 為 65536×64；TP2 屬官方標「derived, not yet validated」，
   使用者同意先實作驗證。
 - 官方配方**沒有** server-side max output tokens：輸出長度由 client `max_tokens` 控制；`--max-num-batched-tokens` 只是 prefill 批次預算。
-- 舊資產依使用者同意**先保留**：舊 0.33 images（`2026-11-23…` TP2／`2026-11-25-…ngram-disk` single）與舊 35b 目錄
-  `qwen3.6-35b-a3b-heretic-nvfp4`／`qwen3.6-35b-a3b-dflash` 未刪；節點側 35b single compose 備份 `.bak-20261217-v035`。
+- 舊資產先保留至驗證完成，**後於同日晚間依使用者指示從兩節點移除**：舊 0.33 images（`2026-11-23…` TP2／`2026-11-25-…ngram-disk` single）
+  與舊 35b 目錄 `qwen3.6-35b-a3b-heretic-nvfp4`（22G）／`qwen3.6-35b-a3b-dflash`（905M）已 `docker image rm`／`rm -rf`；
+  兩節點 image list 只剩 0.35.0、models 目錄不再有 `qwen3.6-35b-*`；保留節點側 35b single compose 備份 `.bak-20261217-v035`（非權重）。
+  磁碟：node0 `51% → 50%`（avail 1.8T）、node1 `45% → 43%`（avail 2.0T）。回滾需重新 pull 0.33 images 與重下載 old 35b 權重。
 
 ### 實作
 
@@ -4495,7 +4497,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 | 27b single node0 | 16:39:29 → 16:44:31 | **5m02s** | health 200、models `aeon` max 262144、plain/math/thinking/tool PASS；prefix cache OFF 驗證 long 37.84→36.97 s；KV 1,668,672（6.37×）；acceptance 樣本 6.83／64.8%；available 15 GiB；ERROR 0 |
 | 27b single node1 | 16:46:18 → 16:51:20 | **5m02s** | health 200、models `aeon`、plain `AEON4 online` 0.247 s；KV 1,660,688（6.34×）；available 18 GiB；ERROR 0 |
 
-- 收工：`gb10 stop`＋`gb10-single stop node0/node1 35b/27b`，兩節點無容器、`:1234` health 000；舊 0.33 images／舊 35b 權重未刪。
+- 收工：`gb10 stop`＋`gb10-single stop node0/node1 35b/27b`，兩節點無容器、`:1234` health 000；舊 0.33 images／舊 35b 權重先保留、晚間已依指示移除（見上）。
 - **注意**：1M×8 契約不代表 8 個滿 1M 請求同時駐留（TP2 KV 6.45×、single 2.92×；超出會排隊/preempt）。
 - **C1–C8 decode sweep（2026-12-17 17:05–17:44 CST，`bench-sweep.sh`、`BENCH_IGNORE_EOS=1`、400 tok、預設取樣、3 reps 中位、`PREFILL_RUNS=0`）**：
   - 27B cluster 新 0.35：**45.7 / 57.0 / 88.2 / 117.4 / 130.9 / 141.3 / 157.7 / 169.3，Σ 907.5**（舊 0.33 Σ 881.5，+3.0 %）
@@ -4520,6 +4522,6 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
     35b single 207 req／truncated 17／192.0 tok/s／p50 4.66 s、p95 12.26 s。
   - 新增 `scripts/bench-needle.py`（commit `a14b46b`）；證據 `~/docker-stacks/logs/{27b,35b}/extras-035-*.log`、`prefill-035-*.log`、`needle-035-*.jsonl`、`soak-035-*.{log,jsonl}`。
   - 四臂測試完畢後容器皆已停止（兩節點無容器、`:1234` health 000）。
-- **未做**：>300 s 更長 soak、更多 reps 複驗；`gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 待使用者確認後才清理。
+- **未做**：>300 s 更長 soak、更多 reps 複驗；`gb10 status` RDMA/NET 欄位空白（0.35 log 格式）。27b single 在 0.35 的 compose 未改、node0/node1 均實 boot。舊 0.33 image／weights 已於 2026-12-17 晚依指示從兩節點移除。
 - **Rollback**：conf `IMAGE`/`IMG_SHA256` 還原 0.33（TP2 11-23 `71c2b82b…`／single 11-25 `4749bd06…`）、35b `BODY_REL/DRAF_REL` 與參數還原、
-  `standalone.env AEON_IMAGE` 改回 11-25 tag、35b single compose 由 `.bak-20261217-v035` 還原即可（舊資產仍在兩節點）。
+  `standalone.env AEON_IMAGE` 改回 11-25 tag、35b single compose 由 `.bak-20261217-v035` 還原；舊 0.33 images 與 old 35b 權重已移除，回滾前需重新 pull／下載（`71c2b82b…`／`4749bd06…`；HF `a4837491…`／`7f5324ae…`）。

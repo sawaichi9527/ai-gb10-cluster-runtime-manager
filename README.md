@@ -270,7 +270,7 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
 35B：**`aeon4-35b-a3b-liberated-nvfp4`**（AEON4 Qwen4-35B-A3B LIBERATED NVFP4 @ `143463c…`，含 41 GB n-gram/PLE 表）
 ＋ **`qwen4-35b-a3b-dflash2`**（incoai Qwen4-35B-A3B-DFlash2 @ `c5a9152…`；n=6 depth schedule、fp8 draft）
 **Image** 兩條 lane × 兩種模式統一為 **`…:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`**
-（index digest `sha256:b6fefb13…`；舊 0.33 兩顆 dated tag 保留作 rollback）
+（index digest `sha256:b6fefb13…`；舊 0.33 兩顆 dated images 與舊 35b 權重已於 2026-12-17 晚依使用者指示移除，回滾需重新 pull／下載）
 **契約** 27b **262144 · 8 · GMU 0.85 · prefix cache OFF**；35b **1048576 · 8 · GMU 0.80 · prefix cache ON**
 （模型 `max_position_embeddings=1048576` 原生支援 1M、無 YaRN；官方 measured 為 65536×64，1M×8 屬 operator 擴充）
 
@@ -345,7 +345,7 @@ compose 檔無法表達。`cluster-down` 會等（≤90 s）容器真的消失�
   `--override-generation-config {"repetition_penalty":1.0}`、`--async-scheduling`、FP8 draft/target lm heads）。
   四種 lane 冷啟/功能/工具/影像/thinking/acceptance 驗證通過（見上表）；C1–C8 decode（3 reps 中位）
   亦已量：cluster Σ 907.5（27b，舊 881.5，+3.0%）／2177.8（35b，舊 2558.0，−14.9%）；
-  single Σ 645.7（27b，舊 583.4，+10.7%）／1591.6（35b，舊 1694.0，−6.0%）；**舊 0.33 images 與舊 35b 權重保留**。
+  single Σ 645.7（27b，舊 583.4，+10.7%）／1591.6（35b，舊 1694.0，−6.0%）；**舊 0.33 images 與舊 35b 權重已於 2026-12-17 晚依使用者指示移除**（回滾需重新 pull／下載）。
   詳細記錄：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`。
 - **27B 已遷入 0.33（2026-11-27，operator decision）**（0.33 歷史）：TP2 Σ **−9.9 %**（881.5 vs 978.3，
   同 drafter、各兩 boot），形狀是 **C1–C4 持平或 +4~5 %、C5–C8 −13~−17 %**，而 245K prefill

@@ -54,13 +54,18 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     changed. **The vendor's 27B TP=2 "seat" (1M ctx + YaRN, 16 seqs, util 0.70) remains
     deliberately NOT adopted** (2026-11-27 operator decision) — do not "align to the card"
     as a drive-by change.
-  - **Old 0.33 assets are intentionally retained for rollback** as of 2026-12-17: images
-    `2026-11-23-v0.33.0-omni-dflash2` (TP2) and `2026-11-25-…-ngram-disk` (single) on
-    both nodes, old 35b dirs `qwen3.6-35b-a3b-heretic-nvfp4` / `qwen3.6-35b-a3b-dflash`,
-    and node-side `docker-compose-35b-single.yml.bak-20261217-v035`. Do not delete without
-    operator approval. Rollback = restore `IMAGE`/`IMG_SHA256` in confs (0.33 pins
-    `71c2b82b…` / `4749bd06…`), `standalone.env` `AEON_IMAGE` on both nodes, and the 35b
-    single compose backup; 27b single compose is unchanged.
+  - **Old 0.33 assets were DELETED on both nodes on 2026-12-17 (late) by user decision**:
+    images `2026-11-23-v0.33.0-omni-dflash2` (node0 tag `2893164a…` / node1 `71c2b82b…`) and
+    `2026-11-25-…-ngram-disk` (node0 `2e8751e4…` / node1 `4749bd06…`), plus old 35b model dirs
+    `qwen3.6-35b-a3b-heretic-nvfp4` (22G) / `qwen3.6-35b-a3b-dflash` (905M) are GONE from
+    both nodes. Only the 0.35.0 image and `aeon4-35b-a3b-liberated-nvfp4` +
+    `qwen4-35b-a3b-dflash2` remain. Rollback to 0.33 now requires re-pulling those
+    images on both nodes (`71c2b82b…` / `4749bd06…`) and re-downloading the old 35b weights
+    from `AEON-7/Qwen3.6-35B-A3B-heretic-NVFP4` @ `a4837491…` and
+    `AEON-7/AEON-DFlash-Qwen3.6-35B-A3B` @ `7f5324ae…`, then restoring `IMAGE`/`IMG_SHA256`,
+    `BODY_REL`/`DRAF_REL`, `standalone.env AEON_IMAGE`, and node-side
+    `docker-compose-35b-single.yml.bak-20261217-v035` (backup file itself is still present);
+    27b single compose is unchanged.
   - **Both single composes read plain `${AEON_IMAGE}`** and must stay byte-identical on
     node0/node1; `docker-compose-35b-single.yml` sha256 `fb839408…` and
     `docker-compose-27b-single.yml` sha256 `eea955b6…` as of 2026-12-17.
