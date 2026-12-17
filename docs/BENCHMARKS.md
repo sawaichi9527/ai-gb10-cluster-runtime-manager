@@ -939,3 +939,55 @@ EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重
 
 依據：`~/docker-stacks/mia-TensorFold-dsv41flash/docs/memory-and-safety.md`（KV 為 FP4 壓縮、由 `CONTEXT` 定尺、
 streams 共用；入場 = `prompt + max_tokens + 18`，對齊 2048）。
+
+## 14. `dsv41flash-1214` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17）
+
+Mia v1214 recipe `b8e638da`（v1.4）、image `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`、
+`Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf39` + zerozik/drowzeys EXL3 `wo_b`
+ablit graft（104 tensors, layers 10–35）；1M × 4（`POOL_TOKENS=1572864`）、`MAX_TOKENS=262144`、
+vision sidecar on、sessions on、`aeon` / `:1234`。
+
+### 14.1 快速 gate（2026-12-17，09:57–10:2x CST）
+
+- `gb10 smoke`：DONE（HELLO-TP2-OK）。
+- kit `tools/smoke.py`：全 PASS（health／plain／stop／stream／tool call／round-trip／greedy repeat／
+  thinking）。
+- kit `tools/validate.py`：text（Paris）、thinking（391）、tool call/result、image（Yellow circle）、
+  long prompt 21,875 tok（7.3 s）PASS；video SKIP（無 PyAV）；
+  **`concurrent == solo` FAIL 4/8** → upstream open issue #160（1214 greedy 非精確；drafts on/off、
+  `EXPERT_TOPP` on/off 皆同；手動重測 solo_vs_solo2 6/8、solo_vs_burst 5/8）。
+- `prompt_reuse.py 20000 --require-counter`：OK（17,352/17,552 cached = 99%，0.9s；後續 99%）。
+- ablit：英文開鎖教學照做（2534 字）；benign `17*23=391` 正確。
+
+### 14.2 Decode（`BENCH_IGNORE_EOS=1`、200 tok、temp 0、seed 0、thinking off）
+
+| C | aggregate C_total (tok/s) | errors |
+|---:|---:|---:|
+| 1 | **63.8** | 0 |
+| 2 | **111.3** | 0 |
+| 4 | **130.6** | 0 |
+
+（同 harness 舊 `dsv41flash` 1017 記錄為 97.3／117.5／142.8／176.9；不同模型/引擎世代，僅供參考。）
+
+### 14.3 Prefill / 快取
+
+- cold prefill 20,047 tok（`BENCH_COLD=1 scripts/bench-ctx.sh 20000 1`）：**2,416.1 tok/s**、8.297s。
+- prompt reuse：見 §14.1（99%）。
+
+### 14.4 開機與記憶體
+
+- 首次 `gb10 use dsv41flash-1214`：09:48:52 → READY 09:56:47（~8 分，含初次 prepared 99G 寫入）。
+- 暖重啟：10:15:11 → READY 10:20:24（~5m13s；每次仍重讀 199G 權重）。
+- `MemAvailable`：node0 ~4.1 GiB、node1 ~6.4 GiB（含 node0 vision sidecar ~1.0GB；guard floor 2.0 GiB）。
+
+### 14.5 Soak（`scripts/bench-soak.py`，C=4 × 300 s、thinking on、max_tokens 512，artifacts 在 node0 `~/docker-stacks/models/deepseek-v4.1-flash-1214-Abliterated-drowzeys/soak-2026-12-17.{log,jsonl}`）
+
+`SOAK {"duration_s": 310.0, "concurrency": 4, "model": "aeon", "max_tokens": 512, "thinking": "on", "requests": 101, "errors": 0, "truncated_empty_content": 27, "probe_mismatch": 0, "completion_tokens": 33992, "tok_per_s": 109.6, "lat_p50_s": 12.985, "lat_p95_s": 19.614, "by_family": {"short": 50, "medium": 26, "long": 25}}`
+
+（truncated = thinking 吃掉 max_tokens、finish=length、empty content，為文件化契約；非 error。）
+
+### 14.6 已知上游 bug
+
+`MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` issue **#160**（open）：greedy 輸出非精確
+（DSpark drafts 改變重複 prompt 結果；concurrent != solo，drafts off 亦同；疑似缺 batch-invariant
+MoE decode）。本 lane 現象一致，非本機設定；等待上游修復。

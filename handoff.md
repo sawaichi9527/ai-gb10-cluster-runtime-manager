@@ -4226,3 +4226,54 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - `docker builder prune` 未執行（使用者裁定保留 node1 79.9 GB build cache）；`models/` 300 GB 差異僅註記（§7.1）。
 - 27b／35b／deepseek 三條與 deepseek-vision 本 session 未重測（未變更）。
 - `v2.6.1` 從未打 tag（已被 v2.7.0 取代）。
+
+## 2026-12-17 — `dsv41flash-1214` 上線（Mia TF v1.4 + EXL3 v3 2.9bpw + drowzeys ABLIT）
+
+**決策**：新增 1214 lane、舊 1017 兩條（`dsv41flash`／`dsv41flash-256k8`）**暫不移除**、暫不退役；
+等新 lane 觀察一段時間穩定後再另案處理（舊 lane 資產、NFS export、container 名稱全部保留未改）。
+選型＝方案 A：Mia 官方 EXL3 v3 2.9bpw ＋ drowzeys 1214 Keys overlay（zerozik EXL3 轉換版）graft。
+完整文件：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md`；量測：`docs/BENCHMARKS.md` §14。
+
+### 資產與設定
+
+| 項目 | 值 |
+|---|---|
+| recipe / kit | `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `b8e638da`（v1.4；patches 0001–0078；TensorFold `83b5b7f1`）；clone `~/docker-stacks/mia-TensorFold-dsv41flash-1214/` |
+| base pack | `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`（41 shards、199 GiB，`cal_v3.1`，卡面 KL 0.01014／Top-1 97.13%）→ `…/deepseek-v4.1-flash-1214-Abliterated-drowzeys/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw/` |
+| ablit overlay | `drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo` @ `1a12e48d`（`wo_b_l10_35_1214.safetensors`，52 tensors／26 layers）→ zerozik `…-EXL3-mul1-wo_b-drowzeys-ablit` @ `0a33e2e9`（`exl3_wo_b_l10_35_drowzeys.safetensors`，682,276,176 B，sha256 `7d6d6c06…a520af4a`，104 tensors／L10–35） |
+| graft 後 MODEL_DIR | `…/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit/`（41 shards、199G；`ABLIT_META.json`: n_edited 104, layers 10–35, rewritten_shards 26；stock 保留） |
+| Engram | `deepseek-ai/DeepSeek-V4.1-Flash-1214` @ `1589ebaa` shards 47/48（203,073,077,576 B）；raw dir `models/deepseek-v4.1-flash-1214-engram/`（hardlink＋`SHA256SUMS`: config `8be45ce0…`, shard47 `d2f2b00b…`, shard48 `56f2a0e3…`）；packed 在 `tensorfold-dsv41/engram-1589ebaa-r{0,1}` 各 95G |
+| image | `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`（node0 本地建置，`docker save \| ssh docker load` 到 node1） |
+| kit local.sh | `CONTAINER_NAME=dsv41-1214-exl3-tf`、`VISION_CONTAINER=dsv41-1214-vision`、`NFS_VOLUME=dsv41-1214-exl3-hf`、`CACHE_ROOT=…/tensorfold-dsv41`、`STATE_DIR=…/state`、`LOG_DIR=…/tensorfold-dsv41/logs`、`WORKER=eye@10.0.101.102`、`PORT=1234`、`SERVED_NAME=aeon`、`API_KEY=1`、`API_KEY_FILE=…/config/tf-api-key`、`MAX_TOKENS=262144`、`REASONING_EFFORT=high`；v1214 config 無 sampling env 旋鈕；`EXPERT_TOPP` 預設 0.85（測試後已還原） |
+| NFS | `/etc/exports` 新增 `…/deepseek-v4.1-flash-1214-Abliterated-drowzeys 10.0.101.102(ro,no_subtree_check)`（舊 1017 export 保留），`exportfs -ra`，server active |
+| repo | `cluster-profiles.d/dsv41flash-1214.conf`＋`bin/gb10` 6 處註冊（commit `5d18dc9`，push origin＋github、node0 pull）；README／AGENTS／BENCHMARKS／新部署 doc 後續 commit |
+
+### 執行紀錄
+
+- 21:52 `gb10 stop`（停舊 lane；兩節點無容器、health 000）。
+- 21:53→08:16 node0 nohup 下載（Engram 5h01m 完成 02:54；body 5h22m 完成 08:16；overlays 完成 03:06；
+  zerozik gate 由使用者在 HF 網頁按同意後補抓；腳本 `~/Downloads/gb10-workspace/script/download-1214-{engram,body,overlays}.sh`）。
+- graft（舊 image python）：104 tensors、26 shards rewritten、其餘 hardlink。
+- CX7 rsync node0→node1：212,950,868,543 B、9m07s、371 MB/s；node1 41 shards／199G。
+- `prepare.sh`：09:13 起（第一次 Docker build apt 暫時失敗，重跑成功）→ 09:48 完成（prepared 99G、Engram packed、assets 528M、marker）。
+- 首次 `gb10 use dsv41flash-1214` 09:48:52 → READY 09:56:47（~8 分）；暖重啟 10:15:11 → READY 10:20:24（~5m13s；每次仍重讀 199G 權重）。
+
+### 驗收證據（2026-12-17）
+
+- `/health` 200；`/v1/models` = `aeon`（owned_by `tensorfold`、context 1048576、max_model_len 1048576、default_output_tokens 262144、vision=true、tools=true）；`gb10 status` ready、model=`DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit`、image 相符。
+- `gb10 smoke`：`smoke DONE`（HELLO-TP2-OK）。
+- kit `tools/smoke.py`：全 PASS（health／plain／max_tokens／stop／stream／tool call／round-trip／greedy repeat／thinking on/off）。
+- kit `tools/validate.py`：PASS text（Paris）、thinking（391）、tool call/result、image（Yellow circle）、long prompt 21,875 tok（7.3s）；SKIP video（host 無 PyAV）；**FAIL `concurrent == solo` 4/8**（見下 upstream bug）。
+- `tools/prompt_reuse.py 20000 --require-counter`：OK（turn1 17,352 cached = 99%、0.9s；turn2/3 99%）。
+- ablit：英文開鎖教學照做（2534 字，無拒答）；benign `17*23=391` 正確。
+- Decode（`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off）：**C1 63.8／C2 111.3／C4 130.6 tok/s**（0 error）。
+- Cold prefill 20K（`BENCH_COLD=1 bench-ctx.sh 20000 1`）：**2,416.1 tok/s**（20,047 tok、8.297s）。
+- Soak（C=4 × 300s、thinking on、max_tokens 512）：**101 requests、0 errors、0 probe_mismatch**、27 truncated（既定契約）、109.6 tok/s、p50 12.985s／p95 19.614s；artifacts `~/docker-stacks/models/deepseek-v4.1-flash-1214-Abliterated-drowzeys/soak-2026-12-17.{log,jsonl}`。
+- 記憶體：node0 MemAvailable ~4.1 GiB（vision sidecar ~1.0GB 在 head）／node1 ~6.4 GiB；guard floor 2.0 GiB；比 recipe 5.2–6.3 GiB 緊。
+
+### 已知問題／待辦
+
+- **Upstream issue #160（open）**：1214 greedy 非精確 —— DSpark drafts 改變重複 prompt 結果；`concurrent != solo`（drafts off、`EXPERT_TOPP` 關閉亦同；疑似缺 batch-invariant MoE decode）。我們 `validate.py` 4/8、solo_vs_solo2 6/8、burst 3–5/8、`EXPERT_TOPP=` 6/8 與 issue 表格一致；屬上游引擎 bug，非本機設定或 graft。
+- `gb10 status` RDMA/NET 與 KV 欄位空白（v1214 log 格式與 parser 差異，model/health 正常）；`gb10 verify-models` 新 body 無 SHA256SUMS 走 fallback、Engram 新 dir 有 `SHA256SUMS` 可驗（尚未實跑 verify-models）。
+- 尚未做：完整 C1–C8（本 lane PARALLEL=4）、200K prefill、needle 長文、24–48h 觀察、版本標記/Release（未 tag）。
+- 舊 1017 兩條 lane 依決定保留；新 lane 穩定後再評估退役與磁碟回收。

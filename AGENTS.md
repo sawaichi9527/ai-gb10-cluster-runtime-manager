@@ -218,6 +218,33 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (x00byte Python TensorFold 0.6.0) were retired the same day; their confs and restore steps
   are archived under `_overdue_recipe/` (the vLLM kit had no upstream commits after
   2026-09-19 and no newer base image; the Python TF engine was superseded by this Zig one).
+- **`dsv41flash-1214` is the 1214 generation lane, added 2026-12-17 alongside the two 1017 lanes**
+  (`dsv41flash` / `dsv41flash-256k8` are intentionally KEPT until the new lane has been stable and
+  the user decides to retire them). It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone
+  `~/docker-stacks/mia-TensorFold-dsv41flash-1214` pinned at
+  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `b8e638da` (v1.4; patches 0001–0078;
+  TensorFold `83b5b7f1`); image locally built `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a`.
+  Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
+  (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
+  @ `1a12e48d`, `wo_b_l10_35_1214.safetensors`) converted to EXL3 5.0bpw mul1 by
+  `zerozik/DeepSeek-V4.1-Flash-1214-EXL3-mul1-wo_b-drowzeys-ablit` @ `0a33e2e9` and grafted once
+  with `graft_exl3_wo_b.py` into `…/deepseek-v4.1-flash-1214-Abliterated-drowzeys/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Ablit`
+  (104 tensors, layers 10–35, 26 rewritten shards, 41 shards total; stock dir kept alongside).
+  The v1214 upstream recipe has **no `ABLIT` flag** (only `DERISKED=0|1`), so the ablit dir is a
+  prepared checkpoint rather than a kit toggle. 1214 Engram is `deepseek-ai/DeepSeek-V4.1-Flash-1214`
+  @ `1589ebaa` shards 47/48 (raw dir `models/deepseek-v4.1-flash-1214-engram/` with `SHA256SUMS`;
+  packed per rank under `tensorfold-dsv41/engram-1589ebaa-r{0,1}`); it is NOT the 1017 Engram.
+  `scripts/local.sh` overrides the upstream 1017 defaults: `CONTAINER_NAME=dsv41-1214-exl3-tf`,
+  `VISION_CONTAINER=dsv41-1214-vision`, `NFS_VOLUME=dsv41-1214-exl3-hf`, isolated
+  `CACHE_ROOT`/`STATE_DIR`/`LOG_DIR`/`WORKER_*` under the new model dir, `PORT=1234`,
+  `SERVED_NAME=aeon`, `API_KEY=1`, `API_KEY_FILE=~/docker-stacks/config/tf-api-key`,
+  `MAX_TOKENS=262144`. NFS export added for the new HF cache path to `10.0.101.102(ro)`.
+  Boot is ~8 min first time / ~5 min warm (each boot reads ~199G weights — not the 1017 ~38 s).
+  **Known upstream bug (not ours): GitHub issue #160** — greedy outputs are not exact on 1214:
+  DSpark drafts change/vary greedy replies and `concurrent != solo` even with drafts off /
+  `EXPERT_TOPP` off (our `validate.py` `concurrent == solo` 4/8 and solo-vs-solo 6/8 match it).
+  `gb10 status`'s RDMA/NET and KV sections are blank on this recipe's log format. Node0 memory
+  headroom is tighter (~4.1 GiB vs node1 ~6.4 GiB); `VISION_ON_WORKER=1` is the option if needed.
 - **Two Qwen3.8 Flash-Next lanes share one engine: `qwen38fn-nvfp4` (stock) and `qwen38fn-ablit` (abliterated).**
   The vLLM lane was retired 2026-12-09 and the original lane was renamed from `qwen38flash-tensorfold`
   the same day. Both are kit lanes on the SAME local image `tensorfold-qwen38fn:zig-db28187`, each with its
@@ -618,6 +645,9 @@ cluster-profiles.d/
                         #   MAX_TOKENS passed on KIT_START (see the Fact above); the earlier
                         #   dsv41flash-exl3-vllm / dsv41flash-tensorfold are archived under
                         #   _overdue_recipe/ (2026-12-09)
+  dsv41flash-1214.conf  # DeepSeek-V4.1-Flash-1214 EXL3 v3 2.9bpw + drowzeys ABLIT graft via
+                        # Mia's v1214 TensorFold recipe @ b8e638da (kit; 1M × 4; max_tokens
+                        # 262144; kept alongside the 1017 lanes, added 2026-12-17)
   qwen38fn-nvfp4.conf      # Qwen3.8 Flash-Next 125B NVFP4 **stock** (not abliterated) on
                            # MiaAI's TensorFold TP2 recipe (LAUNCH_STYLE=kit; locally built
                            # image tensorfold-qwen38fn:zig-db28187, tf.patches=3dfe4594;
