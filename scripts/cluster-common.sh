@@ -34,10 +34,10 @@ fi
 : "${NODE0_MGMT:=${NODE0_IP:-127.0.0.1}}"
 : "${NODE1_MGMT:=${NODE1_IP:-127.0.0.1}}"
 # Cluster-global default image (fallback; a cluster profile may override).
-# 2026-09-18 is the current aeon pin (27b/35b IMAGE, both nodes' cluster.env
-# + standalone.env AEON_IMAGE); the 2026-09-11 / 2026-08-16 images were
-# deleted from both nodes 2026-10-07 — do not point this fallback there.
-: "${IMG:=ghcr.io/aeon-7/aeon-vllm-ultimate:2026-11-23-v0.33.0-omni-dflash2}"
+# 2026-12-15 is the current aeon pin (vLLM 0.35.0; shared by 27b/35b cluster
+# and the single lanes' standalone.env AEON_IMAGE). Older dated tags stay
+# referenced in the profiles' rollback notes; do not point this fallback there.
+: "${IMG:=ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8}"
 
 # ---- SUDO_PASS: prefer env, else prompt on first docker use (lazy) ----
 # Lazy so read-only/registry commands (gb10 list|inspect|help, profiles)

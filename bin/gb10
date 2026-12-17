@@ -124,7 +124,7 @@ case "${1:-help}" in
   list)
     echo "Cluster (TP2) profiles:"
     echo "  27b  [default]  Qwen3.8 27B (body + DFlash2 drafter)"
-    echo "  35b             Qwen3.6 35B-A3B (body + DFlash drafter)"
+    echo "  35b             AEON4 Qwen4-35B-A3B LIBERATED NVFP4 (DFlash2, 1M × 8)"
     echo "  qwen38fn-nvfp4  Qwen3.8 Flash-Next 125B NVFP4 stock (TensorFold TP2, 256K)"
     echo "  qwen38fn-ablit  Qwen3.8 Flash-Next 125B NVFP4 abliterated, dealignai (TensorFold TP2, 256K)"
     echo "  mimo26flash     MiMo V2.6 Flash MOPD (vLLM TP2 + DFlash, 256K)"
