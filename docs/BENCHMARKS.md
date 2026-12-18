@@ -1174,6 +1174,23 @@ Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
   `needle-035-{cluster,single}.{jsonl,log}`、`soak-035-{cluster,single}.{jsonl,log}`。
 - 27b cluster/single 的 245K prefill 與 needle 效能與舊 0.33 同量級（0.33 245K prefill：cluster 697／single 393.5 tok/s）；35b（Qwen4 1M）prefill 4.2–5.1k tok/s，1M needle 兩模式皆 exact。
 
+### 15.7 2026-12-19 follow-up — 35b Sampling defaults 更新（official 2026-12-17）
+
+- 官方 `AEON-7/AEON4-35B-A3B-LIBERATED` commit `f5aca500`／HF revision `2bc98267`（weight/config 未變）將
+  35b 建議 `--override-generation-config` 改為
+  `{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.5,"repetition_penalty":1.0}`；
+  image repo 當下仍寫舊的 `{"repetition_penalty":1.0}`。
+- 已更新 `cluster-profiles.d/35b.conf`（commit `0fe8a4f`）與兩節點 `docker-compose-35b-single.yml`
+  （sha256 `b3260ee4…`；舊檔備份 `.bak-20261219-sampling`）。
+- Validation（2026-12-19 03:46–04:03 CST）：35b TP2 boot 03:46:58→03:51:18（**4m20s**）、
+  `cluster-compose-verify 35b` PASS 2/2、`gb10 smoke` `HELLO-TP2-OK`、plain（不帶 sampling 參數）200
+  `AEON4 online`、tool call 200；35b single node0 03:51:56→03:55:01（**3m05s**）、node1 03:55:15→03:58:20
+  （**3m05s**）、health 200/models aeon/plain/tool 全 PASS；兩節點 argv 與 server log 均顯示新
+  `override_generation_config` 六鍵。無 ERROR 行。
+- **C1–C8（§15.5）、prefill/needle/soak（§15.6）是舊 override 下量得**；新 sampling defaults 的完整
+  sweep 尚未重跑，勿把舊 decode/prefill 數字當成新 sampling 下的同條件結果。
+- 測試完成後已停 35b；原先在線的 `dsv41flash` 已自動還原（03:58:25→04:03:39 READY，health 200）。
+
 ### 15.5 C1–C8 decode sweep（2026-12-17 17:05–17:44 CST）
 
 協定：`scripts/bench-sweep.sh <lane> 035-<cluster|single>`、`BENCH_IGNORE_EOS=1`、`MAXT=400`、

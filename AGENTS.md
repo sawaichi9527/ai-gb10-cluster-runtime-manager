@@ -43,10 +43,16 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     **`1048576 / 8`** (1M × 8; native `max_position_embeddings=1048576`, no YaRN), GMU
     `0.80`, **prefix caching ON**, official Qwen4 flags (`--block-size 2304`,
     `--moe-backend flashinfer_cutlass`, `--engram-config '{"disk_offload": true}'` with
-    `AEON_PLE_FILE_DIR=` empty, qwen4 parsers, `--override-generation-config
-    '{"repetition_penalty":1.0}'`, `--async-scheduling`, DFlash2 schedule n=6,
+    `AEON_PLE_FILE_DIR=` empty, qwen4 parsers, `--async-scheduling`, DFlash2 schedule n=6,
     `AEON_DRAFT_LMHEAD_FP8=1`, `AEON_TARGET_LMHEAD_FP8=1`) + existing TP2 RoCE
     safeguards. Official measured recipe is 65536×64; 1M×8 is an operator extension.
+    **Sampling (updated 2026-12-19 per official model-repo commit `f5aca500` / HF `2bc98267`,
+    2026-12-17; image repo still showed the old override)**: `--override-generation-config
+    '{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.5,"repetition_penalty":1.0}'`
+    in both `cluster-profiles.d/35b.conf` and the node-side 35b single compose
+    (`b3260ee4…`, backup `.bak-20261219-sampling`). The 2026-12-17 C1–C8/prefill/needle/soak
+    numbers were measured BEFORE this sampling change (old repetition_penalty-only override);
+    do not compare them as same-sampling numbers. 27b is unaffected.
   - **27b model and all operator parameters stay unchanged** (`262144 / 8 / GMU 0.85`,
     TRITON_ATTN, fp8 KV, qwen3/qwen3_coder parsers, **prefix caching OFF**, DFlash2 fixed
     n=7 probabilistic TP2 / K9+lattice single); official 0.35 docs have no current

@@ -4544,3 +4544,18 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **本次 close 的 change 驗證**：本次僅文件／handoff 更新；`git diff --check` 應無 whitespace error（提交前確認），runtime 測試 N/A（本 session 的實際 runtime 測試證據見上方各項與 logs）。無 UART／PCAP 或 DUT firmware（本 repo 為 runtime manager）。
 - **目前運行狀態（19:36）**：我們的 27b/35b 測試容器均已停止；使用者另行啟動的 `dsv41flash` kit containers（`dsv41-1214-exl3-tf`／`dsv41-1214-vision`）在線；舊 0.33 與舊 35b 資產已不存在。
 - **尚未驗證／限制**：>300 s 更長 soak、更多 reps 的 prefill/needle/decode 複驗；needle 僅量 depth 0.5；27b 1M 不適用；node1 single 只做 health/plain 基本驗證；`gb10 status` RDMA/NET 欄位因 0.35 log 格式空白；1M×8 的 8 個滿 1M 併發受 KV 容量（TP2 6.45×、single 2.92×）限制，超出會排隊/preempt。
+
+## 2026-12-19（凌晨）— 檢查官方配方更新 ＆ 35b 套用 Sampling defaults
+
+- **官方檢查**：image 無更新（最新 dated tag 仍 `2026-12-15-v0.35.0-…-slim-attnin-lmfp8`、digest `b6fefb13…`；image repo 最新 commit 2026-12-16 23:01 UTC）；drafter 仍 `c5a9152…`；
+  模型 repo `AEON-7/AEON4-35B-A3B-LIBERATED` commit `f5aca500`／HF `2bc98267`（2026-12-17 05:59 UTC）新增 AGENTS.md + 17 assets、更新 README（`config.json`/`generation_config.json`/`tokenizer_config.json`/權重皆未變），
+  並把建議 `--override-generation-config` 由 `{"repetition_penalty":1.0}` 改為
+  `{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.5,"repetition_penalty":1.0}`（presence 0.5 抑制 20-gram 重複 8.6→5.2%、thinking budget 撞頂 59→47；整體 pass 236/348 vs 235/348、CI −4.6..+4.0；prose 33/70→28/70；tool calls 108/108 兩臂；c8/c32 tok/s 略降）。image repo README/AGENTS 當時仍寫舊 override。
+- **已套用（使用者選跟進）**：`cluster-profiles.d/35b.conf`（commit `0fe8a4f`）與兩節點 `docker-compose-35b-single.yml`（sha256 `b3260ee4…`；舊檔備份 `.bak-20261219-sampling`；兩節點 compose config OK）；27b 未改。
+- **驗證（2026-12-19 03:46–04:03 CST）**：為測試先暫停原在線 `dsv41flash`。
+  - 35b TP2 cluster：03:46:58→03:51:18 READY（**4m20s**）；`cluster-compose-verify 35b` PASS 2/2；`gb10 smoke` `HELLO-TP2-OK`；plain（未帶 sampling 參數）200 `AEON4 online`、tool call `get_weather {"city":"Taipei"}` 200；container argv / server log 確認 `override_generation_config` 六鍵生效；ERROR 0。
+  - 35b single node0：03:51:56→03:55:01 READY（**3m05s**）；health 200、models `aeon`、plain `AEON4 online`、tool 200、argv/log 六鍵生效、ERROR 0。
+  - 35b single node1：03:55:15→03:58:20 READY（**3m05s**）；health 200、models `aeon`、plain `AEON4 online`、tool 200、argv/log 六鍵生效、ERROR 0。
+  - 還原 `dsv41flash`：03:58:25→04:03:39 READY，health 200；node0 `dsv41-1214-exl3-tf` + `dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線（原服務狀態已還原）。
+- **文件**：README（校正行、§5.1 更新 bullet、History）、AGENTS、`docs/BENCHMARKS.md` §15.7、升級文件 §5.8、handoff 本節；commit `0fe8a4f` + docs commit（見 git log）。
+- **注意**：§15.5 C1–C8／§15.6 prefill/needle/soak 全是在舊 override 下量得；新 sampling defaults 下完整 sweep 未重跑。HF 模型目錄仍 pin `143463c…`（權重與 `2bc98267` 完全相同，未重抓新增 docs/assets）。

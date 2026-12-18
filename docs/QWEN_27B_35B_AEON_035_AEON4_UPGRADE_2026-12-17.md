@@ -62,7 +62,7 @@
 | `bin/gb10` | `list` 顯示 35b 新模型名 |
 | `runtimes.d/35b.conf` | `DISPLAY_NAME`／`ALIASES`（加 `aeon4-35b`） |
 | 兩節點 `~/docker-stacks/config/standalone.env` | `AEON_IMAGE` → 0.35.0 tag；兩節點 byte-identical（sha256 `52a36d9b…`） |
-| 兩節點 `~/docker-stacks/aeon-vllm-ultimate/docker-compose-35b-single.yml` | 重寫為官方單 Spark S7 參數（見 §4）；備份 `.bak-20261217-v035`；兩節點 byte-identical（sha256 `fb839408…`） |
+| 兩節點 `~/docker-stacks/aeon-vllm-ultimate/docker-compose-35b-single.yml` | 重寫為官方單 Spark S7 參數（見 §4）；2026-12-19 再更新 sampling override（sha256 `b3260ee4…`、備份 `.bak-20261219-sampling`；初版備份 `.bak-20261217-v035`）；兩節點 byte-identical |
 | 兩節點 `docker-compose-27b-single.yml` | 內容不變（只透過 `AEON_IMAGE` 換 image；sha256 `eea955b6…`） |
 | 節點模型池 | node0/node1 各自 `~/docker-stacks/models/aeon4-35b-a3b-liberated-nvfp4`（62G，34 檔）＋ `qwen4-35b-a3b-dflash2`（755M，6 檔），含 `.hf_revision`、`SHA256SUMS` |
 | 兩節點 image store | 新 image 已載入；`RepoDigests` 皆 `ghcr.io/aeon-7/aeon-vllm-ultimate@sha256:b6fefb13…` |
@@ -199,7 +199,18 @@
 - 清理後兩節點 image list 只剩 0.35.0；models 目錄不再有 `qwen3.6-35b-*`；兩節點無容器。
   磁碟：node0 `1.8T used / 1.8T avail / 51%` → `1.8T / 1.8T / 50%`（avail 1.8T 四捨五入不變）；
   node1 `1.6T / 2.0T / 45%` → `1.5T / 2.0T / 43%`。
-- 保留：`docker-compose-35b-single.yml.bak-20261217-v035`（compose 備份檔，非權重）。
+- 保留：`docker-compose-35b-single.yml.bak-20261217-v035`（compose 備份檔，非權重）；另新增 `.bak-20261219-sampling`。
+
+### 5.8 2026-12-19 官方 Sampling 更新跟進
+
+- 官方模型 repo commit `f5aca500`／HF `2bc98267`（2026-12-17）將建議 override 改為
+  `{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.5,"repetition_penalty":1.0}`
+  （`repetition_penalty` 1.0、`presence_penalty` 0.5）；image/drafter/weights/config 未變。
+- 已更新 `cluster-profiles.d/35b.conf`（commit `0fe8a4f`）＋兩節點 single compose（sha256 `b3260ee4…`）；
+  35b cluster boot **4m20s**、single node0/node1 各 **3m05s**；`cluster-compose-verify 35b` PASS 2/2、
+  `gb10 smoke` `HELLO-TP2-OK`、plain/tool 200；argv/log 顯示六鍵 override 生效，ERROR 0。
+- 原在線 `dsv41flash` 測試後已還原（READY 04:03:39、health 200）。
+- **本文件 §5.5–§5.6 的 decode/prefill/needle/soak 數據是舊 override 下量得**；新 sampling 的完整 sweep 待補。
 
 ## 6. 回滾
 
