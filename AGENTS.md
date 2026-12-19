@@ -193,17 +193,29 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   renamed to `dsv41flash` after the 1017 lanes retired the same day) — now the only DeepSeek-V4.1
   lane.** It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone (renamed `...-1214` ->
   `~/docker-stacks/mia-TensorFold-dsv41flash`) pinned at
-  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `e3eaf5b8` (tag `v1.4.2`, 2026-12-17
-  upgrade from v1.4 `b8e638da`; patches 0001–0093; TensorFold `83b5b7f1`); image locally built
-  `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15` (the older v1.4 image `…-24c590bce56a` was deleted on
-  both nodes 2026-12-17). v1.4.2 brings official engine/vision fixes only
-  (0079–0093, incl. RoCE barriers, host-cache bounds, vision multi-image/limits); decode stayed
-  at parity with v1.4 (C1–C4 medians 66.6/111.5/136.8/149.6 vs 65.7/109.0/138.0/149.0). Do NOT
-  import individual reporter tuning knobs from issue #170 — follow official tags only. v1.4.2
-  re-checks: cold prefill 20K 3,411.9 tok/s, prompt reuse 99%, soak C=4×300s 96 req/0 err/0 probe
-  mismatch; long-context probe (actual 40K/160K prompt) 1214 decode 98.5/88.0 vs 1017 87.7/74.1
-  tok/s — 1214 faster at long context on our pins, opposite to issue #186's report (details
-  `docs/BENCHMARKS.md` §14.8).
+  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `fc5cc7fc` (tag `v1.4.6`, 2026-12-19
+  upgrade from v1.4.2 `e3eaf5b8`; patches 0001–0110; TensorFold `83b5b7f1`; 20 commits from v1.4.2,
+  patches 0094–0110 rebuilt into the image); image locally built
+  `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9` (node0 `sha256:3bfb51f0…` 26.9G / node1
+  `sha256:9f98bc7a…` 55.2G; the v1.4.2 image `…-61b951c4bf15` is kept on both nodes for rollback
+  for now). `scripts/local.sh` is unchanged (sha256 `1241ca53…`, backup
+  `~/Downloads/gb10-workspace/output/dsv41flash-local.sh-v142.bak`); v1.4.6's new opt-in knobs
+  (`PREFILL_OLDEST_PCT`, `SESSION_RESIDENT_GIB`, `THINKING_BUDGET_LOW/MEDIUM`, `POST_BOOT_GIB`,
+  `LOOP_GUARD`, `DRAFT_GRAPHS_MAX`, `VISION_WARMUP`/`VISION_IDLE_UNLOAD_S`/…) are all left unset;
+  default memory guardrails now active (hard 2.0 / ws 3.0 / graph 3.5 GiB, graphs_max 24,
+  programs_max 64, memguard 2.0 GiB; load leaves 5.8 GiB node0 / 6.7 GiB node1). v1.4.6 gate:
+  `gb10 smoke` DONE, `tools/smoke.py` all PASS, `validate.py` PASS except `concurrent == solo` 4/8
+  (still issue #160), `prompt_reuse` OK 99–100%, `vision_order.py` 22/22, `concurrent_check` 4/4,
+  `session_marks_check` skipped (opt-in off); decode C1–C4 medians 67.8/112.3/138.3/148.4 tok/s
+  (parity with v1.4.2 66.6/111.5/136.8/149.6), cold prefill 20K 3,303.8 tok/s, soak C=4×300s
+  101 req/0 err/0 probe mismatch/111.7 tok/s. Do NOT import individual reporter tuning knobs from
+  issue #170 — follow official tags only. zerozik overlay repo moved `0a33e2e9` → `b14b2a45`
+  (2026-12-18) with docs/scripts/SVG only; the overlay safetensors is still 682,276,176 B sha256
+  `7d6d6c06…` so the grafted `…-Ablit` checkpoint is unchanged. v1.4.2 baseline (kept for history):
+  cold prefill 20K 3,411.9 tok/s, prompt reuse 99%, soak 96 req/0 err/0 probe mismatch;
+  long-context probe (actual 40K/160K prompt, not re-run on v1.4.6) 1214 decode 98.5/88.0 vs
+  1017 87.7/74.1 tok/s — 1214 faster at long context on our pins, opposite to issue #186's report
+  (details `docs/BENCHMARKS.md` §14.8; v1.4.6 upgrade in §14.9).
   Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
   (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
   @ `1a12e48d`, `wo_b_l10_35_1214.safetensors`) converted to EXL3 5.0bpw mul1 by

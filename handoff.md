@@ -4568,3 +4568,24 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - 原始檔：`~/docker-stacks/logs/35b/rerun-sweep-035-sampling-{cluster,single}.log`、`prefill-035-{cluster,single}-sampling-*.log`、`needle-035-{cluster,single}-sampling.jsonl`、`soak-035-{cluster,single}-sampling.{log,jsonl}`。
   - 還原 `dsv41flash`：13:31:33→13:36:48 READY、health 200；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線。
 - **注意**：§15.5 C1–C8／§15.6 prefill/needle/soak 的 35b 數值為舊 override 基線（27b 不變）；現行 35b 值見 §15.7 新 sampling 重跑。HF 模型目錄仍 pin `143463c…`（權重與 `2bc98267` 完全相同，未重抓新增 docs/assets）。
+
+## 2026-12-19（下午）— `dsv41flash` 升級 Mia kit 官方 v1.4.6
+
+- **決策／檢查**：唯讀檢查發現 pinned v1.4.2（`e3eaf5b8`）落後官方 tag **v1.4.6**（`fc5cc7fc`，2026-12-18，20 commits，patches 0001–0110；新增 0094–0110 需重建 image）；使用者指示「跟進」。zerozik overlay repo `0a33e2e9`→`b14b2a45` 僅文件／腳本／SVG，overlay safetensors 仍 682,276,176 B sha256 `7d6d6c06…` 不變，不重 graft；base／drowzeys／Engram pins 皆不變。
+- **執行（14:38–15:31 CST）**：
+  - `gb10 stop` 停 `dsv41flash`；`scripts/local.sh` 備份 `~/Downloads/gb10-workspace/output/dsv41flash-local.sh-v142.bak`（sha256 `1241ca53…`）。
+  - kit `git fetch --tags` → `git checkout v1.4.6`（`fc5cc7fc`，detached，`git describe` v1.4.6；`local.sh` 未改）。
+  - `scripts/prepare.sh`（約 35m50s，log `~/Downloads/gb10-workspace/output/prepare-v146-20261219.log`）套 patches 0001–0110、重建 **`tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`**（node0 id `sha256:3bfb51f01df73066b4f5b646ea74d7a0d338405e7c2e437ed0d4c62eebf7ca3d`／26.9G；node1 id `sha256:9f98bc7a08da1c4a9b94811c306200b9a2a760c6e5bde187c2faceb715c50132`／55.2G，為儲存驅動表示差異）、同步 AOT assets 528M（134 variants 最新、compiled 0）與 Engram。
+  - `cluster-profiles.d/dsv41flash.conf` 更新 pin／image（commit `3f5d67dbb8bf`），push origin＋github，node0 pull 同步。
+  - 舊 v1.4.2 image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15` **暫留兩節點作 rollback**（未刪）。
+  - `gb10 use dsv41flash` 15:15:06 → **READY 15:20:42**（約 5m36s）；容器 node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf`；log 顯示 memguard／guardrails 生效（pool 1,572,864、hard 2.0／ws 3.0／graph 3.5 GiB、graphs_max 24／programs_max 64、memguard 2.0 GiB），load 後 available node0 5.8 GiB／node1 6.7 GiB。
+- **Gate（15:21–15:31 CST，v1.4.6）**：
+  - `gb10 smoke` rc=0 DONE（`HELLO-TP2-OK`）；kit `tools/smoke.py` 全 PASS（health `vision:ok`、text/stop/max_tokens/stream/tool/round-trip/greedy/thinking on/off；`generation_info` 顯示新的 capabilities `loop_guard: true`、`thinking_budget: true`）。
+  - `tools/validate.py http://127.0.0.1:1234 --model aeon`：text/thinking/tool/tool-result/image/long（21,875 tok、0.3s）PASS、video SKIP（無 PyAV）、**`concurrent == solo` FAIL 4/8**（同上游 #160，與 v1.4.2 相同）。
+  - `tools/prompt_reuse.py 20000 --require-counter` OK（17,328 cached = 99%，後續 100%）；`tools/vision_order.py` 22/22 PASS（single 6／mixed 8／similar 8、`repeated_first: 0`）；`tools/concurrent_check.py` 4/4 ok；`tools/session_marks_check.py --vision` 回報 missing distinct system marks（`SESSION_MARKS` opt-in 未開，cached=0；預期略過）。
+  - Decode（`BENCH_IGNORE_EOS=1`、200 tok、temp 0/seed 0、thinking off，4 次中位）：C1 **67.8**／C2 **112.3**／C3 **138.3**／C4 **148.4** tok/s（各次 C1 67.9/67.8/61.4/67.8；C2 111.0/113.6/107.2/113.7；C3 124.5/140.5/156.6/136.1；C4 151.6/157.7/145.1/144.8）；對 v1.4.2（66.6/111.5/136.8/149.6）+1.8/+0.7/+1.1/−0.8 %（持平）。
+  - Cold prefill 20K **3,303.8 tok/s**（20,047 tok、6.068s；v1.4.2 3,411.9／5.875s，−3.2% 單次噪音內）。
+  - Soak C=4×300s（thinking on、max_tokens 512）：**101 requests／0 errors／0 probe mismatch／33 truncated／34,403 completion tokens／111.7 tok/s／p50 12.835s／p95 19.092s**（v1.4.2：96 req／0 err／0 probe mismatch／110.0 tok/s／p50 12.65／p95 21.827）；artifacts `~/Downloads/gb10-workspace/output/soak-dsv41flash-v146.{log,jsonl}`、`bench-dsv41flash-v146.log`。
+- **未做**：長 context 40K／160K 重測（沿用 v1.4.2 §14.8 的 98.5/88.0 vs 1017 87.7/74.1）、needle、24–48h 觀察；新 opt-in（`PREFILL_OLDEST_PCT`、`THINKING_BUDGET_LOW/MEDIUM`、session marks 等）皆維持關閉。
+- **文件**：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7、`docs/BENCHMARKS.md` §14.9、README（校正行、lane 表、§2.2、§5.8b、History）、`AGENTS.md`、本 handoff。
+- **目前運行狀態**：`dsv41flash`（v1.4.6）在線、`:1234` health 200；兩節點保留新舊兩顆 image（新 `b8fada8cbca9`、舊 v1.4.2 `61b951c4bf15` 作 rollback）；磁碟 node0 50% used（1.8T avail）。

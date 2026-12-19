@@ -951,7 +951,7 @@ EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重
 依據：`~/docker-stacks/mia-TensorFold-dsv41flash/docs/memory-and-safety.md`（KV 為 FP4 壓縮、由 `CONTEXT` 定尺、
 streams 共用；入場 = `prompt + max_tokens + 18`，對齊 2048）。
 
-## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17）
+## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17；2026-12-19 升 v1.4.6 見 §14.9）
 
 Mia v1214 recipe 初始 `b8e638da`（v1.4），2026-12-17 升級至官方 tag **v1.4.2** `e3eaf5b8`
 （patches 0001–0093）、image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（v1.4 舊 image
@@ -1088,6 +1088,37 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   觀測的 run-to-run 變異。長 context 對照見 §14.8。
 - 決策：只跟官方 tag／修正，**不**移植 issue #170 report 的個別 tuning 旋鈕（`DSPARK_FORCE_W=5`、
   `MHC_PROJ_MIN_ROWS=2`、`LIN2_CLUSTER=1` 等，未經官方合併）。
+
+### 14.9 官方 v1.4.6 升級（`fc5cc7fc`，2026-12-19 14:38–15:31 CST）
+
+- 上游 `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` 自 v1.4.2（`e3eaf5b8`）升級至官方
+  tag **v1.4.6**（`fc5cc7fc`，2026-12-18，20 commits，mid tags v1.4.3–v1.4.6；patches 0001–0110，
+  新增 0094–0110 需重建 image）。TensorFold 仍 `83b5b7f1`、Zig 0.17.0；權重／Engram／drowzeys
+  overlay 不變；zerozik overlay 新 revision `b14b2a45` 僅文件／腳本／SVG，overlay safetensors
+  仍 682,276,176 B sha256 `7d6d6c06…`，不重 graft。
+- Kit `git checkout v1.4.6`；`local.sh` 原樣保留（sha256 `1241ca53…`，備份
+  `~/Downloads/gb10-workspace/output/dsv41flash-local.sh-v142.bak`）；`prepare.sh` ~35m50s
+  重建 `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`（node0 `sha256:3bfb51f0…` 26.9G／
+  node1 `sha256:9f98bc7a…` 55.2G）並同步 AOT assets 528M；舊 v1.4.2 image
+  `…-61b951c4bf15` 暫留兩節點作 rollback。
+- 開機 `gb10 use dsv41flash` 15:15:06 → READY 15:20:42（**5m36s**）；memguard／guardrails 生效
+  （hard 2.0 / ws 3.0 / graph 3.5 GiB、graphs_max 24、programs_max 64）；load 後 available
+  node0 5.8 GiB／node1 6.7 GiB。
+- Gate：`gb10 smoke` DONE rc=0；kit `tools/smoke.py` 全 PASS；`tools/validate.py` text/thinking/
+  tool/tool-result/image/long（21,875 tok）PASS、video SKIP、`concurrent == solo` **FAIL 4/8**
+  （上游 #160 仍 open，與 v1.4.2 相同）；`prompt_reuse.py 20000 --require-counter` OK（99–100%）；
+  `vision_order.py` 22/22 PASS；`concurrent_check.py` 4/4 ok；`session_marks_check.py` 略過
+  （`SESSION_MARKS` opt-in 未開）。
+- Decode（同 §14.2 設定，4 次中位）：C1 **67.8**／C2 **112.3**／C3 **138.3**／C4 **148.4** tok/s
+  （各次 C1 67.9/67.8/61.4/67.8；C2 111.0/113.6/107.2/113.7；C3 124.5/140.5/156.6/136.1；
+  C4 151.6/157.7/145.1/144.8）；對 v1.4.2（66.6/111.5/136.8/149.6）差異在 ±2 % 雜訊內（持平）。
+- Cold prefill 20K：**3,303.8 tok/s**（20,047 tok、6.068s；v1.4.2 3,411.9／5.875s，單次 −3.2%）。
+- Soak C=4×300s（thinking on、max_tokens 512）：**101 requests、0 errors、0 probe mismatch**、
+  33 truncated、34,403 completion tokens、**111.7 tok/s**、p50 12.835s／p95 19.092s
+  （v1.4.2：96 req、0 err、0 probe mismatch、110.0 tok/s、p50 12.65／p95 21.827）。
+  artifacts：`~/Downloads/gb10-workspace/output/soak-dsv41flash-v146.{log,jsonl}`、
+  `bench-dsv41flash-v146.log`。長 context 40K/160K 未重測（沿用 §14.8）。
+- 完整記錄：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7。
 
 ---
 
