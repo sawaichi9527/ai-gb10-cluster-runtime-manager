@@ -4558,4 +4558,13 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - 35b single node1：03:55:15→03:58:20 READY（**3m05s**）；health 200、models `aeon`、plain `AEON4 online`、tool 200、argv/log 六鍵生效、ERROR 0。
   - 還原 `dsv41flash`：03:58:25→04:03:39 READY，health 200；node0 `dsv41-1214-exl3-tf` + `dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線（原服務狀態已還原）。
 - **文件**：README（校正行、§5.1 更新 bullet、History）、AGENTS、`docs/BENCHMARKS.md` §15.7、升級文件 §5.8、handoff 本節；commit `0fe8a4f` + docs commit（見 git log）。
-- **注意**：§15.5 C1–C8／§15.6 prefill/needle/soak 全是在舊 override 下量得；新 sampling defaults 下完整 sweep 未重跑。HF 模型目錄仍 pin `143463c…`（權重與 `2bc98267` 完全相同，未重抓新增 docs/assets）。
+- **新 sampling 全套重跑（2026-12-19 12:49–13:31 CST）**：
+  - 35b TP2 cluster READY 12:49:15→12:53:36（4m21s）；C1–C8 `117.4 / 179.8 / 196.6 / 269.0 / 294.8 / 343.0 / 388.7 / 426.7`，**Σ 2216.0**（vs 舊取樣 2177.8 +1.8%，vs 舊 0.33 2558.0 −13.4%）；每格 `any_errors=0`。
+    prefill 245K **5,529.1 tok/s**（44.31 s）／1M **5,079.6**（196.87 s）；needle 245K **exact ✓**（43.89 s）／1M **exact ✓**（241.38 s）；
+    soak C=4×300s **265 req／0 err／0 probe mismatch／32 truncated／252.6 tok/s／p50 3.643 s／p95 9.437 s**。
+  - 35b single node0 READY 13:10:13→13:13:18（3m05s）；C1–C8 `94.1 / 133.0 / 163.9 / 212.3 / 242.9 / 281.9 / 307.0 / 327.5`，**Σ 1762.6**（vs 舊取樣 1591.6 +10.7%，vs 舊 0.33 1694.0 +4.0%）。
+    prefill 245K **4,855.9 tok/s**（50.46 s）／1M **4,636.2**（215.70 s）；needle 245K **exact ✓**（50.10 s）／1M **exact ✓**（266.94 s）；
+    soak **206 req／0 err／0 probe mismatch／22 truncated／190.2 tok/s／p50 4.613 s／p95 12.444 s**。
+  - 原始檔：`~/docker-stacks/logs/35b/rerun-sweep-035-sampling-{cluster,single}.log`、`prefill-035-{cluster,single}-sampling-*.log`、`needle-035-{cluster,single}-sampling.jsonl`、`soak-035-{cluster,single}-sampling.{log,jsonl}`。
+  - 還原 `dsv41flash`：13:31:33→13:36:48 READY、health 200；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線。
+- **注意**：§15.5 C1–C8／§15.6 prefill/needle/soak 的 35b 數值為舊 override 基線（27b 不變）；現行 35b 值見 §15.7 新 sampling 重跑。HF 模型目錄仍 pin `143463c…`（權重與 `2bc98267` 完全相同，未重抓新增 docs/assets）。

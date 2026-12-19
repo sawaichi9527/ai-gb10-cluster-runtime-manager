@@ -210,7 +210,16 @@
   35b cluster boot **4m20s**、single node0/node1 各 **3m05s**；`cluster-compose-verify 35b` PASS 2/2、
   `gb10 smoke` `HELLO-TP2-OK`、plain/tool 200；argv/log 顯示六鍵 override 生效，ERROR 0。
 - 原在線 `dsv41flash` 測試後已還原（READY 04:03:39、health 200）。
-- **本文件 §5.5–§5.6 的 decode/prefill/needle/soak 數據是舊 override 下量得**；新 sampling 的完整 sweep 待補。
+- **新 sampling 全套重跑（2026-12-19 12:49–13:31）**：
+  - 35b cluster C1–C8 `117.4 / 179.8 / 196.6 / 269.0 / 294.8 / 343.0 / 388.7 / 426.7`（**Σ 2216.0**；舊取樣 2177.8 +1.8%／舊 0.33 2558.0 −13.4%）；
+    single `94.1 / 133.0 / 163.9 / 212.3 / 242.9 / 281.9 / 307.0 / 327.5`（**Σ 1762.6**；舊取樣 1591.6 +10.7%／舊 0.33 1694.0 +4.0%）；全格 `any_errors=0`。
+  - cluster prefill 245K **5,529.1 tok/s**（44.31 s）／1M **5,079.6**（196.87 s）；needle 245K/1M 均 **exact ✓**（43.89 s／241.38 s）；
+    soak **265 req／0 err／0 probe mismatch／32 truncated／252.6 tok/s／p50 3.643 s／p95 9.437 s**。
+  - single prefill 245K **4,855.9**（50.46 s）／1M **4,636.2**（215.70 s）；needle 245K/1M **exact ✓**（50.10 s／266.94 s）；
+    soak **206 req／0 err／0 probe mismatch／22 truncated／190.2 tok/s／p50 4.613 s／p95 12.444 s**。
+  - 證據：`~/docker-stacks/logs/35b/rerun-sweep-035-sampling-{cluster,single}.log`、`prefill-035-{cluster,single}-sampling-*.log`、`needle-035-{cluster,single}-sampling.jsonl`、`soak-035-{cluster,single}-sampling.{log,jsonl}`。
+  - 還原 `dsv41flash`：13:31:33→13:36:48 READY、health 200（node0/node1 containers 恢復在線）。
+- **§5.5–§5.6 的 35b 數據為 2026-12-17 舊 override 基線**，現行值為上方新 sampling 重跑；27b 不受影響。
 
 ## 6. 回滾
 

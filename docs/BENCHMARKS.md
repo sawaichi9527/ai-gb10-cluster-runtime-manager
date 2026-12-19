@@ -1187,9 +1187,25 @@ Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
   `AEON4 online`、tool call 200；35b single node0 03:51:56→03:55:01（**3m05s**）、node1 03:55:15→03:58:20
   （**3m05s**）、health 200/models aeon/plain/tool 全 PASS；兩節點 argv 與 server log 均顯示新
   `override_generation_config` 六鍵。無 ERROR 行。
-- **C1–C8（§15.5）、prefill/needle/soak（§15.6）是舊 override 下量得**；新 sampling defaults 的完整
-  sweep 尚未重跑，勿把舊 decode/prefill 數字當成新 sampling 下的同條件結果。
-- 測試完成後已停 35b；原先在線的 `dsv41flash` 已自動還原（03:58:25→04:03:39 READY，health 200）。
+- **2026-12-19 12:49–13:31 新 sampling 全套重跑（35b cluster + single node0）**：C1–C8 每格
+  `any_errors=0`、`REPS=3` 中位、`PREFILL_RUNS=0`：
+
+| 臂 | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ | vs 舊取樣 | vs 舊 0.33 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 35B cluster 新 sampling（12-19） | 117.4 | 179.8 | 196.6 | 269.0 | 294.8 | 343.0 | 388.7 | 426.7 | **2216.0** | +1.8 % | −13.4 % |
+| 35B single 新 sampling（12-19） | 94.1 | 133.0 | 163.9 | 212.3 | 242.9 | 281.9 | 307.0 | 327.5 | **1762.6** | +10.7 % | +4.0 % |
+| 35B cluster 舊取樣（§15.5） | 94.5 | 164.7 | 197.4 | 275.9 | 302.7 | 341.1 | 384.2 | 417.3 | 2177.8 | — | −14.9 % |
+| 35B single 舊取樣（§15.5） | 59.1 | 128.9 | 160.8 | 194.3 | 224.3 | 254.5 | 276.7 | 293.0 | 1591.6 | — | −6.0 % |
+
+  - 新 sampling reps：cluster C1 `[67.6,125.6,117.4]`、C8 `[414.6,451.0,426.7]`；single C1 `[82.4,104.4,94.1]`、C8 `[315.8,327.5,328.4]`；acceptance 31.6–55.6%。
+  - 新 sampling 長 context／soak：35B cluster 245K prefill **5,529.1 tok/s**（44.31 s）、1M **5,079.6**（196.87 s）；
+    needle 245K **exact ✓**（43.89 s）、1M **exact ✓**（241.38 s）；soak C=4×300s **265 req／0 err／0 probe mismatch／32 truncated／252.6 tok/s／p50 3.643 s／p95 9.437 s**。
+    35B single 245K **4,855.9 tok/s**（50.46 s）、1M **4,636.2**（215.70 s）；needle 245K **exact ✓**（50.10 s）、1M **exact ✓**（266.94 s）；
+    soak **206 req／0 err／0 probe mismatch／22 truncated／190.2 tok/s／p50 4.613 s／p95 12.444 s**。
+  - 原始檔：`~/docker-stacks/logs/35b/rerun-sweep-035-sampling-{cluster,single}.log`、`prefill-035-{cluster,single}-sampling-*.log`、
+    `needle-035-{cluster,single}-sampling.jsonl`、`soak-035-{cluster,single}-sampling.{log,jsonl}`。
+  - 測試完成後已停 35b；原先在線的 `dsv41flash` 已還原（03:58:25→04:03:39 READY 為凌晨驗證，重跑後 13:31:33→13:36:48 READY，health 200）。
+- **§15.5／§15.6 的 35b 數字為 2026-12-17 舊 override 基線**（已由上表新 sampling 取代現行值）；27b 數據不受影響。
 
 ### 15.5 C1–C8 decode sweep（2026-12-17 17:05–17:44 CST）
 
