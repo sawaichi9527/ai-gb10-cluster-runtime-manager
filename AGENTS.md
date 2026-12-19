@@ -208,14 +208,17 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (still issue #160), `prompt_reuse` OK 99–100%, `vision_order.py` 22/22, `concurrent_check` 4/4,
   `session_marks_check` skipped (opt-in off); decode C1–C4 medians 67.8/112.3/138.3/148.4 tok/s
   (parity with v1.4.2 66.6/111.5/136.8/149.6), cold prefill 20K 3,303.8 tok/s, soak C=4×300s
-  101 req/0 err/0 probe mismatch/111.7 tok/s. Do NOT import individual reporter tuning knobs from
-  issue #170 — follow official tags only. zerozik overlay repo moved `0a33e2e9` → `b14b2a45`
-  (2026-12-18) with docs/scripts/SVG only; the overlay safetensors is still 682,276,176 B sha256
-  `7d6d6c06…` so the grafted `…-Ablit` checkpoint is unchanged. v1.4.2 baseline (kept for history):
-  cold prefill 20K 3,411.9 tok/s, prompt reuse 99%, soak 96 req/0 err/0 probe mismatch;
-  long-context probe (actual 40K/160K prompt, not re-run on v1.4.6) 1214 decode 98.5/88.0 vs
-  1017 87.7/74.1 tok/s — 1214 faster at long context on our pins, opposite to issue #186's report
-  (details `docs/BENCHMARKS.md` §14.8; v1.4.6 upgrade in §14.9).
+  101 req/0 err/0 probe mismatch/111.7 tok/s; long-context 40K/160K (same harness, actual
+  prompt 40,006/159,889 tok, 3 reps) decode 97.9/94.6 tok/s, TTFT 12.920/58.970 s (v1.4.2
+  98.5/88.0, TTFT 12.920/58.726 s → 40K parity, 160K +7.5 %); `tools/needle.py` (~60% depth,
+  thinking on) 194,871 tok and 942,597 tok both CORRECT (74.8 s / 617.7 s). Do NOT import
+  individual reporter tuning knobs from issue #170 — follow official tags only. zerozik overlay
+  repo moved `0a33e2e9` → `b14b2a45` (2026-12-18) with docs/scripts/SVG only; the overlay
+  safetensors is still 682,276,176 B sha256 `7d6d6c06…` so the grafted `…-Ablit` checkpoint is
+  unchanged. v1.4.2 baseline (kept for history): cold prefill 20K 3,411.9 tok/s, prompt reuse
+  99%, soak 96 req/0 err/0 probe mismatch; 40K/160K decode 98.5/88.0 vs 1017 87.7/74.1 tok/s
+  (details `docs/BENCHMARKS.md` §14.8; v1.4.6 upgrade in §14.9). 24–48h observation explicitly
+  not run (user decision).
   Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
   (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
   @ `1a12e48d`, `wo_b_l10_35_1214.safetensors`) converted to EXL3 5.0bpw mul1 by

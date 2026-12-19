@@ -1118,6 +1118,19 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   （v1.4.2：96 req、0 err、0 probe mismatch、110.0 tok/s、p50 12.65／p95 21.827）。
   artifacts：`~/Downloads/gb10-workspace/output/soak-dsv41flash-v146.{log,jsonl}`、
   `bench-dsv41flash-v146.log`。長 context 40K/160K 未重測（沿用 §14.8）。
+- Long-context 重測（同 §14.8 一次性 harness，`--ctx 32768 131072 --decode 200 --reps 3`：
+  實際 prompt_tokens 40,006／159,889，streaming 扣 TTFT，3 reps 中位）：
+  - 40K：decode 99.4/96.8/97.9 → **97.9 tok/s**；TTFT 12.913/12.920/12.923 → **12.920s**
+    （v1.4.2 98.5／12.920s → −0.6%／TTFT 相同）。
+  - 160K：decode 94.6/85.5/102.3 → **94.6 tok/s**；TTFT 58.970/58.169/59.272 → **58.970s**
+    （~2,711 tok/s；v1.4.2 88.0／58.726s → **+7.5%**／TTFT +0.4%）。
+  - artifact：`~/Downloads/gb10-workspace/output/bench/longctx-1214-v146.{jsonl,log}`。
+- Needle（官方 kit `tools/needle.py`，~60% depth、greedy temp 0/seed 1234、secret
+  `violet-harbor-7291`、thinking 預設 on、max_tokens 2048）：
+  - `248000` → **194,871 tok**，`CORRECT`，prefill 74.033s（~2,632 tok/s）／total 74.8s。
+  - `1200000` → **942,597 tok**，`CORRECT`，prefill 615.987s（~1,530 tok/s）／total 617.7s。
+  - artifact：`~/Downloads/gb10-workspace/output/bench/needle-v146-{248k,1200k}.log`。
+- 24–48h 觀察未做（使用者指定不做）；新 opt-in 參數維持關閉。
 - 完整記錄：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7。
 
 ---
