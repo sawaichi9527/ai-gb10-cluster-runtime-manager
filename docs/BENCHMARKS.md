@@ -1100,7 +1100,7 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   `~/Downloads/gb10-workspace/output/dsv41flash-local.sh-v142.bak`）；`prepare.sh` ~35m50s
   重建 `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`（node0 `sha256:3bfb51f0…` 26.9G／
   node1 `sha256:9f98bc7a…` 55.2G）並同步 AOT assets 528M；舊 v1.4.2 image
-  `…-61b951c4bf15` 暫留兩節點作 rollback。
+  `…-61b951c4bf15` 當時暫留兩節點作 rollback（已於 2026-12-20 刪除）。
 - 開機 `gb10 use dsv41flash` 15:15:06 → READY 15:20:42（**5m36s**）；memguard／guardrails 生效
   （hard 2.0 / ws 3.0 / graph 3.5 GiB、graphs_max 24、programs_max 64）；load 後 available
   node0 5.8 GiB／node1 6.7 GiB。
@@ -1149,7 +1149,8 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   `prepare.sh` 19:24:00→20:00:46（**36m46s**）重建
   `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`（node0 `sha256:277f4958…` 26.9G／node1
   `sha256:3d207e78…` 55.2G；AOT assets 528M 不變）；舊 v1.4.6 `…-b8fada8cbca9` 與 v1.4.2
-  `…-61b951c4bf15` 皆留作 rollback。Boot 20:01:13→READY 20:06:38（**5m25s**；loaded
+  `…-61b951c4bf15` 已於 2026-12-20 從兩節點刪除，各節點只留 v1.5.2 image（node1 磁碟
+  50%→43%）。Boot 20:01:13→READY 20:06:38（**5m25s**；loaded
   in 293.3s）。預設生效：NCCL 8 connections、device arena pack（3091 buffers／104.46 GiB／
   1 mapping／0.9 MiB slack）、expert stacks 258 read in place（0.55 GiB not allocated）、
   vision MALLOC_*；load 後 available **node0 7.3 GiB／node1 9.1 GiB**（v1.4.6 5.8／6.7）。

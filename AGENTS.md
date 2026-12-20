@@ -197,8 +197,9 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   upgrade from v1.4.6 `fc5cc7fc`; patches 0001–0118; TensorFold `83b5b7f1`; 10 commits from
   v1.4.6, new patches 0111–0118 rebuilt into the image); image locally built
   `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa` (node0 `sha256:277f4958…` 26.9G / node1
-  `sha256:3d207e78…` 55.2G; old v1.4.6 `…-b8fada8cbca9` and v1.4.2 `…-61b951c4bf15` kept on
-  both nodes for rollback). `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups
+  `sha256:3d207e78…` 55.2G; old v1.4.6 `…-b8fada8cbca9` and v1.4.2 `…-61b951c4bf15` were
+  removed from both nodes on 2026-12-20 after validation, leaving only the v1.5.2 image on
+  each node; rollback now requires checking out an older tag and rebuilding with prepare.sh). `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups
   `dsv41flash-local.sh-v146.bak` / `-v142.bak` under `~/Downloads/gb10-workspace/output/`).
   v1.5.2 memory reclaim defaults are active out of the box (`ENGINE_NCCL_TRIM=1` → NCCL 8
   connections; `ENGINE_MALLOC_TUNING=1`; `ARENA=pack` → 3091 buffers/104.46 GiB/1 mapping;
