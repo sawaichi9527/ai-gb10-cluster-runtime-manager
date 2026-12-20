@@ -25,7 +25,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | 看現在誰在線／打一發 smoke | `gb10 status` · `gb10 smoke` |
 | 停掉／重啟上次的 lane | `gb10 stop` · `gb10 restart [lane]`（無參數＝`state/last-cluster-profile`） |
 
-**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-19**（`dsv41flash` 跟進 Mia kit 官方 **v1.4.6**：`fc5cc7fc`、patches 0001–0110，重建 image `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`，`local.sh` 不變、舊 v1.4.2 image 暫留 rollback；gate 重跑通過（`concurrent == solo` 仍 4/8，上游 #160）、C1–C4 4 次中位 **67.8/112.3/138.3/148.4**（與 v1.4.2 持平）、20K prefill **3303.8**、soak **101 req／0 err／0 probe mismatch**；長 context 40K/160K **97.9/94.6**、needle 195K/943K ✓；`dsv41flash` 在線 health 200。同日 `35b` cluster＋single 跟進官方 **2026-12-17 Sampling 更新**：`--override-generation-config` 改為 `temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0 / presence_penalty 0.5 / repetition_penalty 1.0`；三路 reboot／smoke／tool／compose-verify PASS，並已用新 sampling 預設**完成 C1–C8、245K/1M prefill、needle、soak 全套重跑**；測試期間暫停的 `dsv41flash` 已還原在線、`:1234` health 200。其餘同 **2026-12-17（晚）**：`27b`／`35b` 升級至 **aeon-vllm-ultimate 0.35.0**：35b 換 AEON4 Qwen4-35B-A3B LIBERATED NVFP4、契約 1M × 8、prefix caching ON；27b 模型/參數不變、prefix caching OFF；四種 lane 皆實 boot／smoke／tool／vision 驗證通過；**舊 0.33 images 與舊 35b 權重已移除**；同日較早完成 `dsv41flash` 1214 上線、官方 v1.4.2 升級、退役 0731 三條與 1017 兩條 lane，詳 handoff）。
+**現役一律以 `gb10 status` 為準**。本文最後一次校正：**2026-12-20**（`dsv41flash` 跟進 Mia kit 官方 **v1.5.2**：`f8a36308`、patches 0001–0118（0111–0118 含 RoCE extended verbs／L2PF skip_ix／Engram io_uring 硬化／tool_choice none 修復／巢狀 DSML／vision read deadline），重建 image `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`，`local.sh` 不變、舊 v1.4.6／v1.4.2 image 暫留 rollback；v1.5.2 記憶體回收預設生效（load 後 available node0 7.3 GiB／node1 9.1 GiB，v1.4.6 5.8／6.7）；gate 重跑通過（`concurrent == solo` 仍 4/8，上游 #160；`toolcheck`／`anthropiccheck` 7/7 PASS）、C1–C4 4 次中位 **66.4/113.9/135.5/156.6**（C4 +5.5%）、20K prefill **3386.4**、soak **109 req／0 err／0 probe mismatch／118.4 tok/s（+6.0%）**、needle 195K/943K CORRECT；長 context 40K/160K 6 reps 中位 **80.7/82.5**（低於 v1.4.6 97.9/94.6、變異大待 A/B）；`dsv41flash` 在線 health 200。2026-12-19：`35b` cluster＋single 跟進官方 **2026-12-17 Sampling 更新**：`--override-generation-config` 改為 `temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0 / presence_penalty 0.5 / repetition_penalty 1.0`；三路 reboot／smoke／tool／compose-verify PASS，並已用新 sampling 預設**完成 C1–C8、245K/1M prefill、needle、soak 全套重跑**；測試期間暫停的 `dsv41flash` 已還原在線、`:1234` health 200。其餘同 **2026-12-17（晚）**：`27b`／`35b` 升級至 **aeon-vllm-ultimate 0.35.0**：35b 換 AEON4 Qwen4-35B-A3B LIBERATED NVFP4、契約 1M × 8、prefix caching ON；27b 模型/參數不變、prefix caching OFF；四種 lane 皆實 boot／smoke／tool／vision 驗證通過；**舊 0.33 images 與舊 35b 權重已移除**；同日較早完成 `dsv41flash` 1214 上線、官方 v1.4.2 升級、退役 0731 三條與 1017 兩條 lane，詳 handoff）。
 要看此刻誰在線就 `gb10 status`，不要相信本文的任何「現役」字樣。「現役」只表示**此刻在線**：
 `qwen38fn-nvfp4`（原名 `qwen38flash-tensorfold`）是 Qwen3.8 的唯一 TF lane（vLLM 版已於 2026-12-09 退役）。
 
@@ -56,7 +56,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker
 | `qwen38fn-nvfp4` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建） | Qwen3.8 Flash-Next 125B NVFP4 **stock**（MTP drafts） | 262144 · 8 · KV fp8 | C1 **55.5** → C8 **284.4** · 261K prefill 2989 · **1 min 53 s** · 詳 **§5.6** |
 | `qwen38fn-ablit` | TensorFold · `tensorfold-qwen38fn:zig-db28187`（自建，共用） | 同架構的 **abliterated** 版（dealignai，MTP 本地重打包） | 262144 · 8 · KV fp8 | C1 **67.4** → C8 **380.5** · 261K prefill 3104 · MTP acceptance **68.2 %** · 詳 **§5.6b** |
 | `mimo26flash` | vLLM · `tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` | `mimo-v2.6-flash-mopd`（MXFP4 QAT）＋ DFlash2 n=7 | 262144 · 8 · KV fp8 | C1 **29.3** → C8 **63.1** · 245K prefill 724.3 · 詳 **§5.7** |
-| `dsv41flash` | Mia TF Zig v1.4.6 · `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **67.8** → C4 **148.4**（4 次中位；C2 112.3／C3 138.3）· 20K prefill **3304** · soak 101 req／0 err · 長 context（同 harness）40K/160K **97.9/94.6** · needle 195K/943K ✓ · 詳 **§5.8b** |
+| `dsv41flash` | Mia TF Zig v1.5.2 · `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`（自建） | 1214 **EXL3 v3** 2.9bpw ＋ Engram 47/48 ＋ **drowzeys ABLIT**（graft） | 1048576 · 4 · vision | C1 **66.4** → C4 **156.6**（4 次中位；C2 113.9／C3 135.5）· 20K prefill **3386** · soak 109 req／0 err（118.4 tok/s，+6.0%）· 長 context 40K/160K **80.7/82.5**（6 reps 中位；v1.4.6 97.9/94.6，變異大待 A/B）· needle 195K/943K ✓ · 詳 **§5.8b** |
 
 > **已退役（2026-12-17）**：
 > - **DeepSeek-V4.1-Flash-1017** 版本（舊 `dsv41flash` 1M × 4／`dsv41flash-256k8` 256K × 8，**已退役**；現役 `dsv41flash` 是下方 1214）：Mia TF Zig + EAQ v1 2.9bpw + ABLIT，封存 `_overdue_recipe/dsv41flash_deepseek-v4.1-flash-1017_tensorfold-dsv41-exl3-tp2-8a98ae503d85_20261217/`，節點 image／checkpoint／Engram／cache 已刪除。
@@ -91,14 +91,25 @@ Engram、kit、NFS export 與 cache 已刪除。原量測留在 `docs/BENCHMARKS
   @ `1a12e48d`（`wo_b_l10_35_1214.safetensors`）由 `zerozik/…-EXL3-mul1-wo_b-drowzeys-ablit`
   @ `0a33e2e9` 轉成 EXL3 5.0bpw mul1 overlay，再以 `graft_exl3_wo_b.py` 套到 Mia v3：
   **104 tensors／layers 10–35（26 層）**，只重寫 26 個 shard、其餘 hardlink；stock 保留。
-- 引擎：Mia v1214 recipe `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `fc5cc7fc`
-  （tag **v1.4.6**，2026-12-19 由 v1.4.2 `e3eaf5b8` 升級；patches 0001–0110、TensorFold `83b5b7f1`；
-  模型／Engram／drowzeys overlay 不變，zerozik 新 revision `b14b2a45` 僅文件變更）；kit
+- 引擎：Mia v1214 recipe `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `f8a36308`
+  （tag **v1.5.2**，2026-12-20 由 v1.4.6 `fc5cc7fc` 升級；patches 0001–0118、TensorFold
+  `83b5b7f1`；模型／Engram／drowzeys／zerozik 權重皆不變）；kit
   `~/docker-stacks/mia-TensorFold-dsv41flash/`；自建 image
-  `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`（舊 v1.4.2 `…-61b951c4bf15` 暫留 rollback）。
+  `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`（舊 v1.4.6 `…-b8fada8cbca9` 與 v1.4.2
+  `…-61b951c4bf15` 暫留 rollback）。
 - 契約：1,048,576 × 4（`POOL_TOKENS=1572864`）、`MAX_TOKENS=262144`、vision sidecar
   （`dsv41-1214-vision`，最多 50 圖）、sessions on、`aeon`、`:1234`、`API_KEY=1`（共用 `tf-api-key`）。
-- 實測 v1.4.6（2026-12-19，同 v1.4.2 設定：`BENCH_IGNORE_EOS=1`、200 tok、temp 0、seed 0、
+- 實測 v1.5.2（2026-12-20，同 v1.4.2 設定：`BENCH_IGNORE_EOS=1`、200 tok、temp 0、seed 0、
+  thinking off，4 次中位）：C1 **66.4**／C2 **113.9**／C3 **135.5**／C4 **156.6** tok/s
+  （對 v1.4.6 67.8/112.3/138.3/148.4 為 −2.1/+1.4/−2.0/+5.5 %）；cold prefill 20K
+  **3386.4** tok/s（5.920s，+2.5%）；soak C=4×300s **109 req／0 err／0 probe mismatch／
+  118.4 tok/s**（+6.0%）、p50 12.383s／p95 18.899s；`prompt_reuse.py 20000` OK（99–100%）；
+  `vision_order.py` 22/22 PASS；`toolcheck` OK、`anthropiccheck` 7/7 all ok；`gb10 smoke`
+  DONE、`tools/smoke.py` 全 PASS；`validate.py` 除 `concurrent == solo` FAIL 4/8（#160，
+  仍存在）外全 PASS（video SKIP）；長 context 同 harness（6 reps）40K/160K **80.7／82.5**
+  tok/s、TTFT ~13.1／59.05s（低於 v1.4.6 97.9／94.6、變異大，待 A/B）；官方 `tools/needle.py`
+  **194,871／942,597 tok 皆 CORRECT**。
+- 實測 v1.4.6 基線（2026-12-19，同 v1.4.2 設定：`BENCH_IGNORE_EOS=1`、200 tok、temp 0、seed 0、
   thinking off，4 次中位）：C1 **67.8**／C2 **112.3**／C3 **138.3**／C4 **148.4** tok/s
   （對 v1.4.2 66.6/111.5/136.8/149.6 為 +1.8/+0.7/+1.1/−0.8 %，持平）；cold prefill 20K
   **3303.8** tok/s（6.068s）；`prompt_reuse.py 20000` OK（99–100%）；soak C=4×300s **101 req／
@@ -174,7 +185,7 @@ engine 同一顆、契約同一份，差別只有 checkpoint（與它的 MTP 來
 gb10 list                       # 6 條服務 lane
 gb10 use 27b                    # 預設；TP2 冷啟後等 /health
 gb10 use qwen38fn-nvfp4 # 同權重、TensorFold 引擎（decode 快、冷啟 ~2 分）
-gb10 use dsv41flash      # 1214（1M × 4，Mia TF v1.4.6 + drowzeys ABLIT）
+gb10 use dsv41flash      # 1214（1M × 4，Mia TF v1.5.2 + drowzeys ABLIT）
 gb10 stop                       # cluster-down（兩節點）
 gb10 restart [lane]             # 無參數 = state/last-cluster-profile
 gb10 status                     # 兩節點、RDMA、KV、health
@@ -498,8 +509,33 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   `dsv41flash-256k8` C1–C8 **97.7 / 118.1 / 143.1 / 177.5 / 184.1 / 186.0 / 185.2 / 187.5**；
   200K prefill **2,414.9** tok/s；詳 `docs/BENCHMARKS.md` §13。
 
-### 5.8b `dsv41flash` — 1214 EXL3 v3 2.9bpw ＋ drowzeys ABLIT（2026-12-17；2026-12-19 升 v1.4.6）
+### 5.8b `dsv41flash` — 1214 EXL3 v3 2.9bpw ＋ drowzeys ABLIT（2026-12-17；2026-12-19 升 v1.4.6；2026-12-20 升 v1.5.2）
 
+- **v1.5.2 升級（2026-12-20）**：官方 tag **v1.5.2** `f8a36308`（2026-12-20，相對於 v1.4.6
+  共 10 commits、中間 tags v1.5.0 `dc2ebf9a`／v1.5.1 `0e04751f`／v1.5.2 `f8a36308`；
+  patches **0001–0118**，新增 **0111–0118**）。重點：0111 RoCE extended verbs／Thread Domain／
+  inline 924B；0112 decode L2PF skip_ix；0113 Engram io_uring deadline 硬化；0114 `tool_choice:"none"`
+  保留 prompt tools；0115 image swap preimage snapshot；0116 巢狀 DSML markup；0117 先送 decode
+  再 finals（SSE gap）；0118 vision image read deadline；v1.5.0 另有 `MAX_TOKENS` 預設 262144、
+  截斷 JPEG 恢復、`fleet-doctor.py`／`weights-integrity.py`／`hang-capture.sh`；v1.5.1 加 vision
+  startup fail-fast；v1.5.2 記憶體回收預設全開（`ENGINE_NCCL_TRIM=1`、`ENGINE_MALLOC_TUNING=1`、
+  `ARENA=pack`、`EX_STACKS=1`、`STREAM_LAZY=1`、vision 權重 streaming／page-cache drop；
+  `VISION_IDLE_UNLOAD_S` 在 worker 預設 60；opt-in `SESSION_MARKS` 等仍關）。`local.sh` 原樣保留
+  （sha256 `1241ca53…`，備份 `~/Downloads/gb10-workspace/output/dsv41flash-local.sh-v146.bak`）；
+  `prepare.sh` 19:24:00→20:00:46（**36m46s**）重建 **`tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`**
+  （node0 id `277f4958…`／26.9G、node1 id `3d207e78…`／55.2G；AOT assets 528M 不變）；舊 v1.4.6
+  `…-b8fada8cbca9` 與 v1.4.2 `…-61b951c4bf15` 均留作 rollback。`gb10 use dsv41flash`
+  20:01:13→READY 20:06:38（**5m25s**，`loaded in 293.3s`）；預設生效：NCCL 8 connections、
+  arena pack（3091 buffers／104.46 GiB／1 mapping／0.9 MiB slack）、258 expert stacks in place
+  （0.55 GiB not allocated）、vision MALLOC_*；load 後 available **node0 7.3 GiB／node1 9.1 GiB**
+  （v1.4.6 5.8／6.7 GiB）。Gate：`gb10 smoke` DONE、`tools/smoke.py` 全 PASS、`validate.py`
+  除 `concurrent == solo` FAIL 4/8（#160 仍在）外全 PASS（video SKIP）、`prompt_reuse 20000` OK、
+  `vision_order` 22/22 PASS、`concurrent_check` 4/4 ok、`toolcheck` OK、`anthropiccheck` 7/7 all ok。
+  Decode 4 次中位 C1–C4 **66.4／113.9／135.5／156.6**（vs v1.4.6 −2.1／+1.4／−2.0／**+5.5 %**）；
+  20K prefill **3386.4**（+2.5%）；soak **109 req／0 err／0 probe mismatch／118.4 tok/s**
+  （+6.0%，p50 12.383s／p95 18.899s）；needle 194,871／942,597 tok 皆 **CORRECT**。長 context 同
+  harness 6 reps 中位 40K/160K **80.7／82.5** tok/s（TTFT ~13.1／59.05s；低於 v1.4.6 97.9／94.6、
+  變異大 58.6–99.4，列為待 A/B 觀察，非 gate 阻斷）。
 - **v1.4.6 升級（2026-12-19）**：官方 tag **v1.4.6** `fc5cc7fc`（2026-12-18，20 commits；
   patches **0001–0110**，新增 0094–0110：Engram resume crash、PFD FP8 scratch race、vision retry、
   prediction capability、`PREFILL_OLDEST_PCT`、DSML tool params、第二 system mark、top-k
@@ -520,8 +556,8 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   decode **97.9／94.6** tok/s、TTFT **12.920／58.970s**（v1.4.2 為 98.5／88.0、TTFT
   12.920／58.726s → 40K 持平、160K **+7.5%**）；官方 `tools/needle.py`（~60% depth、thinking
   on）：194,871 tok **CORRECT**（74.8s）、942,597 tok **CORRECT**（617.7s）。
-- **配方／kit（v1.4.2 上線記錄）**：`MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `fc5cc7fc`
-  （tag **v1.4.6**，2026-12-19 由 v1.4.2 `e3eaf5b8` 升級；patches 0001–0110、TensorFold `83b5b7f1`），
+- **配方／kit（v1.4.2 上線記錄）**：`MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `f8a36308`
+  （tag **v1.5.2**，2026-12-20 由 v1.4.6 `fc5cc7fc` 升級；patches 0001–0118、TensorFold `83b5b7f1`），
   clone 在 `~/docker-stacks/mia-TensorFold-dsv41flash/`（2026-12-17 由 `-1214` 改名；lane 名
   `dsv41flash-1214` → `dsv41flash`）。
   `scripts/local.sh` 覆寫上游 1017 預設：
@@ -542,9 +578,10 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
 - **Graft**：zerozik `exl3_wo_b_l10_35_drowzeys.safetensors`（682,276,176 B，sha256 `7d6d6c06…`，
   104 tensors / layers 10–35）以 `graft_exl3_wo_b.py` 套到 stock Mia v3；只重寫 26 個 shard，
   其餘 hardlink（stock 成交量不變）。
-- **建置／準備**：image `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`（26.9G，v1.4.6；node0 建置，
-  `prepare.sh` 已同步 image/資產到 node1；舊 v1.4.2 `…-61b951c4bf15` 暫留作 rollback）；v1.4.6
-  `prepare.sh` 約 35m50s（重建 image 含 patches 0094–0110 與 AOT，模型與 Engram 沿用）。
+- **建置／準備**：image `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`（26.9G，v1.5.2；node0 建置，
+  `prepare.sh` 已同步 image/資產到 node1；舊 v1.4.6 `…-b8fada8cbca9` 與 v1.4.2 `…-61b951c4bf15`
+  均暫留作 rollback）；v1.5.2 `prepare.sh` 約 **36m46s**（重建 image 含 patches 0111–0118 與
+  AOT，模型與 Engram 沿用）；v1.4.6 約 35m50s（舊 image `…-b8fada8cbca9`）。
   v1.4.2 建置（2026-12-17，舊 image `…-61b951c4bf15`）約 38 分；v1.4 首次建置（舊 image
   `24c590bce56a`）曾在 apt fetch 遇到暫時性網路失敗，重跑即過；舊 v1.4 image
   `tensorfold-dsv41:dsv41-mul1-tp2-24c590bce56a` 已於 2026-12-17 自兩節點刪除。
@@ -560,8 +597,14 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
 - **開機**：v1.4 第一次 `gb10 use dsv41flash` 09:48:52 → READY 09:56:47（~8 分）；
   暖重啟 10:15:11 → READY 10:20:24（~5 分 13 秒）。v1.4.2 升級後 11:47:58 起 → health 200 11:55:43
   （~7 分 45 秒；引擎回報 `loaded in 418.0s`）；v1.4.6 升級後 15:15:06 → READY 15:20:42
-  （**5m36s**）；此 recipe 每次仍重讀 199G 權重，故非 1017 的 ~38 秒。
+  （**5m36s**）；v1.5.2 升級後 20:01:13 → READY 20:06:38（**5m25s**）；此 recipe 每次仍重讀
+  199G 權重，故非 1017 的 ~38 秒。
   容器 `dsv41-1214-exl3-tf`（兩節點）＋ `dsv41-1214-vision`（node0）。
+- **量測 v1.5.2（2026-12-20，同 v1.4.2 設定，4 次中位）**：C1 **66.4**／C2 **113.9**／
+  C3 **135.5**／C4 **156.6** tok/s（對 v1.4.6 67.8／112.3／138.3／148.4 為 −2.1／+1.4／−2.0／+5.5 %）；
+  20K prefill **3386.4** tok/s（5.920s）；soak C=4×300s **109 req／0 err／0 probe mismatch／
+  118.4 tok/s**（p50 12.383s／p95 18.899s）；長 context 6 reps 中位 40K/160K **80.7／82.5**；
+  needle 194,871／942,597 tok CORRECT。
 - **量測 v1.4.6（2026-12-19，同 v1.4.2 設定，4 次中位）**：C1 **67.8**／C2 **112.3**／
   C3 **138.3**／C4 **148.4** tok/s（與 v1.4.2 66.6／111.5／136.8／149.6 持平）；20K prefill
   **3303.8** tok/s（6.068s）；soak C=4×300s **101 req／0 err／0 probe mismatch**／111.7 tok/s／
@@ -585,13 +628,14 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   （1214 greedy 不精確：DSpark drafts 會使重複 prompt 不同；`concurrent != solo` 即使 drafts off、
   `EXPERT_TOPP` on/off 皆如此）→ `validate.py` 唯一 FAIL `concurrent == solo 4/8`、手動
   `solo_vs_solo2 6/8` 皆符合此 open bug，不是本機設定；等上游修。另 #177（prompt cache）已關閉，
-  本 lane v1.4、v1.4.2、v1.4.6 的 prompt reuse 實測皆 99–100% PASS；v1.4.6 重跑
+  本 lane v1.4、v1.4.2、v1.4.6、v1.5.2 的 prompt reuse 實測皆 99–100% PASS；v1.5.2 重跑
   `validate.py` 的 `concurrent == solo` 仍為 4/8（同 #160）。
 - **備註**：`gb10 status` 的 RDMA/NET 與 KV 區塊目前空白（v1214 log 格式與舊 parser 差異；
-  model/health 正常）；v1.4.6 預設記憶體 guardrails 生效（hard 2.0 / ws 3.0 / graph 3.5 GiB、
-  graphs_max 24、programs_max 64、memguard 2.0 GiB），load 後 available node0 **5.8 GiB**／
-  node1 **6.7 GiB**（v1.4 約 4.1／v1.4.2 約 5 GiB）；新 opt-in 參數全未開。
-  若 load/多圖有壓力可設 `VISION_ON_WORKER=1`。
+  model/health 正常）；v1.5.2 預設記憶體回收生效（`ENGINE_NCCL_TRIM=1`、`ENGINE_MALLOC_TUNING=1`、
+  `ARENA=pack`、`EX_STACKS=1`、`STREAM_LAZY=1`；NCCL 8 connections、3091 buffers packed／
+  104.46 GiB／0.9 MiB slack、258 expert stacks in place 省 0.55 GiB；load 後 available node0
+  **7.3 GiB**／node1 **9.1 GiB**，高負載測試後約 5／8 GiB；v1.4.6 為 5.8／6.7 GiB）；v1.4.6
+  的 opt-in 參數維持關閉。若 load/多圖有壓力可設 `VISION_ON_WORKER=1`。
 
 ### 5.9 `comfyui-jdaln` — Node1 唯一 ComfyUI（`:8188`）
 
@@ -686,6 +730,7 @@ checkpoint／Engram／cache，均已於 2026-12-17 自兩節點刪除（設定�
 
 | 版本 | 日期 | 重點 |
 |---|---|---|
+| **v2.8.0（未 tag，續四）** | 2026-12-20 | **`dsv41flash` 升級 Mia kit 官方 v1.5.2**（`f8a36308`；v1.5.0→v1.5.2，patches 0001–0118 新增 0111–0118：RoCE extended verbs/inline、L2PF skip_ix、Engram io_uring 硬化、tool_choice none 保留 prompt tools、image swap preimage snapshot、巢狀 DSML、先送 decode 再 finals、vision read deadline、vision fail-fast；v1.5.2 記憶體回收預設 `ENGINE_NCCL_TRIM`／`ENGINE_MALLOC_TUNING`／`ARENA=pack`／`EX_STACKS`／`STREAM_LAZY`）；`local.sh` 不變、`prepare.sh` 36m46s 重建 image `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`（舊 v1.4.6 與 v1.4.2 image 留 rollback；HF 權重皆未變）；boot 5m25s、load 後 available **7.3／9.1 GiB**（v1.4.6 5.8／6.7）；gate：`gb10 smoke`／`tools/smoke.py`／`toolcheck`／`anthropiccheck`（7/7）／`prompt_reuse`／`vision_order` 22/22／`concurrent_check` 4/4 PASS，`validate.py` 僅 `concurrent == solo` 4/8（#160 仍在）；C1–C4 4 次中位 **66.4/113.9/135.5/156.6**（C4 +5.5%）、20K prefill **3386.4**（+2.5%）、soak **109 req／0 err／0 probe mismatch／118.4 tok/s（+6.0%）**、needle 194,871／942,597 tok CORRECT；長 context 6 reps 中位 40K/160K **80.7/82.5**（低於 v1.4.6 97.9/94.6、變異大待 A/B）；`dsv41flash` 在線 health 200 |
 | **v2.8.0（未 tag，續三）** | 2026-12-19 | **`dsv41flash` 升級 Mia kit 官方 v1.4.6**（`fc5cc7fc`；patches 0001–0110，新增 0094–0110 修 Engram resume crash／PFD FP8 scratch race／vision retry／prediction capability／DSML tool params／top-k MAXEPT 31→45／EXL3 L2 hints 等；v1.4.6 記憶體 guardrails 與 lifecycle 強化）；kit checkout v1.4.6、`local.sh` 不變（sha256 `1241ca53…`）、`prepare.sh` ~35m50s 重建 image `tensorfold-dsv41:dsv41-mul1-tp2-b8fada8cbca9`（舊 v1.4.2 image 暫留兩節點 rollback；zerozik 新 rev 僅文件、overlay 權重不變）；boot 5m36s；gate 重跑：`gb10 smoke` DONE、`tools/smoke.py` 全 PASS、`validate.py` 僅 `concurrent == solo` 4/8（上游 #160）、`prompt_reuse` OK、`vision_order` 22/22；C1–C4 4 次中位 **67.8/112.3/138.3/148.4**（與 v1.4.2 持平）、20K prefill **3303.8**、soak **101 req／0 err／0 probe mismatch**／111.7 tok/s；長 context 同 harness 40K/160K decode **97.9/94.6**（TTFT 12.920／58.970s；v1.4.2 98.5/88.0）、官方 needle 194,871／942,597 tok 皆 **CORRECT**；新 opt-in 全未開；`dsv41flash` 維持在線 health 200 |
 | **v2.8.0（未 tag，續二）** | 2026-12-19 | **35b 跟進官方 Sampling 更新**：`--override-generation-config` 換成 `temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0 / presence_penalty 0.5 / repetition_penalty 1.0`；同步 cluster profile 與兩節點 single compose（`b3260ee4…`）；35b cluster＋single node0/node1 reboot、compose-verify、smoke、tool 全 PASS；已用新 sampling 重跑 C1–C8/prefill/needle/soak（cluster Σ 2216.0／single 1762.6；舊取樣基線 2177.8／1591.6）；image `b6fefb13…`／drafter `c5a9152…`／weights 未變；測試後已還原 `dsv41flash` 在線（13:36:48 READY、health 200） |
 | **v2.8.0（未 tag，續）** | 2026-12-17（晚） | **`27b`/`35b` 升 aeon-vllm-ultimate 0.35.0**：35b 換 **AEON4 Qwen4-35B-A3B LIBERATED NVFP4**（`143463c…`）＋ `incoai/Qwen4-35B-A3B-DFlash2`（`c5a9152…`），契約 **1M × 8**、GMU 0.80、prefix caching ON、官方 Qwen4 flags（block-size 2304 / flashinfer_cutlass / engram disk offload / async-scheduling / qwen4 parsers / repetition_penalty 1.0 / DFlash2 depth schedule / FP8 lm heads）；27b 模型與參數不變（262K × 8、GMU 0.85、prefix cache OFF）；兩模式共用統一 0.35 slim image；四種 lane 冷啟 3–5 分、smoke/tool/vision/acceptance PASS、無 ERROR；C1–C8（Σ：27b cluster 907.5／single 645.7、35b cluster 2177.8／single 1591.6）、245K/1M prefill、needle @50%（35b 245K/1M exact）、C=4×300s soak 全 0 error；舊 0.33 images 與舊 35b 權重已於驗證後移除；收工全部 lane 已停 |

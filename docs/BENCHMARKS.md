@@ -951,7 +951,7 @@ EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重
 依據：`~/docker-stacks/mia-TensorFold-dsv41flash/docs/memory-and-safety.md`（KV 為 FP4 壓縮、由 `CONTEXT` 定尺、
 streams 共用；入場 = `prompt + max_tokens + 18`，對齊 2048）。
 
-## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17；2026-12-19 升 v1.4.6 見 §14.9）
+## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17；2026-12-19 v1.4.6 見 §14.9；2026-12-20 v1.5.2 見 §14.10）
 
 Mia v1214 recipe 初始 `b8e638da`（v1.4），2026-12-17 升級至官方 tag **v1.4.2** `e3eaf5b8`
 （patches 0001–0093）、image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（v1.4 舊 image
@@ -1132,6 +1132,53 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   - artifact：`~/Downloads/gb10-workspace/output/bench/needle-v146-{248k,1200k}.log`。
 - 24–48h 觀察未做（使用者指定不做）；新 opt-in 參數維持關閉。
 - 完整記錄：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7。
+
+### 14.10 官方 v1.5.2 升級（`f8a36308`，2026-12-20 19:23–20:35 CST）
+
+- Kit `v1.4.6`（`fc5cc7fc`）→ 官方 tag **v1.5.2**（`f8a363081c04`，2026-12-20，10 commits；
+  mid tags v1.5.0 `dc2ebf9a` / v1.5.1 `0e04751f` / v1.5.2 `f8a36308`；patches **0001–0118**，
+  新增 0111–0118）。TensorFold 仍 `83b5b7f1`；四個 HF 權重 repo pins 皆未變。
+- 變更：v1.5.0（0111 RoCE extended verbs/TD/inline 924B、0112 L2PF skip_ix、0113 Engram
+  io_uring deadline hardening、MAX_TOKENS 預設 262144、vision JPEG recovery、fleet-doctor／
+  weights-integrity／hang-capture）；v1.5.1（0114 tool_choice none 保留 prompt tools、0115
+  preimage swap snapshot、0116 nested DSML、0117 deliver decode before finals、0118 vision
+  read deadline、vision fail-fast）；v1.5.2（記憶體回收預設：`ENGINE_NCCL_TRIM=1`、
+  `ENGINE_MALLOC_TUNING=1`、`ARENA=pack`、`EX_STACKS=1`、`STREAM_LAZY=1`、vision 權重
+  streaming/page-cache drop；`VISION_IDLE_UNLOAD_S` worker 預設 60）。
+- `local.sh` 不變（sha256 `1241ca53…`，備份 `dsv41flash-local.sh-v146.bak`）；
+  `prepare.sh` 19:24:00→20:00:46（**36m46s**）重建
+  `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa`（node0 `sha256:277f4958…` 26.9G／node1
+  `sha256:3d207e78…` 55.2G；AOT assets 528M 不變）；舊 v1.4.6 `…-b8fada8cbca9` 與 v1.4.2
+  `…-61b951c4bf15` 皆留作 rollback。Boot 20:01:13→READY 20:06:38（**5m25s**；loaded
+  in 293.3s）。預設生效：NCCL 8 connections、device arena pack（3091 buffers／104.46 GiB／
+  1 mapping／0.9 MiB slack）、expert stacks 258 read in place（0.55 GiB not allocated）、
+  vision MALLOC_*；load 後 available **node0 7.3 GiB／node1 9.1 GiB**（v1.4.6 5.8／6.7）。
+- Gate：`gb10 smoke` DONE rc=0；`tools/smoke.py` 全 PASS；`validate.py` 除 `concurrent == solo`
+  **FAIL 4/8**（#160 仍在）外全 PASS（video SKIP）；`prompt_reuse 20000` OK（99–100%）；
+  `vision_order` 22/22 PASS；`concurrent_check` 4/4 ok；`toolcheck` OK；`anthropiccheck`
+  7/7 all ok；`session_marks_check` 未跑（opt-in 未開）。
+- Decode（4 次中位）：C1 **66.4**／C2 **113.9**／C3 **135.5**／C4 **156.6** tok/s（各次
+  C1 62.9/67.9/68.3/64.9；C2 113.9/114.1/113.4/113.9；C3 128.2/136.8/136.7/134.2；
+  C4 161.5/154.7/146.7/158.4）；對 v1.4.6（67.8/112.3/138.3/148.4）為 −2.1/+1.4/−2.0/+5.5 %。
+- Cold prefill 20K **3,386.4 tok/s**（20,047 tok、5.920s；v1.4.6 3,303.8，+2.5%）。
+- Soak C=4×300s（thinking on、max_tokens 512）：**109 req、0 err、0 probe mismatch**、
+  34 truncated、36,934 completion tokens、**118.4 tok/s**、p50 12.383s／p95 18.899s
+  （v1.4.6：101 req／111.7 tok/s／p50 12.835／p95 19.092 → +6.0 % tok/s）。
+  artifacts：`~/Downloads/gb10-workspace/output/soak-dsv41flash-v152.{log,jsonl}`。
+- Long-context 同 harness（40,006／159,889 tok、streaming 扣 TTFT、3 reps × 2 輪）：
+  - run1：40K 72.8/90.6/58.6 → **72.8** tok/s（TTFT 13.077s）；160K 73.1/95.7/59.6 →
+    **73.1**（TTFT 59.047s）。
+  - run2：40K 75.3/86.0/99.4 → **86.0**（TTFT 13.178s）；160K 96.6/71.8/91.9 → **91.9**
+    （TTFT 59.066s）。
+  - 6 reps 合併中位：40K **80.7**、160K **82.5** tok/s（TTFT ~13.1／59.05s；v1.4.6 為
+    97.9／94.6、TTFT 12.920／58.970s）→ 低於 v1.4.6 且變異大（58.6–99.4）；C4／soak 反而
+    較好，列為待 A/B 的觀察項（非 gate 阻斷）。artifacts：`longctx-1214-v152.{jsonl,log}`、
+    `longctx-1214-v152-rerun{40k,160k}.jsonl`。
+- Needle（`tools/needle.py`）：`248000` → **194,871 tok CORRECT**（prefill 75.732s／total
+  76.6s）；`1200000` → **942,597 tok CORRECT**（prefill 617.232s／total 619.1s；v1.4.6
+  615.987s／617.7s）。artifacts：`needle-v152-{248k,1200k}.log`。
+- 24–48h 觀察不做（使用者先前指定）；新 opt-in 維持關閉。
+- 完整記錄：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §8。
 
 ---
 
