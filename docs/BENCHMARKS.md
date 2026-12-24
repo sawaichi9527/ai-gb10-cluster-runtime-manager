@@ -951,7 +951,7 @@ EAQ v1 `45ee5d0f`（39 shards）、Engram 47/48（既有副本 hardlink，未重
 依據：`~/docker-stacks/mia-TensorFold-dsv41flash/docs/memory-and-safety.md`（KV 為 FP4 壓縮、由 `CONTEXT` 定尺、
 streams 共用；入場 = `prompt + max_tokens + 18`，對齊 2048）。
 
-## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17；2026-12-19 v1.4.6 見 §14.9；2026-12-20 v1.5.2 見 §14.10）
+## 14. `dsv41flash` — 1214 EXL3 v3 2.9bpw + drowzeys ABLIT（2026-12-17；2026-12-19 v1.4.6 見 §14.9；2026-12-20 v1.5.2 見 §14.10；2026-12-24 v1.6.1 見 §14.11）
 
 Mia v1214 recipe 初始 `b8e638da`（v1.4），2026-12-17 升級至官方 tag **v1.4.2** `e3eaf5b8`
 （patches 0001–0093）、image `tensorfold-dsv41:dsv41-mul1-tp2-61b951c4bf15`（v1.4 舊 image
@@ -1180,6 +1180,54 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   615.987s／617.7s）。artifacts：`needle-v152-{248k,1200k}.log`。
 - 24–48h 觀察不做（使用者先前指定）；新 opt-in 維持關閉。
 - 完整記錄：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §8。
+
+### 14.11 官方 v1.6.1 升級（`1035d447827b`，2026-12-24 12:17–13:31 CST）
+
+- Kit `v1.5.2`（`f8a36308`）→ 官方 tag **v1.6.1**（`1035d447827b`，2026-12-23；4 commits、
+  mid tag v1.6.0 `3c116c0f92be`；patches **0001–0135**，新增 0119–0135）。TensorFold 仍
+  `83b5b7f1`；base／drowzeys／Engram HF pins 未變；zerozik repo `b14b2a45`→`35da4bbd`
+  僅文件／SVG，overlay 權重 sha256 `7d6d6c06…` 不變。
+- 變更摘要：v1.6.0（session crash 0119、piece prefill 計時 0120、取消 replay prefill 0121、
+  上傳 deadline 0122、tool grammar 0123、tool_choice none strip DSML 0124、prepared cache／
+  `PREPARED_ONLY` 0125–0126、Engram in-place 0127、vision single-copy 0128、opt-in FP8 MoE
+  0129–0130、bit-exact C=1 decode turbo 0131、opt-in ENGRAM_WKV_FP8 0132、Anthropic
+  system-reminder 0133、multi-stage Dockerfile／vision stager 等）；v1.6.1（graph capture
+  resilience 0134、wide-capture stream isolation 0135、`VISION_ON_WORKER=auto`）。
+- `local.sh` 不變（sha256 `1241ca53…`，備份 `dsv41flash-local.sh-v152.bak`）；`prepare.sh`
+  12:17:20→12:48:26（**31m06s**）重建 `tensorfold-dsv41:dsv41-mul1-tp2-84df67098562`
+  （node0 `sha256:4dfdca18…` 25.1G／node1 `sha256:1da579c0…` 51.5G；比 v1.5.2 小 1.8／3.7 GB；
+  AOT assets 528M 不變）；舊 v1.5.2 `…-d8a2bd6625aa` 暫留兩節點 rollback。Boot 12:48:50→
+  READY 12:57:05（**8m15s**；loaded in 472.2s）；記憶體預設維持（NCCL 8 connections、arena pack
+  3087 buffers／104.46 GiB、258 stacks in place；load 後 available **7.1／9.0 GiB**，v1.5.2
+  7.3／9.1）。新 opt-in 全未開。
+- Gate：`gb10 smoke` DONE；`tools/smoke.py` 全 PASS；`validate.py` 除 `concurrent == solo`
+  FAIL 4/8（#160 仍在）外全 PASS（video SKIP）；`prompt_reuse` OK（turn1–3 99% cached）；
+  `toolcheck` OK；`anthropiccheck` 7/7 all ok；`vision_order` 22/22 PASS；`concurrent_check`
+  4/4 ok；`session_marks_check` 未跑（opt-in off）。
+- Decode（4 次中位）：C1 **68.35**／C2 **114.9**／C3 **137.5**／C4 **156.15** tok/s
+  （各次 C1 63.0/68.4/68.7/68.3；C2 114.7/114.7/115.1/115.5；C3 137.5/137.3/137.5/137.5；
+  C4 154.9/157.4/157.9/151.1；any_errors=0）；對 v1.5.2（66.4/113.9/135.5/156.6）為
+  +2.9/+0.9/+1.5/−0.3 %；對 v1.4.6 為 +0.8/+2.3/−0.6/+5.2 %；對 v1.4.2 為 +2.6/+3.0/+0.5/+4.4 %。
+- Cold prefill 20K **3,368.1 tok/s**（20,048 tok、5.952s；v1.5.2 −0.5%／v1.4.6 +1.9%）。
+- Soak C=4×300s（thinking on、max_tokens 512）：run1 102 req／errors=1（`medium+probe` HTTP 200
+  `finish_reason=length` 512 tokens 被 thinking 用盡、content 80 字截斷故 probe mismatch；非
+  HTTP 錯誤）／31 truncated／110.0 tok/s；**run2 重跑 110 req／0 err／0 probe mismatch／
+  34 truncated／119.5 tok/s／p50 12.255s／p95 18.786s**（vs v1.5.2 109 req／118.4／+0.9 %；
+  vs v1.4.6 101 req／111.7／+7.0 %）。artifacts `soak-dsv41flash-v161.{log,jsonl}`、
+  `…-r2.{log,jsonl}`。
+- Long-context 同 harness（40,006／159,889 tok、streaming 扣 TTFT、3 reps）：
+  - 40K **106.3 tok/s**（106.3/111.3/101.4；TTFT 13.098s）→ 對 v1.4.6 97.9 **+8.6 %**、
+    對 v1.5.2 80.7 +31.7 %。
+  - 160K 首次 **78.7**（88.1/78.7/59.9；TTFT 59.323s）、重跑 **78.0**（78.0/65.3/112.1；
+    TTFT 58.922s）；6 reps 合併中位 **78.4 tok/s**，對 v1.4.6 94.6 **−17.1 %**、對 v1.5.2
+    82.5 −5.0 %；per-rep 變異 59.9–112.1，列觀察項。artifacts `longctx-1214-v161.{jsonl,log}`、
+    `longctx-1214-v161-rerun160k.jsonl`。
+- Needle：`248000` → **194,871 tok CORRECT**（prefill 74.050s／total 74.9s）；`1200000` →
+  **942,597 tok CORRECT**（prefill 617.193s／total 619.0s）；與 v1.5.2 持平。
+  artifacts `needle-v161-{248k,1200k}.log`。
+- **未做**：24–48h 觀察不做（先前指定）；新 opt-in 未開；舊 v1.5.2 image 待指示是否刪除；
+  build cache 未清（docker system df：node0 可回收 8.48 GB／node1 69.2 GB）。完整記錄
+  `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §9。
 
 ---
 

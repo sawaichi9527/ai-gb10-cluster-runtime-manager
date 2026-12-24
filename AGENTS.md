@@ -193,37 +193,38 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   renamed to `dsv41flash` after the 1017 lanes retired the same day) — now the only DeepSeek-V4.1
   lane.** It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone (renamed `...-1214` ->
   `~/docker-stacks/mia-TensorFold-dsv41flash`) pinned at
-  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `f8a36308` (tag `v1.5.2`, 2026-12-20
-  upgrade from v1.4.6 `fc5cc7fc`; patches 0001–0118; TensorFold `83b5b7f1`; 10 commits from
-  v1.4.6, new patches 0111–0118 rebuilt into the image); image locally built
-  `tensorfold-dsv41:dsv41-mul1-tp2-d8a2bd6625aa` (node0 `sha256:277f4958…` 26.9G / node1
-  `sha256:3d207e78…` 55.2G; old v1.4.6 `…-b8fada8cbca9` and v1.4.2 `…-61b951c4bf15` were
-  removed from both nodes on 2026-12-20 after validation, leaving only the v1.5.2 image on
-  each node; rollback now requires checking out an older tag and rebuilding with prepare.sh). `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups
-  `dsv41flash-local.sh-v146.bak` / `-v142.bak` under `~/Downloads/gb10-workspace/output/`).
-  v1.5.2 memory reclaim defaults are active out of the box (`ENGINE_NCCL_TRIM=1` → NCCL 8
-  connections; `ENGINE_MALLOC_TUNING=1`; `ARENA=pack` → 3091 buffers/104.46 GiB/1 mapping;
-  `EX_STACKS=1` → 258 stacks in place 0.55 GiB saved; `STREAM_LAZY=1`; vision weight
-  streaming/page-cache drop; `VISION_IDLE_UNLOAD_S` defaults 60 only when worker; `SESSION_MARKS`
-  etc still unset); log confirms defaults and load leaves 7.3 GiB node0 / 9.1 GiB node1
-  (v1.4.6 5.8/6.7). v1.5.2 gate: `gb10 smoke` DONE, `tools/smoke.py` all PASS, `validate.py`
-  PASS except `concurrent == solo` 4/8 (still issue #160), `prompt_reuse` OK 99–100%,
-  `vision_order.py` 22/22, `concurrent_check` 4/4, `toolcheck` OK, `anthropiccheck` 7/7;
-  `session_marks_check` skipped (opt-in off). Decode C1–C4 medians 66.4/113.9/135.5/156.6 tok/s
-  (vs v1.4.6 67.8/112.3/138.3/148.4 → −2.1/+1.4/−2.0/+5.5 %), cold prefill 20K 3,386.4 tok/s
-  (+2.5%), soak C=4×300s 109 req/0 err/0 probe mismatch/118.4 tok/s (+6.0%); needle 194,871 tok
-  and 942,597 tok both CORRECT (75.7 s / 617.2 s prefill). Long-context same harness (actual
-  40,006/159,889 tok, 6 reps across 2 runs) medians 80.7/82.5 tok/s, TTFT ~13.1/59.05 s — lower
-  than v1.4.6's 97.9/94.6 with wide per-rep variance (58.6–99.4), while C4/soak improved; treat
-  as an open A/B observation (possibly harness variance or long-context single-stream decode
-  regression; e.g. test `L2PF_SKIP_IX=0` or v1.4.6/v1.5.2 A/B). v1.4.6 baseline (kept for
-  history): C1–C4 67.8/112.3/138.3/148.4, cold prefill 3,303.8, soak 101 req/111.7 tok/s,
-  long-context 97.9/94.6, needle 194,871/942,597 both CORRECT. Do NOT import individual reporter
-  tuning knobs from issue #170 — follow official tags only. zerozik overlay repo moved
-  `0a33e2e9` → `b14b2a45` (2026-12-18) with docs/scripts/SVG only; the overlay safetensors is
-  still 682,276,176 B sha256 `7d6d6c06…` so the grafted `…-Ablit` checkpoint is unchanged.
-  24–48h observation explicitly not run (user decision); details `docs/BENCHMARKS.md`
-  §14.8–§14.10 and `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7–§8.
+  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `1035d447` (tag `v1.6.1`, 2026-12-23
+  upgrade from v1.5.2 `f8a36308`; patches 0001–0135; TensorFold `83b5b7f1`; 4 commits from
+  v1.5.2 incl. tag v1.6.0 `3c116c0f92be`, new patches 0119–0135 rebuilt into the image); image
+  locally built `tensorfold-dsv41:dsv41-mul1-tp2-84df67098562` (node0 `sha256:4dfdca18…` 25.1G /
+  node1 `sha256:1da579c0…` 51.5G; ~1.8 GB smaller via multi-stage Dockerfile; old v1.5.2
+  `…-d8a2bd6625aa` kept on both nodes for rollback pending user decision; v1.4.6/v1.4.2 already
+  deleted 2026-12-20). `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups
+  `dsv41flash-local.sh-v1{42,46,52}.bak` under `~/Downloads/gb10-workspace/output/`).
+  v1.5.2 memory reclaim defaults remain active (`ENGINE_NCCL_TRIM=1` → NCCL 8 connections;
+  `ENGINE_MALLOC_TUNING=1`; `ARENA=pack` → 3087 buffers/104.46 GiB/1 mapping; `EX_STACKS=1` →
+  258 stacks in place 0.55 GiB saved; `STREAM_LAZY=1`; vision streaming/page-cache drop);
+  v1.6.x adds `TOOL_GRAMMAR=0`, `SESSION_DISK=1`, `PREPARED_ONLY=0`, `VISION_ON_WORKER=0`
+  (supports `auto`), `VISION_ADAPTIVE_TOKENS=0`, `PF_MOE_*=0` — all new opt-ins unset; load
+  leaves 7.1 GiB node0 / 9.0 GiB node1 (v1.5.2 7.3/9.1). v1.6.1 gate: `gb10 smoke` DONE,
+  `tools/smoke.py` all PASS, `validate.py` PASS except `concurrent == solo` 4/8 (still issue
+  #160), `prompt_reuse` OK 99%, `vision_order.py` 22/22, `concurrent_check` 4/4, `toolcheck` OK,
+  `anthropiccheck` 7/7; `session_marks_check` skipped (opt-in off). Decode C1–C4 medians
+  68.35/114.9/137.5/156.15 tok/s (vs v1.5.2 66.4/113.9/135.5/156.6 → +2.9/+0.9/+1.5/−0.3 %),
+  cold prefill 20K 3,368.1 tok/s (−0.5% vs v1.5.2), soak C=4×300s rerun 110 req/0 err/0 probe
+  mismatch/119.5 tok/s (+0.9% vs v1.5.2; run1 had one medium+probe HTTP 200 finish=length where
+  thinking consumed the 512-token budget, partial content 80 chars → probe token missing; not a
+  server error); needle 194,871 tok and 942,597 tok both CORRECT (74.9 s / 619.0 s total).
+  Long-context same harness: 40K 106.3 tok/s (TTFT 13.098 s; +8.6% vs v1.4.6, +31.7% vs v1.5.2),
+  160K 6 reps median 78.4 tok/s (TTFT ~59.0 s; −17.1% vs v1.4.6, −5.0% vs v1.5.2, per-rep
+  59.9–112.1) — open observation (non-blocking). v1.4.6 baseline kept for history: C1–C4
+  67.8/112.3/138.3/148.4, prefill 3,303.8, soak 101 req/111.7, long-context 97.9/94.6, needle
+  194,871/942,597 CORRECT. Do NOT import individual reporter tuning knobs from issue #170 —
+  follow official tags only. zerozik overlay repo moved `b14b2a45` → `35da4bbd` (2026-12-21)
+  with docs/SVG only; the overlay safetensors is still 682,276,176 B sha256 `7d6d6c06…` so the
+  grafted `…-Ablit` checkpoint is unchanged. 24–48h observation explicitly not run (user
+  decision); build cache reclaimable node0 8.48 GB / node1 69.2 GB not pruned; details
+  `docs/BENCHMARKS.md` §14.8–§14.11 and `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7–§9.
   Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
   (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
   @ `1a12e48d`, `wo_b_l10_35_1214.safetensors`) converted to EXL3 5.0bpw mul1 by
