@@ -1196,7 +1196,8 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
 - `local.sh` 不變（sha256 `1241ca53…`，備份 `dsv41flash-local.sh-v152.bak`）；`prepare.sh`
   12:17:20→12:48:26（**31m06s**）重建 `tensorfold-dsv41:dsv41-mul1-tp2-84df67098562`
   （node0 `sha256:4dfdca18…` 25.1G／node1 `sha256:1da579c0…` 51.5G；比 v1.5.2 小 1.8／3.7 GB；
-  AOT assets 528M 不變）；舊 v1.5.2 `…-d8a2bd6625aa` 暫留兩節點 rollback。Boot 12:48:50→
+  AOT assets 528M 不變）；舊 v1.5.2 `…-d8a2bd6625aa` 已於 2026-12-24 從兩節點刪除，只留 v1.6.1
+  image。Boot 12:48:50→
   READY 12:57:05（**8m15s**；loaded in 472.2s）；記憶體預設維持（NCCL 8 connections、arena pack
   3087 buffers／104.46 GiB、258 stacks in place；load 後 available **7.1／9.0 GiB**，v1.5.2
   7.3／9.1）。新 opt-in 全未開。
@@ -1225,9 +1226,9 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
 - Needle：`248000` → **194,871 tok CORRECT**（prefill 74.050s／total 74.9s）；`1200000` →
   **942,597 tok CORRECT**（prefill 617.193s／total 619.0s）；與 v1.5.2 持平。
   artifacts `needle-v161-{248k,1200k}.log`。
-- **未做**：24–48h 觀察不做（先前指定）；新 opt-in 未開；舊 v1.5.2 image 待指示是否刪除；
-  build cache 未清（docker system df：node0 可回收 8.48 GB／node1 69.2 GB）。完整記錄
-  `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §9。
+- **未做**：24–48h 觀察不做（先前指定）；新 opt-in 未開；舊 v1.5.2 image 已於 2026-12-24 從
+  兩節點刪除（只留 v1.6.1）；build cache 未清（docker system df：node0 可回收 8.48 GB／
+  node1 69.2 GB）。完整記錄 `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §9。
 
 ---
 
