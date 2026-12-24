@@ -4694,3 +4694,10 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - `qwen38fn-ablit`：17:59:51→READY **18:01:26（1m35s）**；models `aeon`；預設 thinking `Q38A-DEFAULT-OK`（reasoning_tokens 111）、instruct 200 `Q38A-INSTRUCT-OK`、tool call 200。
   - 停止兩 lane 後還原 `dsv41flash`：18:01:47→READY **18:04:23**；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線、health `{"status":"ok","vision":"ok"}`。
 - **無設定／檔案變更**（不需改 profile／模型檔；引擎已符合官方 thinking 預設，instruct 走 request override）。本次未重跑 benchmark（無引擎／權重／預設取樣變更）。文件：README §5.6b、History 續八、`AGENTS.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10、`docs/BENCHMARKS.md` §7c、本 handoff。
+
+## 2026-12-24（收尾）— README 重寫、舊版封存、發版 v2.8.0
+
+- 依使用者指示：原先 `README.md`（878 行，2026-12-24 17:51 狀態）以原始 bytes 加上 HTML provenance 標頭封存到 `docs/_archive/README_ARCHIVE_2026-12-24.md`（98,574 bytes）；新 `README.md`（253 行）重寫為精簡入口：快速上手、目前狀態、lane 表、取樣契約、**C1–C8／prefill／needle／soak／啟動時間全部以表格呈現**、CLI 用法、架構守則、佈局、文件索引、History。舊細節改為連結（封存 README、`docs/BENCHMARKS.md`、`handoff.md`、各部署文件）。
+- 內容校正：27b／35b／mimo26flash／qwen38fn-*／dsv41flash 的樣本、prefill、soak、boot 數據對照 `docs/BENCHMARKS.md` §7／§7b／§8.3／§14.11／§15.7／§15.8；舊版 §5 lane 目錄的敘述型數據不再重貼。
+- `AGENTS.md` 更新文件佈局規則（v2.8.0 精簡版 README、`docs/_archive/README_ARCHIVE_<date>.md` 歸檔程序、C1–C8 必須表格）。
+- 發版 **v2.8.0**（annotated tag；Forgejo `origin` 與 GitHub `github` 各自建立 Release，body＝tag message 逐字）。`dsv41flash` 維持在線（v1.6.1，`:1234` health ok），未重啟任何 runtime。

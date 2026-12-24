@@ -725,14 +725,18 @@ Key rules:
   there** — pins/paths are recorded instead. The loader only scans
   `cluster-profiles.d/*.conf`, so this repo-root dir is never live; restoring a recipe
   means copying its conf (and `patches/dspark-vision/`) back to their repo paths first.
-- **Documentation layout (2026-10-22, v2.0.0)**: `README.md` is an **entry point + navigation**
-  doc (~435 lines): current state, CLI usage, architecture, one block per lane (params +
-  contract + latest measurement), non-negotiables, layout, doc index, and a **History table at
-  the end**. Detailed benchmark/A-B history lives in **`docs/BENCHMARKS.md`** — do not paste it
-  back into README (README keeps only the latest measurement per model, and must not carry
-  stacked dated "現況" blocks). Old README revisions live under `docs/_archive/`. When adding a
-  lane or re-measuring, update README's lane block **and** `docs/BENCHMARKS.md` **and** the
-  History table.
+- **Documentation layout (2026-10-22 v2.0.0 → slimmed 2026-12-24, v2.8.0)**: `README.md` is a
+  short entry point + navigation doc (~250 lines, version-pinned at the top): quick start, current
+  state (endpoint/互斥, lane table, sampling contract), **latest-measurement snapshot tables**
+  (C1–C8 decode in one table per arm — never as prose, plus prefill/needle/soak and boot time),
+  CLI usage, architecture rules, layout, doc index, and a **History table at the end**. Detailed
+  benchmark/A-B history lives in **`docs/BENCHMARKS.md`** — do not paste it back into README
+  (README keeps only the latest measurement per lane and must not carry stacked dated "現況"
+  blocks). Before rewriting README, move the previous full file to
+  **`docs/_archive/README_ARCHIVE_<YYYY-MM-DD>.md`** (original bytes + a short HTML-comment provenance
+  header) and link it from the new README; older revisions (`README_ARCHIVE_2026-10-22.md`,
+  `README_ARCHIVE_2026-12-09.md`) remain there. When adding a lane or re-measuring, update README's
+  lane/sampling/snapshot tables **and** `docs/BENCHMARKS.md` **and** the History table.
 - **`gb10-single` must treat kit lanes as TP2 (2026-10-22, `91ab20c`).** `tp2_active()` originally
   matched only the compose container `cluster-node0`, so a live **kit** TP2 lane (no compose by
   design) was invisible: `gb10-single use node0 27b` started the 27b container beside `qwen38-fn-tf`,
