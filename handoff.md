@@ -4654,3 +4654,21 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - 還原 `dsv41flash`：16:11:49→16:14:24 READY（2m35s）、health `{"status":"ok","vision":"ok"}`；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線。
   - 證據：`~/docker-stacks/logs/27b/bench-sweep-035-sampling27-{cluster,single}-*.txt`、`rerun-sweep-035-sampling-27b-{cluster,single}.log`、`prefill-035-sampling27-{cluster,single}-245000.log`、`needle-035-sampling27-{cluster,single}.{jsonl,log}`、`soak-035-sampling27-cluster{,-r2}.{log,jsonl}`、`soak-035-sampling27-single.{log,jsonl}`。
 - **文件**：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §5.9、`docs/BENCHMARKS.md` §15.8、README（校正行、lane 表、§5.1、History）、`AGENTS.md`、本 handoff。
+
+## 2026-12-24（傍晚）— `mimo26flash` 模型 preprocessor＋官方 sampling 跟進
+
+- **檢查**：唯讀盤點後確認 image `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` digest `4def0ef644cb…` 未變（GHCR 僅 2 tags，無最新 tag）；recipe repo main `9c699a2d02` vs pinned `13621bb3` 只改 `tools/toolcap-proxy.cjs`+tests（未使用）；model HF `XiaomiMiMo/MiMo-V2.6-Flash-MOPD` rev `2479e2d0`→`a4e75e0c97f4` 只改 `preprocessor_config.json` 與 `README.md`（4 weight shards/config 不變）。另外發現 node0 image `RepoDigests` 為空（`<none>`），會擋 image gate。
+- **官方 sampling 查核**：HF model card（rev `a4e75e0c`）vLLM section 建議 `temperature=1.0`, `top_p=0.95`；vLLM Recipes `XiaomiMiMo/MiMo-V2.6-Flash-RL`（MOPD 預設）同樣只建議 1.0/0.95；Xiaomi MiMo API docs `model-hyperparameters`（2026-10-19）只列 temperature default 1.0（range 0–1.5）、top_p default 0.95（range 0.01–1.0），thinking 模式強制 1.0/0.95；OpenRouter/PowerTokens 顯示 presence_penalty／frequency_penalty 預設 0；models.dev 註明 top_k 是 host runtime 功能；**沒有任何官方建議的 top_k／min_p／presence_penalty 非預設值**（vLLM log 也提示 min_p 在 speculative decoding 無效）。社群 TP2 recipe commit `18705d68` 額外加 `repetition_penalty=1.05` 防 tool-call 重複、thinking 預設 off。
+- **實作（使用者指示「要」跟進並同步檢查官方建議值）**：
+  - 兩節點 `~/docker-stacks/models/mimo-v2.6-flash-mopd/`：以 HF raw rev `a4e75e0c97f4` 更新 `preprocessor_config.json`（`fbe073ccca943767c92ce3774f535dc8037e126f1594056f397ad3a4b1a1a7a4`；min_pixels 8192、max_pixels 8388608、image_mean [0.485,0.456,0.406]、image_std [0.229,0.224,0.225]）與 `README.md`（`e7bf9a4980755900a0343764922580c0db1c903d990c13268eaa701321a831f3`）；`SHA256SUMS` 對應兩行同步更新（仍 154 行）。舊檔備份 node0 `~/Downloads/gb10-workspace/output/mimo26flash-model-prev-2479e2d0/`（並複製至 node1 同路徑）。
+  - `cluster-profiles.d/mimo26flash.conf`（commit `086ca49`，push origin＋github，node0 pull）：EXTRA_ARGS override 明示 `{"temperature":1.0,"top_p":0.95,"repetition_penalty":1.05}`（保留 `--generation-config auto`、thinking off、其餘參數不變）；top_k/min_p/presence_penalty/frequency_penalty 不設，維持 vLLM 預設。
+  - node0 `docker pull ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2`（no-op，鏡像已最新）→ RepoDigests 補回 `ghcr.io/tonyd2wild/vllm-glm53-flash@sha256:4def0ef6…`（image Id 不變）。
+- **驗證（16:38–16:59 CST；先停 `dsv41flash`）**：
+  - `gb10 verify-models mimo26flash`：兩節點 **154/154 checksums OK**（先前要求全量；`PASS`）；boot log spot-check 9/154 PASS。
+  - `gb10 use mimo26flash`：16:38:31→READY **16:53:42（15m11s）**；image gate PASS both nodes；`cluster-compose-verify mimo26flash` PASS 2/2。
+  - rendered compose lines 45-46/153-154 與兩 rank 容器 args 均含 `{"temperature":1.0,"top_p":0.95,"repetition_penalty":1.05}`；容器內 `/model/preprocessor_config.json` hash `fbe073cc…`、`/model/README.md` `e7bf9a49…`（兩節點一致）。
+  - vLLM log 有效預設：`{'repetition_penalty': 1.05, 'temperature': 1.0, 'top_p': 0.95, 'max_tokens': 2048}`（max_tokens 為 checkpoint generation_config 的 max_new_tokens，既有行為）。
+  - API：plain `MIMO26-OK`（200、reasoning_len 0，thinking-off 預設生效）、tool call `get_weather {"city":"Taipei"}` 200；`scripts/bench-mm-mimo.py`：image（red square / blue circle / green triangle / "MIMO 42"）正確、audio `input_audio` 與 `audio_url` "purple elephant"、video red square diagonal 全部 PASS（rc=0）。
+  - 停止 mimo26flash，還原 `dsv41flash`：16:56:36→16:59:11 READY；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線，`:1234` health `{"status":"ok","vision":"ok"}`。
+- **未做**：mimo26flash 全 C1–C8/prefill/soak 重跑（權重未變、bench 為 temp 0；本次以 gate＋multimodal 驗證為主）。
+- **文件**：`docs/MIMO26FLASH_TP2_2026-10-03.md` §12、`docs/BENCHMARKS.md` §8.3、README（lane 表、§5.7、History）、`AGENTS.md`、本 handoff。

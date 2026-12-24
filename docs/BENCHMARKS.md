@@ -613,6 +613,36 @@ ablit 的請求數略少（−4.8 %）但 tok/s 較高（+4.5 %）：回覆較�
 （`>1070 tok` 長生成接受率不崩、engine 0 NaN）。400-tok bench 抓不到這類問題 —— image／draft 變更後
 應以 `node0:/tmp/dflash-cliff.sh` 重跑。
 
+### 8.3 2026-12-24 model preprocessor + official sampling audit
+
+- Model `XiaomiMiMo/MiMo-V2.6-Flash-MOPD` pinned `2479e2d0` -> latest `a4e75e0c97f4` (2026-11-27):
+  only `preprocessor_config.json`（min_pixels 3136→8192、max_pixels 12845056→8388608、
+  image mean/std CLIP→ImageNet `[0.485,0.456,0.406]`／`[0.229,0.224,0.225]`）and `README.md`
+  changed; weights/config/generation_config/dflash unchanged. Both nodes updated + `SHA256SUMS`
+  (154 lines) updated; `gb10 verify-models mimo26flash` PASS 154/154.
+- Sampling audit: official HF card (rev `a4e75e0c`) & vLLM Recipes `MiMo-V2.6-Flash-RL`
+  (MOPD default) recommend only `temperature=1.0`, `top_p=0.95`; Xiaomi API docs specify
+  only temperature (default 1.0, range 0–1.5) / top_p (default 0.95, range 0.01–1.0),
+  forced 1.0/0.95 in thinking mode. No official recommended `top_k` / `min_p` /
+  `presence_penalty` (OpenRouter/PowerTokens defaults presence_penalty 0, frequency_penalty 0;
+  models.dev notes top_k is a runtime feature; vLLM log warns min_p is ignored with spec
+  decode) → left at vLLM defaults. Community TP2 recipe adds `repetition_penalty=1.05`
+  for tool-call repetition. Profile `mimo26flash.conf` override now explicit:
+  `--generation-config auto --override-generation-config '{"temperature":1.0,"top_p":0.95,"repetition_penalty":1.05}'`
+  (commit `086ca49`).
+- Image unchanged: `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` digest
+  `4def0ef644cb…`; recipe main `9c699a2d02` vs pinned `13621bb3` only touches unused
+  `tools/toolcap-proxy.cjs`. Node0 RepoDigests restored via no-op `docker pull`.
+- Validation 16:38–16:59 CST: boot **15m11s** (READY 16:53:42); image gate PASS both nodes;
+  `cluster-compose-verify mimo26flash` PASS 2/2; container sees new preprocessor hash
+  `fbe073cc…`; vLLM log effective defaults temperature 1.0 / top_p 0.95 /
+  repetition_penalty 1.05 (plus checkpoint `max_tokens` 2048); plain `MIMO26-OK` + tool
+  call 200; `scripts/bench-mm-mimo.py` image (red square / blue circle / green triangle /
+  "MIMO 42"), audio ("purple elephant"), video (red square diagonal) all PASS; `dsv41flash`
+  restored online 16:59:11 health `{"status":"ok","vision":"ok"}`. No new perf sweep run
+  (prior 8.1 benchmarks used temperature 0; weights unchanged). Details
+  `docs/MIMO26FLASH_TP2_2026-10-03.md` §12.
+
 ---
 
 ## 9. 1017 舊配方（`dsv41flash-exl3-vllm` / `dsv41flash-tensorfold`）— **歷史，2026-12-09 退役**

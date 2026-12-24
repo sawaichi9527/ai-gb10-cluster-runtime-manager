@@ -170,6 +170,32 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `quantization_config=modelopt_mixed` and `max_position_embeddings=1048576`). Both on
   `:1234` through Node0. Do NOT re-hard-code profile data in `cluster-*` scripts — the
   registry is the only authoritative set.
+- **`mimo26flash` model preprocessor + official sampling audit (2026-12-24)**: image
+  unchanged `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2` (digest
+  `4def0ef644cb…`; upstream recipe main `9c699a2d02` vs pinned `13621bb3` only touches
+  unused `tools/toolcap-proxy.cjs` — no serve/patch change). Model dir
+  `models/mimo-v2.6-flash-mopd` on both nodes synced to HF
+  `XiaomiMiMo/MiMo-V2.6-Flash-MOPD` rev `a4e75e0c97f4` (2026-11-27): only
+  `preprocessor_config.json` (min_pixels 8192, max_pixels 8388608, image mean/std
+  ImageNet) and `README.md` changed vs pinned `2479e2d0`; 4 weight shards/config/
+  generation_config/dflash unchanged; `SHA256SUMS` (154 lines) updated on both nodes
+  (old files backed up on node0 at
+  `~/Downloads/gb10-workspace/output/mimo26flash-model-prev-2479e2d0/`). Sampling:
+  official model card (rev `a4e75e0c`) and vLLM recipe (`MiMo-V2.6-Flash-RL`, MOPD
+  default) recommend only **`temperature=1.0`, `top_p=0.95`**; TP2 recipe commit
+  `18705d68` adds **`repetition_penalty=1.05`** (tool-call repetition); Xiaomi API docs
+  only specify temperature/top_p (thinking forces 1.0/0.95); **no official recommended
+  values for top_k / min_p / presence_penalty** (models.dev notes top_k is a runtime
+  feature; PowerTokens defaults presence/frequency 0; vLLM log warns min_p is ignored
+  with spec decode) — left at vLLM defaults. Profile `EXTRA_ARGS` explicitly sets
+  `--generation-config auto --override-generation-config '{"temperature":1.0,"top_p":0.95,"repetition_penalty":1.05}'`.
+  Node0 image RepoDigests had been empty; restored with no-op `docker pull`
+  (digest reattached; image gate PASS both nodes). Validation: `gb10 verify-models
+  mimo26flash` 154/154 checksums OK both nodes; boot 16:38:31→16:53:42 (15m11s);
+  compose-verify PASS 2/2; container sees new `preprocessor_config.json` hash
+  `fbe073cc…`; vLLM log effective defaults temperature 1.0/top_p 0.95/repetition_penalty
+  1.05; plain + tool 200; `scripts/bench-mm-mimo.py` image (red square/blue circle/green
+  triangle/"MIMO 42"), audio, video PASS; `dsv41flash` restored online 16:59:11.
 - **Single launch lane = compose (since 2026-09-20) — plus one opt-in `kit` style.**
   `scripts/cluster-up` renders `docker-compose.yml` per launch from the same profile data
   (`build_vllm_args`/`build_docker_env`); the old docker-run branch was removed. The
