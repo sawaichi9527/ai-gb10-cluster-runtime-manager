@@ -4633,3 +4633,18 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - Needle（官方 `tools/needle.py`，~60% depth、greedy temp 0/seed 1234、`violet-harbor-7291`、thinking 預設 on、max_tokens 2048）：`248000` → **194,871 tok CORRECT**（prefill 74.050s／total 74.9s）；`1200000` → **942,597 tok CORRECT**（prefill 617.193s／total 619.0s）；對 v1.5.2 持平。artifacts `needle-v161-{248k,1200k}.log`。
 - **未做／狀態**：24–48h 觀察不做（先前指示）；新 opt-in 全維持關閉；`dsv41flash` v1.6.1 在線、`:1234` health `{"status":"ok","vision":"ok"}`。舊 v1.5.2 image 已於 2026-12-24 從兩節點刪除（各節點只留 v1.6.1 image）；build cache 亦於同日晚間依使用者指示 `docker builder prune -af` 清除（node0 回收 12.17 GB、Build Cache 0；node1 回收 79.86 GB、Build Cache 0；磁碟 node0 55%→53%，node1 48%→45%；覆蓋先前 12-xx「保留 node1 79.9 GB」之決定）。
 - **文件**：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §9、`docs/BENCHMARKS.md` §14.11、README（校正行、lane 表、§2.2、§5.8b、History）、`AGENTS.md`、本 handoff。
+
+## 2026-12-24（下午續）— `27b` 跟進官方 generation_config sampling 更新
+
+- **檢查發現**：upstream HF `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` 最新 revision `2800b09d1f7a`（2026-12-17 00:23 UTC）commit `generation_config: repetition_penalty 1.0 (values >1 break tool-call XML)`：`generation_config.json` `repetition_penalty` **1.05 → 1.0**；4 個 safetensors shards、`config.json`、`tokenizer.json` 與本地 hash 相同（只差此檔）。image／35b 同期無新變更：GHCR `:latest` = pinned digest `b6fefb13…`；35b HF `2bc98267` 相對 `143463c` 只新增 docs/assets（0 個 LFS 變更、config/generation_config 相同），sampling 已於 12-19 套用。
+- **實作（使用者指示「跟進 27b 更新，你來實作」）**：
+  - `cluster-profiles.d/27b.conf` 加 `EXTRA_ARGS=( --override-generation-config '{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.0,"repetition_penalty":1.0}' )`（commit `a60ca1e`，push origin＋github，node0 pull）；`bash -n` OK、`gb10 inspect 27b` extras args=2。
+  - 兩節點 `~/docker-stacks/aeon-vllm-ultimate/docker-compose-27b-single.yml` 加同組 `--override-generation-config` 旗標；舊檔備份 `.bak-20261224-sampling`（sha256 `eea955b6…`）；更新後兩節點 byte-identical sha256 `2ad1925a561f1e74324088f015e2c97dffa8adb1575988c362f98fdfaf4eae22`。單節點 compose 保留 `--generation-config vllm`，override 生效後有效預設為官方六鍵。
+  - 本地 27b model dir 未改（`generation_config.json` 仍 1.05；runtime override 覆寫為 1.0，不動模型檔／SHA256SUMS）。27b 契約（262144 × 8／GMU 0.85／prefix caching OFF／DFlash2 n=7／無 YaRN）不變。
+- **驗證（14:35–14:54 CST；先停 `dsv41flash`）**：
+  - 27b TP2 cluster：14:35:02→14:38:52 READY（**3m50s**）；rendered `docker-compose-27b-cluster.yml` 兩處（lines 43-44、125-126）與兩 rank 容器 args 均含 override 六鍵；`scripts/cluster-compose-verify 27b` **PASS 2/2**；`gb10 smoke` rc=0 DONE（`HELLO-TP2-OK`）；vLLM log 顯示 `override_generation_config: {...六鍵...}` 及有效預設 `repetition_penalty 1.0 / presence_penalty 0.0 / temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0`；預設取樣 plain `27B-SAMPLING-OK` 200、tool call `get_weather {"city":"Taipei"}` 200；單次 sanity decode C1 41.3／C4 180.3 tok/s（any_errors=0，非正式 sweep）。
+  - 27b single node0：14:39:58→14:45:34 READY（**5m36s**）；容器 `aeon-vllm-27b` args 含 override 六鍵（index 30）；log `generation_config: 'vllm'`＋`override_generation_config` 六鍵；tool call `get_weather {"city":"Taipei"}` 200（plain max_tokens 32 被 thinking 預算吃滿為既定契約）。
+  - 27b single node1：14:46:04→14:50:59 READY（**4m55s**）；容器 args 含 override 六鍵；log 同上；plain `27B-SINGLE1-OK` 200（thinking off, max_tokens 128）、tool call 200。
+  - 還原 `dsv41flash`：14:51:15→14:53:50 READY（**2m35s**）；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線、health `{"status":"ok","vision":"ok"}`。
+- **未做**：27b 全套 C1–C8／prefill／needle／soak 重跑（本次只為 sampling 更新；其餘不變）。
+- **文件**：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §5.9、`docs/BENCHMARKS.md` §15.8、README（校正行、lane 表、§5.1、History）、`AGENTS.md`、本 handoff。

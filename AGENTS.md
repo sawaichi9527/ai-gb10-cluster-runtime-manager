@@ -60,6 +60,21 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     changed. **The vendor's 27B TP=2 "seat" (1M ctx + YaRN, 16 seqs, util 0.70) remains
     deliberately NOT adopted** (2026-11-27 operator decision) — do not "align to the card"
     as a drive-by change.
+  - **27b sampling follow-up (2026-12-24)**: upstream HF
+    `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` rev `2800b09d1f7a` (2026-12-17)
+    changed `generation_config.json` `repetition_penalty` 1.05 -> 1.0 ("values >1 break
+    tool-call XML"; weights/config/tokenizer unchanged). Added the official TP=2 model-card
+    `--override-generation-config '{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.0,"repetition_penalty":1.0}'`
+    to `cluster-profiles.d/27b.conf` `EXTRA_ARGS` (commit `a60ca1e`) and both nodes'
+    `docker-compose-27b-single.yml` (byte-identical sha256
+    `2ad1925a561f1e74324088f015e2c97dffa8adb1575988c362f98fdfaf4eae22`; backup
+    `.bak-20261224-sampling`; old `eea955b6…`). Contract (`262144/8/GMU 0.85`, TRITON_ATTN,
+    fp8 KV, prefix caching OFF, DFlash2 n=7, no YaRN) unchanged; local 27b model dir still
+    has generation_config 1.05 (runtime override enforces 1.0). Verified: TP2 boot 3m50s,
+    `cluster-compose-verify 27b` PASS 2/2, `gb10 smoke` DONE, default-sampling plain
+    (`27B-SAMPLING-OK`) + tool call 200, both rank args/log show override six keys; single
+    node0 (5m36s) and node1 (4m55s) args/log/tool PASS, node1 plain `27B-SINGLE1-OK`;
+    dsv41flash restored online. Image unchanged (digest `b6fefb13…`); 35b unchanged.
   - **Old 0.33 assets were DELETED on both nodes on 2026-12-17 (late) by user decision**:
     images `2026-11-23-v0.33.0-omni-dflash2` (node0 tag `2893164a…` / node1 `71c2b82b…`) and
     `2026-11-25-…-ngram-disk` (node0 `2e8751e4…` / node1 `4749bd06…`), plus old 35b model dirs
@@ -73,8 +88,9 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     `docker-compose-35b-single.yml.bak-20261217-v035` (backup file itself is still present);
     27b single compose is unchanged.
   - **Both single composes read plain `${AEON_IMAGE}`** and must stay byte-identical on
-    node0/node1; `docker-compose-35b-single.yml` sha256 `fb839408…` and
-    `docker-compose-27b-single.yml` sha256 `eea955b6…` as of 2026-12-17.
+    node0/node1; `docker-compose-35b-single.yml` sha256 `b3260ee4…` (2026-12-19 sampling) and
+    `docker-compose-27b-single.yml` sha256 `2ad1925a…` (2026-12-24 sampling override; old
+    `eea955b6…`) as of 2026-12-24.
   `aeon-vllm-reasoning-eos/` is retired. **The two nodes' `docker-compose-*-single.yml` are
   the deploy contract and must stay byte-identical**: a 2026-11-26 audit found node1's
   `docker-compose-27b-single.yml` still binding three `*_029_patched.py` files that had been

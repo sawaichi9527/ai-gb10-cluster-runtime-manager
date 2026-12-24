@@ -63,7 +63,7 @@
 | `runtimes.d/35b.conf` | `DISPLAY_NAME`／`ALIASES`（加 `aeon4-35b`） |
 | 兩節點 `~/docker-stacks/config/standalone.env` | `AEON_IMAGE` → 0.35.0 tag；兩節點 byte-identical（sha256 `52a36d9b…`） |
 | 兩節點 `~/docker-stacks/aeon-vllm-ultimate/docker-compose-35b-single.yml` | 重寫為官方單 Spark S7 參數（見 §4）；2026-12-19 再更新 sampling override（sha256 `b3260ee4…`、備份 `.bak-20261219-sampling`；初版備份 `.bak-20261217-v035`）；兩節點 byte-identical |
-| 兩節點 `docker-compose-27b-single.yml` | 內容不變（只透過 `AEON_IMAGE` 換 image；sha256 `eea955b6…`） |
+| 兩節點 `docker-compose-27b-single.yml` | 2026-12-17 內容不變（只透過 `AEON_IMAGE` 換 image；sha256 `eea955b6…`）；2026-12-24 加 sampling override（sha256 `2ad1925a…`、備份 `.bak-20261224-sampling`） |
 | 節點模型池 | node0/node1 各自 `~/docker-stacks/models/aeon4-35b-a3b-liberated-nvfp4`（62G，34 檔）＋ `qwen4-35b-a3b-dflash2`（755M，6 檔），含 `.hf_revision`、`SHA256SUMS` |
 | 兩節點 image store | 新 image 已載入；`RepoDigests` 皆 `ghcr.io/aeon-7/aeon-vllm-ultimate@sha256:b6fefb13…` |
 
@@ -219,7 +219,30 @@
     soak **206 req／0 err／0 probe mismatch／22 truncated／190.2 tok/s／p50 4.613 s／p95 12.444 s**。
   - 證據：`~/docker-stacks/logs/35b/rerun-sweep-035-sampling-{cluster,single}.log`、`prefill-035-{cluster,single}-sampling-*.log`、`needle-035-{cluster,single}-sampling.jsonl`、`soak-035-{cluster,single}-sampling.{log,jsonl}`。
   - 還原 `dsv41flash`：13:31:33→13:36:48 READY、health 200（node0/node1 containers 恢復在線）。
-- **§5.5–§5.6 的 35b 數據為 2026-12-17 舊 override 基線**，現行值為上方新 sampling 重跑；27b 不受影響。
+- **§5.5–§5.6 的 35b 數據為 2026-12-17 舊 override 基線**，現行值為上方新 sampling 重跑；27b 當時不受影響（後續 2026-12-24 另行跟進，見 §5.9）。
+
+### 5.9 2026-12-24 27b 官方 generation_config 更新跟進
+
+- 上游 HF `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` 最新 revision
+  `2800b09d1f7a`（2026-12-17 00:23 UTC，commit `generation_config: repetition_penalty 1.0 (values >1 break
+  tool-call XML)`）：`generation_config.json` 的 `repetition_penalty` 1.05 → 1.0；4 個 safetensors
+  shards、`config.json`、`tokenizer.json` 均與本地相同（sha256 一致）。
+- 本地 27b model dir 未動（`generation_config.json` 仍 1.05）；改以 runtime override 跟進：
+  `cluster-profiles.d/27b.conf` `EXTRA_ARGS` 加
+  `--override-generation-config '{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.0,"repetition_penalty":1.0}'`
+  （commit `a60ca1e`），兩節點 `docker-compose-27b-single.yml` 同步加同組 flag（sha256
+  `2ad1925a…`、舊檔備份 `.bak-20261224-sampling`、兩節點 byte-identical）。27b 契約
+  （262144 × 8、GMU 0.85、prefix caching OFF、DFlash2 n=7、無 YaRN）不變。
+- 驗證（14:35–14:54 CST）：27b TP2 boot **3m50s**；`cluster-compose-verify 27b` PASS 2/2；
+  `gb10 smoke` DONE；預設取樣 plain `27B-SAMPLING-OK` 200、tool call 200；兩個 rank 容器 args
+  與 vLLM log 確認 override 六鍵生效（有效預設 `repetition_penalty 1.0 / presence_penalty 0.0 /
+  temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0`）。Single node0 boot **5m36s**、node1 boot
+  **4m55s**；兩者容器 args／log 確認 override，tool call 200（node1 另驗 plain `27B-SINGLE1-OK`）。
+  快速 decode C1 41.3／C4 180.3 tok/s（單次 sanity，非正式 sweep）。未重跑完整 C1–C8／prefill／
+  soak（本次只為 sampling 更新；其餘不變）。
+- 27b 停機後已還原 `dsv41flash` 在線：14:51:15 → 14:53:50 READY、health 200、node0/node1 容器在線。
+- 上游 image／35b 無新變更：GHCR `:latest` = pinned digest `b6fefb13…`；35b HF latest `2bc98267`
+  僅 docs/assets 新增，weights/config 未變；35b sampling 已於 12-19 套用。
 
 ## 6. 回滾
 

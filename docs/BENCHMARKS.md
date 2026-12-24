@@ -1377,3 +1377,27 @@ Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
 - 判讀：27b 升 0.35 後 Σ 為 cluster +3.0%／single +10.7%（C5–C8 高原形狀保留）；35b 換 Qwen4 模型族後
   Σ 為 cluster −14.9%／single −6.0%，C1 等低併發格 3 reps 變異大（如 35b cluster C1 57.1/94.5/104.2），
   結論以 Σ 與趨勢為主，建議後續以更多 reps／warm 複驗。
+
+### 15.8 2026-12-24 27b Sampling follow-up（upstream `generation_config` 2026-12-17）
+
+- 觸發：HF `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` rev `2800b09d1f7a`
+  （2026-12-17）將 `generation_config.json` 的 `repetition_penalty` 由 1.05 → **1.0**
+  （values >1 可能破 tool-call XML；4 個 safetensors shard／`config.json`／`tokenizer.json` 不變）。
+  官方 TP=2 model card override：
+  `{"temperature":0.6,"top_p":0.95,"top_k":20,"min_p":0.0,"presence_penalty":0.0,"repetition_penalty":1.0}`。
+- 變更：`cluster-profiles.d/27b.conf` `EXTRA_ARGS`（commit `a60ca1e`）＋兩節點
+  `docker-compose-27b-single.yml`（sha256
+  `2ad1925a561f1e74324088f015e2c97dffa8adb1575988c362f98fdfaf4eae22`、備份
+  `.bak-20261224-sampling`；舊 `eea955b6…`、兩節點 byte-identical）；contract 不變
+  （262144×8、GMU 0.85、prefix cache OFF、DFlash2 n=7、無 YaRN）；image 仍 `b6fefb13…` 無更新。
+  本地 27b model dir 的 `generation_config.json` 仍為 1.05（未改模型檔；runtime override 生效）。
+- 驗證：27b TP2 boot **3m50s**（14:35:02→14:38:52）；`cluster-compose-verify 27b` PASS 2/2；
+  `gb10 smoke` `HELLO-TP2-OK`；預設取樣 plain `27B-SAMPLING-OK` 200、tool call
+  `get_weather {"city":"Taipei"}` 200；兩個 rank 容器 args 與 vLLM log 顯示 override 六鍵生效
+  （log 有效預設 `repetition_penalty 1.0 / presence_penalty 0.0 / temperature 0.6 / top_k 20 /
+  top_p 0.95 / min_p 0.0`）。單次 sanity decode C1 41.3／C4 180.3 tok/s（非正式 sweep）。
+- Single：node0 14:39:58→14:45:34 READY（**5m36s**）、node1 14:46:04→14:50:59 READY（**4m55s**）；
+  兩者 args／log 確認 override、tool call 200（node1 另驗 plain `27B-SINGLE1-OK`）。
+- 還原：14:51:15→14:53:50 `dsv41flash` READY、health 200（node0/node1 容器在線）。
+- 未做：27b 全套 C1–C8／prefill／needle／soak 重跑（本次只驗 sampling override；未變更部分沿用
+  §15.5–§15.6）；35b 本次檢查無新變更（sampling 已於 12-19 套用）。
