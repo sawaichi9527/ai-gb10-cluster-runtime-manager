@@ -4701,3 +4701,17 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - 內容校正：27b／35b／mimo26flash／qwen38fn-*／dsv41flash 的樣本、prefill、soak、boot 數據對照 `docs/BENCHMARKS.md` §7／§7b／§8.3／§14.11／§15.7／§15.8；舊版 §5 lane 目錄的敘述型數據不再重貼。
 - `AGENTS.md` 更新文件佈局規則（v2.8.0 精簡版 README、`docs/_archive/README_ARCHIVE_<date>.md` 歸檔程序、C1–C8 必須表格）。
 - 發版 **v2.8.0**（annotated tag；Forgejo `origin` 與 GitHub `github` 各自建立 Release，body＝tag message 逐字）。`dsv41flash` 維持在線（v1.6.1，`:1234` health ok），未重啟任何 runtime。
+﻿
+### Validation evidence — README rewrite / v2.8.0 closeout（2026-12-24 20:58 CST）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`（git 2.56.1、pwsh7 wrapper、Python 3）；DUT／firmware：DGX Spark GB10 ×2（node0 `spark-25d5` 192.168.23.215、node1 `spark-8095` 192.168.23.216），線上 `dsv41flash` v1.6.1。本次僅修改文件中繼資料／README／版號，**Runtime test ＝ N/A（未重啟、未跑新 benchmark）**。
+- **Commands／結果**：
+  1. `git status --short --branch`、`git diff --stat`：working tree clean（`## main...origin/main`）、diff 空，exit 0。
+  2. `git rev-parse v2.8.0` → `cc535a0e696cb8951860d52774ed13a18820186a`（tag object，`git cat-file -t v2.8.0` = `tag`）；`git rev-list -n 1 v2.8.0` / `git log -1` → commit `5b95788a4469321e934c6114e4bca3d043bad61f`（`docs(readme): rewrite for v2.8.0 and archive the previous README`），exit 0。
+  3. 文件結構／內容檢查（temp script `%TEMP%\opencode\check_v280_docs.py`，不進 repo），20:58:20 +08:00、**1.11 s**、**exit 0**：README 內 35 個連結全部為本地連結且 **0 missing**；封存檔本文與 `git show HEAD~1:README.md` **byte-exact**（98,213 B ＋ 361 B header ＝ 98,574 B）；README 253 行、版本行 `v2.8.0（2026-12-24）` 存在、C1–C8 表格列 6 條；Forgejo releases 24／`v2.8.0` id=64 `parity_ok True`、GitHub releases 24／`v2.8.0` id=495952588 `parity_ok True`（`name`／`draft=false`／`prerelease=false`／`target_commitish=main`／`body` 與 annotated tag message 完全相同）。
+  4. node0 唯讀 ssh 檢查 `git log/status + curl /health + docker ps`，20:58:20 +08:00、**0.57 s**、**exit 0**：repo `5b95788` `(tag: v2.8.0)`、dirty 0、`/health` `{"status":"ok","vision":"ok"}`、containers `dsv41-1214-exl3-tf`／`dsv41-1214-vision`。
+  5. 發版動作紀錄：`git push origin main`／`git push github main`（`576054a..5b95788`）、tag `v2.8.0` 推送兩端（tag object `cc535a0e…`）；Release 建立 API 回應 Forgejo **201 id=64**、GitHub **201 id=495952588**；node0 `git pull --ff-only origin main` fast-forward 至 `5b95788`。
+- **Pass／Fail／Skip**：文件連結／封存內容／版本／tag／Release parity 檢查 **6/6 PASS、0 FAIL**；runtime health 唯讀探測 **1/1 PASS**；Runtime test **N/A**（依 session-close 規則，文件變更不啟動 DUT 或跑完整測試）。
+- **Artifacts／logs**：`docs/_archive/README_ARCHIVE_2026-12-24.md`、`README.md`、兩端 Release `v2.8.0`（body 逐字＝tag message）；無 UART／Console／PCAP（非 DUT 測試任務）。
+- **Unverified**：本次收尾未重新 boot 任何 lane 或重跑 C1–C8／prefill／needle／soak（無 runtime／profile／image 變更；既有量測見 `docs/BENCHMARKS.md`、封存 README 與本檔前面各節）。
+- **Pending commit（等待使用者同意）**：本檔 `handoff.md` 的 validation evidence 追加。
