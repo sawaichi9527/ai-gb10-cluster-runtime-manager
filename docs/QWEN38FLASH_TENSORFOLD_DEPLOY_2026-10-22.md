@@ -201,3 +201,44 @@ SOAK {"duration_s": 1214.2, "concurrency": 8, "model": "aeon", "max_tokens": 512
 
 **本節結論**：262,144 原生窗內的多深度檢索在 240k/256k 全中；20 分鐘 8 併發 thinking soak 零錯誤、
 延遲不漂移、graph 8300+ 次 instantiate 無失敗 → **v1.1 的 CUDA-graph 修復在本 cluster 站得住**。
+
+## 10. 2026-12-24 upstream + official sampling audit (both qwen38fn lanes)
+
+- **Kit / engine**: `MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` main is still
+  `dc05c912342ec19467b3b7b686888de763f2ada1` (pinned; GitHub compare 0 ahead, no tags/releases).
+  Local image `tensorfold-qwen38fn:zig-db28187` (`tf.patches=3dfe459421d5`, created 2026-12-09)
+  is unchanged and newer than GHCR `latest`/`zig-db28187-f3e1300f4f62` (digest `e188128d…`,
+  `tf.patches=f3e1300f4f62`, created 2026-10-08); published `zig-db28187-57a020c8d666` is
+  the older 2026-10-07 build. Do not replace local image.
+- **Checkpoints**: `nvidia/Qwen3.8-Flash-Next-NVFP4` latest `fc694b54fb01…` (2026-09-05) ==
+  pinned; `dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` latest `be794b990578…` (2026-08-28)
+  == pinned. Local `generation_config.json`, `config.json`, `chat_template.jinja`,
+  `preprocessor_config.json` match upstream pinned revisions (both have generation_config
+  `do_sample=true, temperature=1.0, top_k=20, top_p=0.95`).
+- **Official Qwen sampling** (`Qwen/Qwen3.8-Flash-Next` model card rev `812d96e10a0d`,
+  2026-11-07; FP8 card same values):
+  - Thinking mode: `temperature=1.0`, `top_p=0.95`, `top_k=20`, `min_p=0.0`,
+    `presence_penalty=0.0`, `repetition_penalty=1.0`.
+  - Instruct (non-thinking) mode: `temperature=0.7`, `top_p=0.80`, `top_k=20`, `min_p=0.0`,
+    `presence_penalty=1.5`, `repetition_penalty=1.0`.
+  - `presence_penalty` may be adjusted 0–2 to reduce endless repetition; higher values may
+    cause language mixing / slight quality loss.
+- **Engine contract**: TensorFold has no server sampling flags; it serves the checkpoint's
+  `generation_config.json` (temperature 1.0 / top_p 0.95 / top_k 20 → thinking mode matches
+  official values with engine defaults min_p 0.0, presence_penalty 0.0, repetition_penalty
+  1.0). Per-request overrides: temperature, top_p, top_k, min_p, seed documented; the test
+  below confirms full instruct set is accepted by the HTTP API.
+- **Spot tests (2026-12-24 17:57–18:04 CST; dsv41flash stopped then restored)**:
+  - `qwen38fn-nvfp4`: 17:57:45 -> READY **17:59:20 (1m35s)**; `/v1/models` `aeon`; default
+    request `Q38N-DEFAULT-OK` 200 (reasoning_tokens 43, content OK); thinking-off
+    `Q38N-THINKOFF-OK` 200; official instruct set (temperature 0.7, top_p 0.8, top_k 20,
+    min_p 0.0, presence_penalty 1.5, repetition_penalty 1.0, seed 42) 200 `Q38N-INSTRUCT-OK`;
+    presence_penalty alone 200; tool call `get_weather {"city":"Taipei"}` 200.
+  - `qwen38fn-ablit`: 17:59:51 -> READY **18:01:26 (1m35s)**; models `aeon`; default
+    `Q38A-DEFAULT-OK` 200 (reasoning_tokens 111, content OK); instruct set 200
+    `Q38A-INSTRUCT-OK`; tool call 200.
+  - Restored `dsv41flash`: 18:01:47 -> READY **18:04:23**; node0 `dsv41-1214-exl3-tf` +
+    `dsv41-1214-vision`, node1 `dsv41-1214-exl3-tf` online; health `{"status":"ok","vision":"ok"}`.
+- **No files/profile configs changed** (engine already matches official thinking set; instruct
+  set is client-side request override). Full C1–C8/prefill/soak benchmarks not rerun in this
+  audit (no engine/checkpoint/sampling-default change; existing §7/§7b baselines remain valid).

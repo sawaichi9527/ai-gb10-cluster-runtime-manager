@@ -359,6 +359,26 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     With `TF_FLASHNEXT_GRAPH_LOG=1` the engine's CUDA-graph counters appear **only in rank 1's
     docker log on node1** (`docker logs qwen38-fn-tf`), never in `kit.log` — read node1 when
     checking the v1.1 graph fix.
+- **`qwen38fn-nvfp4` / `qwen38fn-ablit` upstream + official sampling audit (2026-12-24)**:
+  no changes required. Kit `MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` main == pinned
+  `dc05c912` (0 ahead; no new tags/releases). Registry `latest`=`zig-db28187-f3e1300f4f62`
+  (digest `e188128ddabdc67a…`, `tf.patches=f3e1300f4f62`, created 2026-10-08) is OLDER than
+  our local build `tensorfold-qwen38fn:zig-db28187` (`tf.patches=3dfe459421d5`, created
+  2026-12-09) — keep local. HF `nvidia/Qwen3.8-Flash-Next-NVFP4` latest still `fc694b54…`
+  and `dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` latest still `be794b99…`; local
+  generation_config/config/chat_template match. Official `Qwen/Qwen3.8-Flash-Next` model
+  card rev `812d96e…` (2026-11-07, also FP8 card) recommends: thinking `temperature=1.0,
+  top_p=0.95, top_k=20, min_p=0.0, presence_penalty=0.0, repetition_penalty=1.0`; instruct
+  (non-thinking) `temperature=0.7, top_p=0.80, top_k=20, min_p=0.0, presence_penalty=1.5,
+  repetition_penalty=1.0`; presence_penalty adjustable 0–2 (higher may mix languages /
+  slightly reduce quality). Engine has no server sampling flags: serves checkpoint
+  `generation_config.json` (temp 1.0/top_p 0.95/top_k 20 → matches thinking set with engine
+  defaults min_p 0/presence 0/rep 1.0); instruct set is per-request (engine accepted all six
+  keys in test, HTTP 200). 2026-12-24 spot test both lanes: boots 1m35s each, `/v1/models`
+  `aeon`, default thinking + thinking-off replies correct, official instruct set (incl.
+  `presence_penalty=1.5`, `repetition_penalty=1.0`, `seed=42`) 200, tool call 200; stopped
+  and restored `dsv41flash` online 18:04:23 health ok. No profile/config/file changes; details
+  `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10.
 - **`gb10 restart` stops a lane ONCE, and a dead kit launcher now fails fast (2026-10-21, `74ca594`).**
   `restart` runs `cluster-down` synchronously and then passes `--skip-down` to
   `gb10-boot-cluster` (`use`/`start` keep the full teardown) — the second stop used to

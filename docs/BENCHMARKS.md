@@ -570,6 +570,20 @@ ablit 的請求數略少（−4.8 %）但 tok/s 較高（+4.5 %）：回覆較�
 失誤與修正（留作教材）：第一版把 `weight_scale_inv` 存成 `amax/448` 的**倒數** → 檢查點可載入、
 **acceptance 0 %**、C1 掉到 28.5 tok/s。改成引擎要求的 `w ≈ q × s` 後，scale 分佈與 NVIDIA pack
 逐位相同（min/median/max = 0.000161171／0.000213623／0.000305176）。**驗收一定要看 acceptance，不能只看能不能開機。**
+
+### 7c. 2026-12-24 upstream + official sampling audit（§7/§7b 兩條 lane）
+
+- kit main 仍 `dc05c912`（pinned，0 ahead）；local image `zig-db28187` `tf.patches=3dfe459421d5`
+  （2026-12-09）比 GHCR latest/`zig-db28187-f3e1300f4f62`（`tf.patches=f3e1300f4f62`，2026-10-08）新；
+  NVIDIA `fc694b54`／dealignai `be794b99` 皆仍最新，local generation_config/config/template match。
+- 官方 Qwen3.8-Flash-Next 模型卡（rev `812d96e`，2026-11-07）：thinking `T1.0/top_p0.95/top_k20/
+  min_p0.0/presence0.0/rep1.0`；instruct `T0.7/top_p0.80/top_k20/min_p0.0/presence1.5/rep1.0`。
+  引擎無 server sampling flags，checkpoint `generation_config.json`（temp1.0/top_p0.95/top_k20）
+  已符合 thinking set；instruct 由 request 覆寫。短測 `qwen38fn-nvfp4` 與 `qwen38fn-ablit` 各
+  boot 1m35s、models `aeon`、thinking 預設/off、官方 instruct 六鍵（HTTP 200）、tool call 200；
+  `dsv41flash` 已還原在線（18:04:23）。無設定變更、未重跑 benchmark。詳
+  `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10。
+
 ## 8. `mimo26flash` — MiMo V2.6 Flash MOPD（2026-10-03／05／22）
 
 `docs/MIMO26FLASH_TP2_2026-10-03.md`（§7 延後調優、§11 變體定案）。

@@ -4679,3 +4679,18 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - 證據：`~/docker-stacks/logs/mimo26flash/bench-sweep-sampling26-mimo26flash-20261224-171816.txt`、`rerun-sweep-sampling26-mimo26flash.log`、`prefill-sampling26-mimo26flash-245000.log`、`needle-sampling26-mimo26flash.{jsonl,log}`、`soak-sampling26-mimo26flash.{log,jsonl}`。
   - 停止 mimo26flash 17:49:13；還原 `dsv41flash` 17:49:21→READY **17:51:56**；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線、health `{"status":"ok","vision":"ok"}`。
 - **文件**：`docs/MIMO26FLASH_TP2_2026-10-03.md` §12.5、`docs/BENCHMARKS.md` §8.3、README（lane 表、§5.7、History）、`AGENTS.md`、本 handoff。
+
+## 2026-12-24（晚間）— `qwen38fn-nvfp4`／`qwen38fn-ablit` 上游與官方 sampling 查核（無變更）
+
+- **Kit／engine**：`MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` main 仍等於 pinned `dc05c912342ec19467b3b7b686888de763f2ada1`（GitHub compare 0 ahead；無 tags/releases）。本地 image `tensorfold-qwen38fn:zig-db28187`（`tf.patches=3dfe459421d5`，created 2026-12-09）未變；GHCR tags 為 `zig-db28187-57a020c8d666`（2026-10-07，`tf.patches=57a020c8d666`）、`zig-db28187-f3e1300f4f62`／`latest`（digest `sha256:e188128ddabdc67ac02c05781f5c0c6b348db5f050cac297861d82b7f086e18c`，`tf.patches=f3e1300f4f62`，2026-10-08）——皆比本地建置舊，不替換。兩 kit clone 皆 `dc05c912` clean、`.env` 未改。
+- **模型**：`nvidia/Qwen3.8-Flash-Next-NVFP4` 最新仍 `fc694b54fb0174e0913e6adf86691ef85a4ead47`（2026-09-05）；`dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` 最新仍 `be794b990578ef3031eccf9f28e675a289a09ee9`（2026-08-28）。本地 `generation_config.json`（兩者皆 temp 1.0/top_p 0.95/top_k 20）、`config.json`、`chat_template.jinja`、`preprocessor_config.json` 與 pinned 上游相符。
+- **官方 Qwen 取樣建議**（`Qwen/Qwen3.8-Flash-Next` model card rev `812d96e10a0d`，2026-11-07；FP8 card 同）：
+  - Thinking：`temperature=1.0`、`top_p=0.95`、`top_k=20`、`min_p=0.0`、`presence_penalty=0.0`、`repetition_penalty=1.0`。
+  - Instruct（非 thinking）：`temperature=0.7`、`top_p=0.80`、`top_k=20`、`min_p=0.0`、`presence_penalty=1.5`、`repetition_penalty=1.0`。
+  - `presence_penalty` 可在 0–2 間調整以減少重複，過高可能語言混雜／品質略降。
+  - TensorFold 引擎無 server sampling flags，checkpoint `generation_config.json` 已符合 thinking set（min_p/presence_penalty/repetition_penalty 引擎預設 0/0/1.0）；instruct 由 client 每 request 帶入。
+- **短測（17:57–18:04 CST；先停 `dsv41flash`）**：
+  - `qwen38fn-nvfp4`：17:57:45→READY **17:59:20（1m35s）**；`/v1/models` `aeon`；預設 thinking 回 `Q38N-DEFAULT-OK`（reasoning_tokens 43）、thinking-off `Q38N-THINKOFF-OK` 200；官方 instruct 六鍵（含 `presence_penalty=1.5`、`repetition_penalty=1.0`、`seed=42`）200 `Q38N-INSTRUCT-OK`；單獨 `presence_penalty=1.5` 200；tool call `get_weather {"city":"Taipei"}` 200。
+  - `qwen38fn-ablit`：17:59:51→READY **18:01:26（1m35s）**；models `aeon`；預設 thinking `Q38A-DEFAULT-OK`（reasoning_tokens 111）、instruct 200 `Q38A-INSTRUCT-OK`、tool call 200。
+  - 停止兩 lane 後還原 `dsv41flash`：18:01:47→READY **18:04:23**；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線、health `{"status":"ok","vision":"ok"}`。
+- **無設定／檔案變更**（不需改 profile／模型檔；引擎已符合官方 thinking 預設，instruct 走 request override）。本次未重跑 benchmark（無引擎／權重／預設取樣變更）。文件：README §5.6b、History 續八、`AGENTS.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10、`docs/BENCHMARKS.md` §7c、本 handoff。
