@@ -4670,5 +4670,12 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - vLLM log 有效預設：`{'repetition_penalty': 1.05, 'temperature': 1.0, 'top_p': 0.95, 'max_tokens': 2048}`（max_tokens 為 checkpoint generation_config 的 max_new_tokens，既有行為）。
   - API：plain `MIMO26-OK`（200、reasoning_len 0，thinking-off 預設生效）、tool call `get_weather {"city":"Taipei"}` 200；`scripts/bench-mm-mimo.py`：image（red square / blue circle / green triangle / "MIMO 42"）正確、audio `input_audio` 與 `audio_url` "purple elephant"、video red square diagonal 全部 PASS（rc=0）。
   - 停止 mimo26flash，還原 `dsv41flash`：16:56:36→16:59:11 READY；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線，`:1234` health `{"status":"ok","vision":"ok"}`。
-- **未做**：mimo26flash 全 C1–C8/prefill/soak 重跑（權重未變、bench 為 temp 0；本次以 gate＋multimodal 驗證為主）。
-- **文件**：`docs/MIMO26FLASH_TP2_2026-10-03.md` §12、`docs/BENCHMARKS.md` §8.3、README（lane 表、§5.7、History）、`AGENTS.md`、本 handoff。
+- **補作全套重跑（2026-12-24 17:02–17:52 CST；使用者指示重跑）**：
+  - 停 `dsv41flash`，`gb10 use mimo26flash` 17:02:46→READY **17:17:42（14m56s）**；override 三鍵 args 確認。先丟一發 `bench-c 1 400` warmup（19.9 tok/s），再 `bench-sweep.sh mimo26flash`（3 reps 中位、400 tok、`BENCH_IGNORE_EOS=1`、預設取樣、`PREFILL_RUNS=0`）：
+    - **C1–C8 中位：28.5 / 35.1 / 36.6 / 46.1 / 55.2 / 63.4 / 65.0 / 67.3 tok/s，Σ 397.2**（每格 `any_errors=0`；acceptance 15.3–26.9%）。vs 2026-10-22 全掃基線（29.3/36.2/44.0/55.9/59.6/61.6/58.5/63.1，Σ 408.2）為 **−2.7%**；有效預設本來就已是 checkpoint temp 1.0/top_p 0.95 + rep 1.05，差異屬 T=1.0 跑間變異（例 C1 `[25.9, 33.4, 28.5]`、C2 `[39.6, 30.0, 35.1]`、C6 `[63.4, 63.6, 48.2]`）。
+  - 245K cold prefill（`bench-ctx.sh 245000 1`，prompt 245,042 tok）：339.149s = **722.5 tok/s**（舊 724.3，−0.2%）。
+  - Needle 245K @50%（`bench-needle.py --words 245000 --depth 0.5 --needle ZEBRA-QUARTZ-4821`）：**exact ✓**（245,057 tok、340.239s、720.2 tok/s）。
+  - Soak C=4×300s（thinking on、max_tokens 512）：**127 req／0 err／0 probe mismatch／0 truncated／18,633 completion tokens／58.6 tok/s／p50 5.683s／p95 32.564s**（duration 318.1s；short 63／medium 32／long 32）。
+  - 證據：`~/docker-stacks/logs/mimo26flash/bench-sweep-sampling26-mimo26flash-20261224-171816.txt`、`rerun-sweep-sampling26-mimo26flash.log`、`prefill-sampling26-mimo26flash-245000.log`、`needle-sampling26-mimo26flash.{jsonl,log}`、`soak-sampling26-mimo26flash.{log,jsonl}`。
+  - 停止 mimo26flash 17:49:13；還原 `dsv41flash` 17:49:21→READY **17:51:56**；node0 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision`、node1 `dsv41-1214-exl3-tf` 在線、health `{"status":"ok","vision":"ok"}`。
+- **文件**：`docs/MIMO26FLASH_TP2_2026-10-03.md` §12.5、`docs/BENCHMARKS.md` §8.3、README（lane 表、§5.7、History）、`AGENTS.md`、本 handoff。

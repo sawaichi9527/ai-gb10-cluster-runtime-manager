@@ -195,7 +195,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   compose-verify PASS 2/2; container sees new `preprocessor_config.json` hash
   `fbe073cc…`; vLLM log effective defaults temperature 1.0/top_p 0.95/repetition_penalty
   1.05; plain + tool 200; `scripts/bench-mm-mimo.py` image (red square/blue circle/green
-  triangle/"MIMO 42"), audio, video PASS; `dsv41flash` restored online 16:59:11.
+  triangle/"MIMO 42"), audio, video PASS. Full rerun under official sampling 17:02–17:52:
+  boot 14m56s; C1–C8 28.5/35.1/36.6/46.1/55.2/63.4/65.0/67.3 (Σ 397.2 vs 10-22 408.2,
+  −2.7% within T=1.0 variance; all any_errors=0), 245K prefill 722.5 tok/s (339.149s),
+  needle 245K exact ✓ (340.239s, 720.2 tok/s), soak C=4×300s 127 req/0 err/0 probe mismatch/
+  0 truncated/58.6 tok/s (p50 5.683s/p95 32.564s); dsv41flash restored online 17:51:56.
 - **Single launch lane = compose (since 2026-09-20) — plus one opt-in `kit` style.**
   `scripts/cluster-up` renders `docker-compose.yml` per launch from the same profile data
   (`build_vllm_args`/`build_docker_env`); the old docker-run branch was removed. The

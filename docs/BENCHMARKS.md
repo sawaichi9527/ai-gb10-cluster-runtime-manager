@@ -639,9 +639,25 @@ ablit 的請求數略少（−4.8 %）但 tok/s 較高（+4.5 %）：回覆較�
   repetition_penalty 1.05 (plus checkpoint `max_tokens` 2048); plain `MIMO26-OK` + tool
   call 200; `scripts/bench-mm-mimo.py` image (red square / blue circle / green triangle /
   "MIMO 42"), audio ("purple elephant"), video (red square diagonal) all PASS; `dsv41flash`
-  restored online 16:59:11 health `{"status":"ok","vision":"ok"}`. No new perf sweep run
-  (prior 8.1 benchmarks used temperature 0; weights unchanged). Details
-  `docs/MIMO26FLASH_TP2_2026-10-03.md` §12.
+  restored online 16:59:11 health `{"status":"ok","vision":"ok"}`.
+- **Full rerun under official sampling (2026-12-24 17:02–17:52 CST)**:
+  - Boot 17:02:46 -> READY **17:17:42 (14m56s)**; warmup + `bench-sweep.sh mimo26flash`
+    (3 reps median, 400 tok, default sampling, `PREFILL_RUNS=0`):
+    | C | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | Σ |
+    |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+    | **mimo26flash (12-24)** | **28.5** | **35.1** | **36.6** | **46.1** | **55.2** | **63.4** | **65.0** | **67.3** | **397.2** |
+    | 10-22 baseline | 29.3 | 36.2 | 44.0 | 55.9 | 59.6 | 61.6 | 58.5 | 63.1 | 408.2 |
+    All cells `any_errors=0`; Σ **−2.7%** (within T=1.0 run variance; effective defaults
+    already temp 1.0/top_p 0.95/rep 1.05 before the explicit override).
+  - 245K cold prefill: **722.5 tok/s**（245,042 tok、339.149s；prior 724.3, −0.2%）.
+  - Needle 245K @50%: **exact ✓**（`ZEBRA-QUARTZ-4821`、245,057 tok、340.239s、720.2 tok/s）.
+  - Soak C=4×300s（thinking on、max_tokens 512）: **127 req／0 err／0 probe mismatch／0 truncated／
+    58.6 tok/s／p50 5.683s／p95 32.564s**（short 63／medium 32／long 32）.
+  - Artifacts `~/docker-stacks/logs/mimo26flash/`：`bench-sweep-sampling26-mimo26flash-20261224-171816.txt`、
+    `rerun-sweep-sampling26-mimo26flash.log`、`prefill-sampling26-mimo26flash-245000.log`、
+    `needle-sampling26-mimo26flash.{jsonl,log}`、`soak-sampling26-mimo26flash.{log,jsonl}`。
+  - Restore `dsv41flash`: 17:49:21 -> READY **17:51:56**；health `{"status":"ok","vision":"ok"}`。
+    Details `docs/MIMO26FLASH_TP2_2026-10-03.md` §12.5.
 
 ---
 
