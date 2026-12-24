@@ -680,8 +680,8 @@ cold boot **1 min 53 s**、soak 893 請求 0 error、長文檢索 exact 31/31 ·
   3087 buffers／104.46 GiB／0.9 MiB slack、258 expert stacks in place 省 0.55 GiB；load 後
   available **node0 7.1 GiB／node1 9.0 GiB**，高負載測試後約 5／7 GiB）；新 opt-in（`TOOL_GRAMMAR`、
   `PREPARED_ONLY`、`VISION_ON_WORKER=auto`、`VISION_ADAPTIVE_TOKENS` 等）全未開；舊 v1.5.2
-  image 已於 2026-12-24 刪除（`docker system df` build cache 可回收 node0 8.48 GB／node1 69.2 GB，
-  未清理）。若 load/多圖有壓力可設 `VISION_ON_WORKER=1` 或 `auto`。
+  image 與 build cache 已於 2026-12-24 清除（`docker builder prune -af`：node0 回收 12.17 GB／
+  node1 回收 79.86 GB，Build Cache 0；磁碟 node0 53%／node1 45%）。若 load/多圖有壓力可設 `VISION_ON_WORKER=1` 或 `auto`。
 
 ### 5.9 `comfyui-jdaln` — Node1 唯一 ComfyUI（`:8188`）
 

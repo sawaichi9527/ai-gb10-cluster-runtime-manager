@@ -1227,8 +1227,9 @@ t_first/t_last 邊界可能有 ~1 % 級誤差。
   **942,597 tok CORRECT**（prefill 617.193s／total 619.0s）；與 v1.5.2 持平。
   artifacts `needle-v161-{248k,1200k}.log`。
 - **未做**：24–48h 觀察不做（先前指定）；新 opt-in 未開；舊 v1.5.2 image 已於 2026-12-24 從
-  兩節點刪除（只留 v1.6.1）；build cache 未清（docker system df：node0 可回收 8.48 GB／
-  node1 69.2 GB）。完整記錄 `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §9。
+  兩節點刪除（只留 v1.6.1）；build cache 已於 2026-12-24 依指示 `docker builder prune -af`
+  清除（node0 回收 12.17 GB／node1 回收 79.86 GB，Build Cache 0）。完整記錄
+  `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §9。
 
 ---
 

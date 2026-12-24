@@ -224,7 +224,8 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   follow official tags only. zerozik overlay repo moved `b14b2a45` → `35da4bbd` (2026-12-21)
   with docs/SVG only; the overlay safetensors is still 682,276,176 B sha256 `7d6d6c06…` so the
   grafted `…-Ablit` checkpoint is unchanged. 24–48h observation explicitly not run (user
-  decision); build cache reclaimable node0 8.48 GB / node1 69.2 GB not pruned; details
+  decision); build cache pruned on both nodes 2026-12-24 per user (`docker builder prune -af`,
+  reclaimed 12.17 GB node0 / 79.86 GB node1; Build Cache now 0; disk 53% / 45%); details
   `docs/BENCHMARKS.md` §14.8–§14.11 and `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §7–§9.
   Base checkpoint `Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw` @ `deadcf390b305…`
   (41 shards, 199 GiB) with the drowzeys 1214 Keys overlay (`drowzeys/keys-DeepSeekv4.1-1214-unleashed-diablo`
