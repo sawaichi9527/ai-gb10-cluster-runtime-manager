@@ -1399,5 +1399,18 @@ Node0/node1 皆經 `gb10 verify-models 35b`（body 34/34、drafter 6/6）PASS。
 - Single：node0 14:39:58→14:45:34 READY（**5m36s**）、node1 14:46:04→14:50:59 READY（**4m55s**）；
   兩者 args／log 確認 override、tool call 200（node1 另驗 plain `27B-SINGLE1-OK`）。
 - 還原：14:51:15→14:53:50 `dsv41flash` READY、health 200（node0/node1 容器在線）。
-- 未做：27b 全套 C1–C8／prefill／needle／soak 重跑（本次只驗 sampling override；未變更部分沿用
-  §15.5–§15.6）；35b 本次檢查無新變更（sampling 已於 12-19 套用）。
+- **補作全套重跑（2026-12-24 15:03–16:11 CST）**：
+  - Sweep（3 reps 中位、400 tok、預設取樣、每格 `any_errors=0`）：
+    | 臂 | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | Σ | Δ vs 舊取樣 |
+    |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+    | 27B cluster 新 sampling | **43.5** | **82.0** | **113.2** | **122.0** | **143.9** | **166.4** | **170.2** | **171.0** | **1012.2** | **+11.5%** |
+    | 27B single 新 sampling（node0） | **30.0** | **56.4** | **73.0** | **83.8** | **100.0** | **109.5** | **104.9** | **147.5** | **705.1** | **+9.2%** |
+    | 27B cluster 舊取樣（12-17） | 45.7 | 57.0 | 88.2 | 117.4 | 130.9 | 141.3 | 157.7 | 169.3 | 907.5 | — |
+    | 27B single 舊取樣（12-17） | 26.2 | 48.7 | 66.2 | 84.9 | 90.0 | 99.6 | 117.2 | 112.9 | 645.7 | — |
+    （reps：cluster C1 [23.5 43.5 51.2]、C2 [75.6 89.2 82.0]、C3 [113.5 113.2 96.5]、C4 [109.5 137.6 122.0]、C5 [143.9 161.3 122.2]、C6 [166.4 170.4 151.3]、C7 [170.2 165.9 171.6]、C8 [145.5 171.0 185.0]；single C1 [30.0 29.0 34.9]、C2 [56.7 56.4 54.2]、C3 [71.0 73.0 75.2]、C4 [83.8 82.9 88.1]、C5 [106.8 100.0 93.1]、C6 [109.5 116.5 100.2]、C7 [122.0 99.9 104.9]、C8 [147.5 148.7 135.0]；acceptance cluster 28.0–42.0%／single 29.7–40.6%。）
+  - 245K prefill（245,084 tok、`BENCH_COLD=1`）：cluster **695.9 tok/s**（352.156s；舊 682.3 +2.0%）／single **389.3**（629.470s；舊 384.0 +1.4%）。
+  - Needle 245K @50%（`--needle ZEBRA-QUARTZ-4821`、thinking off）：cluster **exact ✓**（245,062 tok、352.914s、694.4 tok/s）／single **exact ✓**（626.789s、391.0 tok/s）。
+  - Soak C=4×300s（thinking on、max_tokens 512）：cluster run1 62 req、errors=1（1 筆 `medium+probe` HTTP 200 finish=length 512 tokens 用盡、content 135 字截斷→probe token 缺失；非 HTTP 錯誤）／61.9 tok/s；重跑 r2 **61 req／0 err／0 probe mismatch／15 truncated／63.1 tok/s**（p50 22.643s／p95 36.846s；舊取樣 61.6 +2.4%）；single **44 req／0 err／0 probe mismatch／12 truncated／45.5 tok/s**（p50 24.801s／p95 51.866s；舊取樣 44.8 +1.6%）。
+  - 證據：`~/docker-stacks/logs/27b/bench-sweep-035-sampling27-{cluster,single}-*.txt`、`rerun-sweep-035-sampling-27b-{cluster,single}.log`、`prefill-035-sampling27-{cluster,single}-245000.log`、`needle-035-sampling27-{cluster,single}.{jsonl,log}`、`soak-035-sampling27-cluster{,-r2}.{log,jsonl}`、`soak-035-sampling27-single.{log,jsonl}`。
+  - 還原 `dsv41flash`：16:11:49→16:14:24 READY、health 200、node0/node1 容器在線。
+- 35b 本次檢查無新變更（sampling 已於 12-19 套用）。

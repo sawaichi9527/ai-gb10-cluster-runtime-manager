@@ -73,8 +73,13 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     has generation_config 1.05 (runtime override enforces 1.0). Verified: TP2 boot 3m50s,
     `cluster-compose-verify 27b` PASS 2/2, `gb10 smoke` DONE, default-sampling plain
     (`27B-SAMPLING-OK`) + tool call 200, both rank args/log show override six keys; single
-    node0 (5m36s) and node1 (4m55s) args/log/tool PASS, node1 plain `27B-SINGLE1-OK`;
-    dsv41flash restored online. Image unchanged (digest `b6fefb13…`); 35b unchanged.
+    node0 (5m36s) and node1 (4m55s) args/log/tool PASS, node1 plain `27B-SINGLE1-OK`.
+    Full rerun 15:03–16:11: C1–C8 cluster Σ 1012.2 (43.5/82.0/113.2/122.0/143.9/166.4/170.2/171.0;
+    +11.5% vs old sampling) / single Σ 705.1 (30.0/56.4/73.0/83.8/100.0/109.5/104.9/147.5;
+    +9.2%), 245K prefill 695.9/389.3 tok/s, needle both exact ✓, soak cluster r2 61 req/0 err/
+    0 probe mismatch/63.1 tok/s (r1 had one medium+probe truncated at the 512-token budget) and
+    single 44 req/0/0/45.5 tok/s; dsv41flash restored online 16:14:24. Image unchanged
+    (digest `b6fefb13…`); 35b unchanged.
   - **Old 0.33 assets were DELETED on both nodes on 2026-12-17 (late) by user decision**:
     images `2026-11-23-v0.33.0-omni-dflash2` (node0 tag `2893164a…` / node1 `71c2b82b…`) and
     `2026-11-25-…-ngram-disk` (node0 `2e8751e4…` / node1 `4749bd06…`), plus old 35b model dirs

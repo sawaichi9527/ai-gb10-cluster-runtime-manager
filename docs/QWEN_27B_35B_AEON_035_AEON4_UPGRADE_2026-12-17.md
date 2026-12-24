@@ -238,9 +238,30 @@
   與 vLLM log 確認 override 六鍵生效（有效預設 `repetition_penalty 1.0 / presence_penalty 0.0 /
   temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0`）。Single node0 boot **5m36s**、node1 boot
   **4m55s**；兩者容器 args／log 確認 override，tool call 200（node1 另驗 plain `27B-SINGLE1-OK`）。
-  快速 decode C1 41.3／C4 180.3 tok/s（單次 sanity，非正式 sweep）。未重跑完整 C1–C8／prefill／
-  soak（本次只為 sampling 更新；其餘不變）。
-- 27b 停機後已還原 `dsv41flash` 在線：14:51:15 → 14:53:50 READY、health 200、node0/node1 容器在線。
+  快速 decode C1 41.3／C4 180.3 tok/s（單次 sanity，非正式 sweep）。
+- **補作全套重跑（2026-12-24 15:03–16:11 CST）**：
+  - Cluster boot 14:58:26→15:03:06（4m40s）；single node0 boot 15:32:01→15:37:17（5m16s）。
+  - Sweep（`bench-sweep.sh`、`BENCH_IGNORE_EOS=1`、400 tok、3 reps 中位、預設取樣、每格 `any_errors=0`）：
+    - cluster C1–C8 **43.5／82.0／113.2／122.0／143.9／166.4／170.2／171.0**、Σ **1012.2**
+      （對舊取樣 907.5 **+11.5%**、對舊 0.33 881.5 +14.8%；acceptance 28.0–42.0%）。
+    - single C1–C8 **30.0／56.4／73.0／83.8／100.0／109.5／104.9／147.5**、Σ **705.1**
+      （對舊取樣 645.7 **+9.2%**、對舊 0.33 583.4 +20.9%；acceptance 29.7–40.6%）。
+  - 245K prefill（`BENCH_COLD=1`、`bench-ctx.sh 245000 1`，prompt 245,084 tok）：cluster
+    **695.9 tok/s**（352.156s；舊 682.3 +2.0%）／single **389.3 tok/s**（629.470s；舊 384.0 +1.4%）。
+  - Needle 245K @50%（`bench-needle.py --words 245000 --depth 0.5`、thinking off）：cluster
+    **exact ✓**（245,062 tok、352.914s、694.4 tok/s）／single **exact ✓**（626.789s、391.0 tok/s）；
+    `ZEBRA-QUARTZ-4821`。
+  - Soak C=4×300s（thinking on、max_tokens 512）：cluster run1 62 req、errors=1（1 筆
+    `medium+probe` HTTP 200、`finish_reason=length`、512 tokens 用盡、content 135 字截斷 →
+    probe token 缺失，非 HTTP 錯誤）／61.9 tok/s；重跑 r2 **61 req／0 err／0 probe mismatch／
+    15 truncated／63.1 tok/s**（p50 22.643s／p95 36.846s；舊取樣 61.6 +2.4%）；single
+    **44 req／0 err／0 probe mismatch／12 truncated／45.5 tok/s**（p50 24.801s／p95 51.866s；
+    舊取樣 44.8 +1.6%）。
+  - 證據：`~/docker-stacks/logs/27b/bench-sweep-035-sampling27-{cluster,single}-*.txt`、
+    `rerun-sweep-035-sampling-27b-{cluster,single}.log`、`prefill-035-sampling27-{cluster,single}-245000.log`、
+    `needle-035-sampling27-{cluster,single}.{jsonl,log}`、`soak-035-sampling27-cluster{,-r2}.{log,jsonl}`、
+    `soak-035-sampling27-single.{log,jsonl}`。
+- 27b 停機後已還原 `dsv41flash` 在線：16:11:49 → 16:14:24 READY、health 200、node0/node1 容器在線。
 - 上游 image／35b 無新變更：GHCR `:latest` = pinned digest `b6fefb13…`；35b HF latest `2bc98267`
   僅 docs/assets 新增，weights/config 未變；35b sampling 已於 12-19 套用。
 
