@@ -4794,3 +4794,18 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：上游查詢與文件紀錄 **PASS**（無更新；查核結果與 pin 一致）；Runtime test **N/A**（無 runtime／profile／image／模型變更，未啟動 DUT 或重跑 benchmark）。
 - **Artifacts／logs**：修改檔 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §11、`AGENTS.md`、`handoff.md`（另有同批 `docs/MIMO26FLASH_TP2_2026-10-03.md` §13）；無 UART／Console／PCAP（非 DUT 測試）。
 - **Unverified**：未登入 node0／node1 實查本地 image label 或 kit HEAD（依 12-24 handoff，兩 kit clone 為 `dc05c912`、本地 image `tf.patches=3dfe459421d5`；本次上游無變更）；未重啟任一 lane 或重跑 benchmark。
+
+### Session close — Validation evidence（2026-12-26 14:25 CST）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`（git 2.56.1、pwsh7 wrapper、PowerShell 7.6.11）；DUT／firmware：DGX Spark GB10 ×2（node0 `spark-25d5` 192.168.23.215、node1 `spark-8095` 192.168.23.216；本次未操作）。本 session 的全部變更皆為上游查核的**文件紀錄**，**Runtime test ＝ N/A**。
+- **Commands／結果**（2026-12-26 14:25:00 → 14:25:01 +08:00、**Duration 1.71 s**、**exit 0**）：
+  1. `git status --short --branch`：`## main...origin/main`、working tree clean（porcelain 0 行，exit 0）。
+  2. `git diff --check ca16eed..HEAD`：無輸出（0 行，exit 0）。
+  3. `git diff --stat ca16eed..HEAD`：6 檔、+176 行（`AGENTS.md` 23、`handoff.md` 63、`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` 27、`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` 28、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` 19、`docs/MIMO26FLASH_TP2_2026-10-03.md` 16）；`git diff --name-only` 檢查 `non_doc_files=0`（無 scripts／profile／runtime 變更）。
+  4. `git ls-files --eol -- <6 files>`：全部 `i/lf w/lf`。
+  5. 文件內容斷言：各 deploy doc 新章節標題（DSV41 §10、27b/35b §7、qwen38fn §11、mimo26flash §13）、`AGENTS.md` 三個 `Upstream recheck 2026-12-26` 條目、`handoff.md` 三個 2026-12-26 查核章節、關鍵 pin／digest 字串 → **15/15 PASS**。
+  6. 遠端一致性：`git rev-parse HEAD` = `git ls-remote origin refs/heads/main` = `git ls-remote github refs/heads/main` = `dfb18a62796a1d7937c0d105845be642ccebe016`（`parity=True`；兩個紀錄 commit `83ab8a8`、`dfb18a6` 已推送兩端）。
+  7. 上游查核本身（前各節 evidence）：GitHub／GHCR／HF 唯讀 API 查詢，`dsv41flash`、`27b`/`35b`、`qwen38fn-*`、`mimo26flash` 均無更新（詳見 2026-12-26 三段紀錄）。
+- **Pass／Fail／Skip**：git hygiene／內容結構檢查 **15/15 PASS、0 FAIL**；Runtime test **N/A**（依 session-close 規則，文件變更不啟動 DUT 或跑 benchmark）。
+- **Artifacts／logs**：本次修改 6 檔（`AGENTS.md`、`handoff.md`、`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md`、`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`、`docs/MIMO26FLASH_TP2_2026-10-03.md`）；無 UART／Console／PCAP（非 DUT 測試）。
+- **Unverified**：未登入 node0／node1 或任何 DUT 實查；未重啟任何 lane、未重跑任何 benchmark；本 session-close evidence 追加後的 commit／push 尚待使用者同意。
