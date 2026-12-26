@@ -272,3 +272,31 @@
 3. 舊 0.33 images 與 old 35b 權重已於 2026-12-17 晚從兩節點刪除；回滾需重新 pull 兩顆 0.33 image
    （digest `71c2b82b…`／`4749bd06…`）並重新下載 old 35b 權重（`AEON-7/Qwen3.6-35B-A3B-heretic-NVFP4` @ `a4837491…`、
    `AEON-7/AEON-DFlash-Qwen3.6-35B-A3B` @ `7f5324ae…`）。
+
+## 7. 2026-12-26 上游再查核（無更新）
+
+- **Image `ghcr.io/aeon-7/aeon-vllm-ultimate`**：`:latest` 與 pinned dated tag
+  `2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8` 同 digest
+  `sha256:b6fefb133ea668ced7fdd276c5950cb0da07722870d95e53a2941d1540a9b95e`（== `IMG_SHA256`）；
+  tags list 最新 dated tag 仍為 `2026-12-15-…`（30 tags，無新 tag）。`edge`＝`sha256:ac63ec51…`
+  是 2026-08-17 的舊 0.27.1 圖（非新版）。Image repo `AEON-7/vllm-ultimate-dgx-spark` 最後 push
+  2026-12-16、最新 release 仍 `v0.35.0-aeon-dflash2-qwen4`。
+- **35b recipe repo `AEON-7/AEON4-35B-A3B-LIBERATED`**：`main` 自 `f5aca500`（2026-12-17 sampling）
+  後多 4 commits（2026-12-25/26：Quick Start 分段、架構圖、AMD R9700 ROCm compose、文件），
+  **無 serving flag 變更**；新增 `compose/nvfp4-tp2.yaml` 釘同 image digest `b6fefb13…`、同
+  model rev `143463c…`，sampling（`presence_penalty 0.5`／`repetition_penalty 1.0`）與 flags
+  （`--block-size 2304`、`--moe-backend flashinfer_cutlass`、`--engram-config '{"disk_offload": true}'`、
+  `--async-scheduling`、DFlash2 schedule、FP8 lm heads）皆與現行 `cluster-profiles.d/35b.conf` 一致。
+- **HF 模型**：
+  - 35b body `AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4`：最新 `643f0ce8564c8002f8bc62292a867a70f3afe74c`
+    （2026-12-26）vs 本地 pin `143463c67b3bdce6f350287525394b31481279a2`；樹狀比對僅改
+    `README.md`、`AGENTS.md`、`README-tokenizer.md`、`.gitattributes` 與新增 `assets/*`，
+    **0 個 safetensors／config／index 變更**。本地 `.hf_revision` 不需更新。
+  - 35b drafter `incoai/Qwen4-35B-A3B-DFlash2`：最新
+    `c5a9152602aa9af9165e518f1df3aa09688217fe` == pinned。
+  - 27b body `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED`：最新
+    `2800b09d1f7ae23d264d265fdba8fc69097e83ff` == pinned（2026-12-17）。
+  - 27b drafter `AEON-7/AEON-DFlash2-Qwen3.8-27B`：最新
+    `f9e5c246a83792c5849418ad53e32d05dcabd7c3`（2026-12-14）為 YAML metadata 更新；後續
+    commits 皆卡片／metadata，`model.safetensors` 仍 v1.0（2026-10-05）。
+- **結論／動作**：無更新、無設定變更；未重啟任何 lane、未重跑 benchmark。

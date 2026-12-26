@@ -96,6 +96,14 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     node0/node1; `docker-compose-35b-single.yml` sha256 `b3260ee4…` (2026-12-19 sampling) and
     `docker-compose-27b-single.yml` sha256 `2ad1925a…` (2026-12-24 sampling override; old
     `eea955b6…`) as of 2026-12-24.
+  - **Upstream recheck (2026-12-26, no change)**: GHCR `:latest` digest = pinned `b6fefb13…`
+    (latest dated tag still `2026-12-15-…`; `edge` is the old 2026-08-17 v0.27.1 image); image repo
+    last push 2026-12-16, latest release still `v0.35.0-aeon-dflash2-qwen4`. 35b HF body moved to
+    `643f0ce8…` (2026-12-26) but the tree diff is docs/assets only (no safetensors/config/index);
+    35b drafter `c5a91526…`, 27b body `2800b09d…` unchanged; 27b drafter latest `f9e5c246…`
+    (12-14) metadata only. 35b recipe repo has 4 new docs/quickstart commits since `f5aca500`;
+    new `compose/nvfp4-tp2.yaml` pins the same digest/model rev and the same sampling/flags as
+    `35b.conf`. Details `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §7.
   `aeon-vllm-reasoning-eos/` is retired. **The two nodes' `docker-compose-*-single.yml` are
   the deploy contract and must stay byte-identical**: a 2026-11-26 audit found node1's
   `docker-compose-27b-single.yml` still binding three `*_029_patched.py` files that had been
@@ -299,6 +307,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `EXPERT_TOPP` off (our `validate.py` `concurrent == solo` 4/8 and solo-vs-solo 6/8 match it).
   `gb10 status`'s RDMA/NET and KV sections are blank on this recipe's log format. Node0 memory
   headroom is tighter (~4.1 GiB vs node1 ~6.4 GiB); `VISION_ON_WORKER=1` is the option if needed.
+  Upstream recheck 2026-12-26: recipe `main` still `1035d447` (v1.6.1; no new tag/commit/release),
+  all HF pins unchanged (`deadcf39`/`1a12e48d`/`35da4bbd`/`1589ebaa`), recipe publishes no registry
+  image and `image_hash()` inputs are unchanged (local `…84df67098562` still current; TensorFold
+  `83b5b7f1` is far behind upstream main but the recipe has not bumped `TF_REF` — do not follow
+  independently). Details `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §10.
 - **Two Qwen3.8 Flash-Next lanes share one engine: `qwen38fn-nvfp4` (stock) and `qwen38fn-ablit` (abliterated).**
   The vLLM lane was retired 2026-12-09 and the original lane was renamed from `qwen38flash-tensorfold`
   the same day. Both are kit lanes on the SAME local image `tensorfold-qwen38fn:zig-db28187`, each with its
