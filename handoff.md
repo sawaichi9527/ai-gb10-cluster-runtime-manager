@@ -4755,3 +4755,42 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：上游查詢與文件紀錄 **PASS**（無更新；查核結果與 pin 一致）；Runtime test **N/A**（無 runtime／profile／image／模型變更，未啟動 DUT 或重跑 benchmark）。
 - **Artifacts／logs**：修改檔 `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §10、`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §7、`AGENTS.md`、`handoff.md`；無 UART／Console／PCAP（非 DUT 測試）。
 - **Unverified**：未登入 node0／node1 實查 image label 或 kit HEAD（依 12-24 handoff，node 上已是 v1.6.1／`84df67098562`；本次上游無變更）；HF `gated: auto` 的 zerozik LFS oid 被遮罩，僅以檔案大小 682,276,176 B 與既有 sha 記錄佐證；未重啟任一 lane 或重跑 benchmark。
+
+## 2026-12-26（續）— 上游再查核：`mimo26flash`（無更新）
+
+- **Image `ghcr.io/tonyd2wild/vllm-glm53-flash`**：GHCR tags 仍只有 2 個：`sm121-v11-dflash2` digest `sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6`（== pinned `IMG_SHA256`）與舊的 `sm121-v8`（`sha256:d77d375c…`）；無新 tag／digest。
+- **Recipe repo `tonyd2wild/MiMo-V2.6-Flash-DGX-Spark-Recipe`**：`main` 仍 `9c699a2d02`（2026-10-04；pushed_at 2026-10-04）vs pinned `13621bb3`（2026-09-22）ahead 6、4 檔變更（`tools/toolcap-proxy.cjs` + 3 個 test 檔）；`launch/serve.sh`、setup、image tag、patches、serving flags 皆未變；0 releases；1 個 open PR（#11，toolcap，2026-10-22 更新，未合併）。
+- **模型 `XiaomiMiMo/MiMo-V2.6-Flash-MOPD`**：HF 最新仍 `a4e75e0c97f418be3bca40d6371c3a09638c0b94`（2026-11-27，lastModified 同）；無新 commit（與本地同步 rev 相同）。
+- **官方 vLLM recipe `XiaomiMiMo/MiMo-V2.6-Flash-RL`**：HF 最新 `9ab15d2b55a7c40b0886b26ca22ef3b52f1d9f92`（2026-11-27「docs: update use restrictions notice」）；無新 commit，取樣建議與 2026-12-24 查核一致（`temperature=1.0`、`top_p=0.95`；TP2 recipe 另加 `repetition_penalty=1.05`）。
+- **無設定／檔案變更**（profile／image／模型檔皆不動；未重啟任何 lane、未重跑 benchmark）。文件：`docs/MIMO26FLASH_TP2_2026-10-03.md` §13、`AGENTS.md`、本 handoff。
+
+### Validation evidence — `mimo26flash` 上游再查核（2026-12-26 14:22 CST）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`（git 2.56.1、pwsh7 wrapper）；DUT／firmware：DGX Spark GB10 ×2（node0 `spark-25d5` 192.168.23.215、node1 `spark-8095` 192.168.23.216；本次未操作）。本次為上游唯讀 API 查詢＋文件紀錄，**Runtime test ＝ N/A**。
+- **Commands／結果**：
+  1. GHCR registry API（`tonyd2wild/vllm-glm53-flash`）：tags 2 個（`sm121-v11-dflash2`、`sm121-v8`）；`sm121-v11-dflash2` digest `sha256:4def0ef6…` == `cluster-profiles.d/mimo26flash.conf` `IMG_SHA256`；無新 tag。
+  2. GitHub API／`git ls-remote`：recipe repo `main` = `9c699a2d…`（最新 commit 2026-10-04）；`13621bb3...main` ahead 6、files 4（`tools/toolcap-proxy.cjs` + 3 tests）；releases 0、open PR 1（#11）。
+  3. HF API：`XiaomiMiMo/MiMo-V2.6-Flash-MOPD` sha `a4e75e0c…`（lastModified 2026-11-27）== 本地同步 rev；`XiaomiMiMo/MiMo-V2.6-Flash-RL` sha `9ab15d2b…`（lastModified 2026-11-27），commits top 仍 `9ab15d2b`（use restrictions notice）。
+  4. 文件／diff 檢查：`git status --short --branch`、`git diff --stat`、`git diff --check`、`git ls-files --eol`、關鍵字串檢查（下方最終結果）→ 3 檔變更（`AGENTS.md`、`handoff.md`、`docs/MIMO26FLASH_TP2_2026-10-03.md`）、`diff --check` 無輸出、皆 `i/lf w/lf`、關鍵字串全數存在。
+- **Pass／Fail／Skip**：上游查詢與文件紀錄 **PASS**（無更新；查核結果與 pin 一致）；Runtime test **N/A**（無 runtime／profile／image／模型變更，未啟動 DUT 或重跑 benchmark）。
+- **Artifacts／logs**：修改檔 `docs/MIMO26FLASH_TP2_2026-10-03.md` §13、`AGENTS.md`、`handoff.md`；無 UART／Console／PCAP（非 DUT 測試）。
+- **Unverified**：未登入 node0／node1 實查 image label 或模型檔（依 12-24 handoff，兩節點已是同步 rev `a4e75e0c` 與 image digest `4def0ef6…`；本次上游無變更）；未重啟任一 lane 或重跑 benchmark。
+
+## 2026-12-26（再續）— 上游再查核：`qwen38fn-nvfp4`／`qwen38fn-ablit`（無更新）
+
+- **Kit／engine**：`MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` `main` 仍為 pinned `dc05c912342ec19467b3b7b686888de763f2ada1`（2026-10-26，patches 0010–0012；`git ls-remote` 只有 `main`、無 tags；pushed_at 2026-10-26、0 releases）。目前 4 個 open PR（#15 upstream-v142 2026-12-18 更新、#14 SSD n-gram reader、#13 compute lanes、#5 image prompts prefix cache），皆未合併。
+- **Docker image（GHCR）**：`ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold` 仍只有 3 個 tag：`latest` 與 `zig-db28187-f3e1300f4f62` 同 digest `sha256:e188128ddabdc67ac02c05781f5c0c6b348db5f050cac297861d82b7f086e18c`（`tf.patches=f3e1300f4f62`，2026-10-08）、`zig-db28187-57a020c8d666`（digest `sha256:ab25d959…`，2026-10-07）——皆比本地建置 `tensorfold-qwen38fn:zig-db28187`（`tf.patches=3dfe459421d5`，2026-12-09）舊，無新 tag／digest → 維持本地 image，不重建／不重拉。
+- **Checkpoints／官方 card**：`nvidia/Qwen3.8-Flash-Next-NVFP4` 最新仍 `fc694b54fb0174e0913e6adf86691ef85a4ead47`（2026-09-05）；`dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` 最新仍 `be794b990578ef3031eccf9f28e675a289a09ee9`（2026-08-28）；`Qwen/Qwen3.8-Flash-Next` 最新 `812d96e10a0dd82b69d749e68693698cf6c36daa`（2026-11-07；FP8 card `7fb48d708ca6…`）皆未變，官方 sampling 建議不變。
+- **無設定／檔案變更**（profile／image／模型檔皆不動；未重啟任何 lane、未重跑 benchmark）。文件：`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §11、`AGENTS.md`、本 handoff。
+
+### Validation evidence — `qwen38fn-*` 上游再查核（2026-12-26 14:23 CST）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`（git 2.56.1、pwsh7 wrapper）；DUT／firmware：DGX Spark GB10 ×2（node0 `spark-25d5` 192.168.23.215、node1 `spark-8095` 192.168.23.216；本次未操作）。本次為上游唯讀 API 查詢＋文件紀錄，**Runtime test ＝ N/A**。
+- **Commands／結果**：
+  1. `git ls-remote`／GitHub API：kit repo 只有 `main`=`dc05c912…`（最新 commit 2026-10-26；pushed_at 2026-10-26；無 tags／releases；open PR 4：#15/#14/#13/#5）。
+  2. GHCR registry API（`miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold`）：tags 3 個；`latest` 與 `zig-db28187-f3e1300f4f62` digest `sha256:e188128d…`（2026-10-08）、`zig-db28187-57a020c8d666` digest `sha256:ab25d959…`；皆比本地 `tf.patches=3dfe459421d5` 舊，無新 tag。
+  3. HF API：`nvidia/Qwen3.8-Flash-Next-NVFP4` sha `fc694b54…`、`dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` sha `be794b99…`、`Qwen/Qwen3.8-Flash-Next` sha `812d96e1…`（FP8 `7fb48d70…`）皆與 pin／12-24 查核相同；commits 無新項目。
+  4. 文件／diff 檢查：`git status --short --branch`、`git diff --stat`、`git diff --check`、`git ls-files --eol`、關鍵字串檢查（下方最終結果）→（連同前節 `mimo26flash` 紀錄）共 4 檔變更（`AGENTS.md`、`handoff.md`、`docs/MIMO26FLASH_TP2_2026-10-03.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`）、`diff --check` 無輸出、皆 `i/lf w/lf`、關鍵字串全數存在。
+- **Pass／Fail／Skip**：上游查詢與文件紀錄 **PASS**（無更新；查核結果與 pin 一致）；Runtime test **N/A**（無 runtime／profile／image／模型變更，未啟動 DUT 或重跑 benchmark）。
+- **Artifacts／logs**：修改檔 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §11、`AGENTS.md`、`handoff.md`（另有同批 `docs/MIMO26FLASH_TP2_2026-10-03.md` §13）；無 UART／Console／PCAP（非 DUT 測試）。
+- **Unverified**：未登入 node0／node1 實查本地 image label 或 kit HEAD（依 12-24 handoff，兩 kit clone 為 `dc05c912`、本地 image `tf.patches=3dfe459421d5`；本次上游無變更）；未重啟任一 lane 或重跑 benchmark。

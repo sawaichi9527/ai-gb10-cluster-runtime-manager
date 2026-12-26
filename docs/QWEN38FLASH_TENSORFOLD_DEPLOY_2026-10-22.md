@@ -249,3 +249,22 @@ SOAK {"duration_s": 1214.2, "concurrency": 8, "model": "aeon", "max_tokens": 512
   `presence_penalty`/`repetition_penalty` effect unverified). Full C1–C8/prefill/soak benchmarks
   not rerun in this audit (no engine/checkpoint/sampling-default change; existing §7/§7b
   baselines remain valid).
+
+## 11. 2026-12-26 上游再查核（無更新）
+
+- **Kit／engine**：`MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` `main` 仍為 pinned
+  `dc05c912342ec19467b3b7b686888de763f2ada1`（2026-10-26，patches 0010–0012；`git ls-remote`
+  只有 `main`、無 tags；pushed_at 2026-10-26、0 releases）。目前 4 個 open PR（#15 upstream-v142
+  2026-12-18 更新、#14 SSD n-gram reader、#13 compute lanes、#5 image prompts prefix cache），
+  皆未合併。
+- **Docker image（GHCR）**：`ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold` 仍只有
+  3 個 tag：`latest` 與 `zig-db28187-f3e1300f4f62` 同 digest
+  `sha256:e188128ddabdc67ac02c05781f5c0c6b348db5f050cac297861d82b7f086e18c`
+  （`tf.patches=f3e1300f4f62`，2026-10-08）、`zig-db28187-57a020c8d666`
+  （digest `sha256:ab25d959…`，2026-10-07）——皆比本地建置 `tensorfold-qwen38fn:zig-db28187`
+  （`tf.patches=3dfe459421d5`，2026-12-09）舊，無新 tag／digest → 維持本地 image，不重建／不重拉。
+- **Checkpoints／官方 card**：`nvidia/Qwen3.8-Flash-Next-NVFP4` 最新仍
+  `fc694b54fb0174e0913e6adf86691ef85a4ead47`（2026-09-05）；`dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4`
+  最新仍 `be794b990578ef3031eccf9f28e675a289a09ee9`（2026-08-28）；`Qwen/Qwen3.8-Flash-Next`
+  最新 `812d96e10a0d…`（2026-11-07；FP8 card `7fb48d70…`）皆未變，官方 sampling 建議不變。
+- **結論／動作**：無更新、無設定變更；未重啟任何 lane、未重跑 benchmark。

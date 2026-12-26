@@ -208,6 +208,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   −2.7% within T=1.0 variance; all any_errors=0), 245K prefill 722.5 tok/s (339.149s),
   needle 245K exact ✓ (340.239s, 720.2 tok/s), soak C=4×300s 127 req/0 err/0 probe mismatch/
   0 truncated/58.6 tok/s (p50 5.683s/p95 32.564s); dsv41flash restored online 17:51:56.
+  Upstream recheck 2026-12-26: no change — GHCR tags still only `sm121-v11-dflash2`
+  (digest `4def0ef6…` == pinned) + old `sm121-v8`; recipe repo main still `9c699a2d02`
+  (ahead 6 vs `13621bb3`, toolcap proxy/tests only; 1 open PR #11); HF model latest still
+  `a4e75e0c` (same as local); `XiaomiMiMo/MiMo-V2.6-Flash-RL` latest `9ab15d2b` (2026-11-27),
+  sampling guidance unchanged. Details `docs/MIMO26FLASH_TP2_2026-10-03.md` §13.
 - **Single launch lane = compose (since 2026-09-20) — plus one opt-in `kit` style.**
   `scripts/cluster-up` renders `docker-compose.yml` per launch from the same profile data
   (`build_vllm_args`/`build_docker_env`); the old docker-run branch was removed. The
@@ -396,6 +401,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   undocumented keys NOT verified), tool call 200; stopped and restored `dsv41flash` online
   18:04:23 health ok. No profile/config/file changes; details
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10.
+  Upstream recheck 2026-12-26: no change — kit main still `dc05c912` (no tags/releases; 4 open
+  PRs incl. #15 upstream-v142, unmerged), GHCR still 3 tags (latest `e188128d…` older than local
+  `3dfe459421d5`; keep local), HF checkpoints latest still `fc694b54…` / `be794b99…`, official Qwen
+  cards still `812d96e…` / `7fb48d70…`, sampling guidance unchanged. Details
+  `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §11.
 - **`gb10 restart` stops a lane ONCE, and a dead kit launcher now fails fast (2026-10-21, `74ca594`).**
   `restart` runs `cluster-down` synchronously and then passes `--skip-down` to
   `gb10-boot-cluster` (`use`/`start` keep the full teardown) — the second stop used to
