@@ -373,11 +373,15 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   repetition_penalty=1.0`; presence_penalty adjustable 0–2 (higher may mix languages /
   slightly reduce quality). Engine has no server sampling flags: serves checkpoint
   `generation_config.json` (temp 1.0/top_p 0.95/top_k 20 → matches thinking set with engine
-  defaults min_p 0/presence 0/rep 1.0); instruct set is per-request (engine accepted all six
-  keys in test, HTTP 200). 2026-12-24 spot test both lanes: boots 1m35s each, `/v1/models`
-  `aeon`, default thinking + thinking-off replies correct, official instruct set (incl.
-  `presence_penalty=1.5`, `repetition_penalty=1.0`, `seed=42`) 200, tool call 200; stopped
-  and restored `dsv41flash` online 18:04:23 health ok. No profile/config/file changes; details
+  defaults min_p 0/presence 0/rep 1.0). Kit README (deployed `dc05c912`, "Thinking and sampling")
+  documents per-request overrides for `temperature`, `top_p`, `top_k`, `min_p`, `seed` only,
+  plus thinking via `reasoning_effort`/`chat_template_kwargs` (`enable_thinking`,
+  `reasoning_effort`); it does NOT list `presence_penalty`/`repetition_penalty`. 2026-12-24 spot
+  test both lanes: boots 1m35s each, `/v1/models` `aeon`, default thinking + thinking-off replies
+  correct, request carrying the official instruct six keys (incl. `presence_penalty=1.5`,
+  `repetition_penalty=1.0`, `seed=42`) returned HTTP 200 (API accepted; effect of the two
+  undocumented keys NOT verified), tool call 200; stopped and restored `dsv41flash` online
+  18:04:23 health ok. No profile/config/file changes; details
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10.
 - **`gb10 restart` stops a lane ONCE, and a dead kit launcher now fails fast (2026-10-21, `74ca594`).**
   `restart` runs `cluster-down` synchronously and then passes `--skip-down` to

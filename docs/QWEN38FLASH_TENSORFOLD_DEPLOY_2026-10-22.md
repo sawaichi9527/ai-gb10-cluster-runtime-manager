@@ -226,8 +226,12 @@ SOAK {"duration_s": 1214.2, "concurrency": 8, "model": "aeon", "max_tokens": 512
 - **Engine contract**: TensorFold has no server sampling flags; it serves the checkpoint's
   `generation_config.json` (temperature 1.0 / top_p 0.95 / top_k 20 → thinking mode matches
   official values with engine defaults min_p 0.0, presence_penalty 0.0, repetition_penalty
-  1.0). Per-request overrides: temperature, top_p, top_k, min_p, seed documented; the test
-  below confirms full instruct set is accepted by the HTTP API.
+  1.0). The deployed kit README (`dc05c912`, "Thinking and sampling") documents per-request
+  overrides for `temperature`, `top_p`, `top_k`, `min_p` and `seed`, plus thinking control via
+  `reasoning_effort` / `chat_template_kwargs` (`enable_thinking`, `reasoning_effort`). It does
+  NOT list `presence_penalty` / `repetition_penalty` as request overrides; the test below only
+  shows the HTTP API accepts the full official instruct set (HTTP 200), not that those two keys
+  take effect.
 - **Spot tests (2026-12-24 17:57–18:04 CST; dsv41flash stopped then restored)**:
   - `qwen38fn-nvfp4`: 17:57:45 -> READY **17:59:20 (1m35s)**; `/v1/models` `aeon`; default
     request `Q38N-DEFAULT-OK` 200 (reasoning_tokens 43, content OK); thinking-off
@@ -240,5 +244,8 @@ SOAK {"duration_s": 1214.2, "concurrency": 8, "model": "aeon", "max_tokens": 512
   - Restored `dsv41flash`: 18:01:47 -> READY **18:04:23**; node0 `dsv41-1214-exl3-tf` +
     `dsv41-1214-vision`, node1 `dsv41-1214-exl3-tf` online; health `{"status":"ok","vision":"ok"}`.
 - **No files/profile configs changed** (engine already matches official thinking set; instruct
-  set is client-side request override). Full C1–C8/prefill/soak benchmarks not rerun in this
-  audit (no engine/checkpoint/sampling-default change; existing §7/§7b baselines remain valid).
+  values are client-side request fields — use the engine-documented subset `temperature`,
+  `top_p`, `top_k`, `min_p`, `seed` plus `chat_template_kwargs.enable_thinking=false`;
+  `presence_penalty`/`repetition_penalty` effect unverified). Full C1–C8/prefill/soak benchmarks
+  not rerun in this audit (no engine/checkpoint/sampling-default change; existing §7/§7b
+  baselines remain valid).

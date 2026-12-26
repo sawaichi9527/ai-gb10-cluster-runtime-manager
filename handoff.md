@@ -4715,3 +4715,19 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Artifacts／logs**：`docs/_archive/README_ARCHIVE_2026-12-24.md`、`README.md`、兩端 Release `v2.8.0`（body 逐字＝tag message）；無 UART／Console／PCAP（非 DUT 測試任務）。
 - **Unverified**：本次收尾未重新 boot 任何 lane 或重跑 C1–C8／prefill／needle／soak（無 runtime／profile／image 變更；既有量測見 `docs/BENCHMARKS.md`、封存 README 與本檔前面各節）。
 - **Pending commit（等待使用者同意）**：本檔 `handoff.md` 的 validation evidence 追加。
+﻿
+## 2026-12-24（晚間補記）— §2.3 `qwen38fn-*` sampling 欄措辭校正
+
+- 使用者指出新 README §2.3「非 thinking／instruct 覆寫」欄 `qwen38fn-nvfp4`／`qwen38fn-ablit` 未寫「請求可覆寫」。查核部署中 kit `~/docker-stacks/mia-TensorFold-qwen38fn-nvfp4/README.md` "Thinking and sampling"（pinned `dc05c912`）：引擎無 server sampling flags，預設來自 checkpoint `generation_config.json`；per-request 明列可覆寫 `temperature`／`top_p`／`top_k`／`min_p`／`seed`，thinking 由 `reasoning_effort`／`chat_template_kwargs`（`enable_thinking`、`reasoning_effort`）控制；`presence_penalty`／`repetition_penalty` **未列為 request 覆寫**。2026-12-24 短測的 instruct 六鍵僅證明 HTTP 200 接受，不證明 `presence_penalty`／`repetition_penalty` 生效。
+- 校正 `README.md` §2.3 該列與下方 bullet、`AGENTS.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10、`docs/BENCHMARKS.md` §7c：改標「請求可覆寫」並列 engine 明列 5 鍵＋關 thinking 方式；官方 instruct 建議值加註 `presence_penalty`／`repetition_penalty` 未列 engine 文件、僅實測 HTTP 200 接受。封存 `docs/_archive/README_ARCHIVE_2026-12-24.md` 保持舊版原樣不動。無 runtime／設定變更。
+﻿
+### Validation evidence — §2.3 `qwen38fn-*` sampling 欄措辭校正（2026-12-24 21:15 CST）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`（git 2.56.1、pwsh7 wrapper、Python 3）；DUT／firmware：DGX Spark GB10 ×2（node0 `spark-25d5` 192.168.23.215／node1 `spark-8095` 192.168.23.216），線上 `dsv41flash` v1.6.1（本次未操作）。本次僅修改文件，**Runtime test ＝ N/A**。
+- **Commands／結果**：
+  1. `git status --short --branch`／`git diff --stat`／`git diff --check`（21:15:53 +08:00、**0.38 s**、**exit 0**）：5 個文件變更（+34／−13）；`diff --check` 無輸出（exit 0）；`git ls-files --eol` 五檔皆 `i/lf w/lf`；`git diff --name-only` 僅 `README.md`、`AGENTS.md`、`docs/BENCHMARKS.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`、`handoff.md`（無 runtime／腳本／profile 變更）。
+  2. 文件內容檢查（temp script `%TEMP%\opencode\check_qwen38_sampling_docs.py`，不進 repo），21:15:53 +08:00、**0.12 s**、**exit 0**：README 255 行、35 連結（35 local、0 missing）；`請求可覆寫：temperature／top_p／top_k／min_p／seed` 存在、instruct caveat 存在、舊「（每 request 帶）」字樣已移除；`AGENTS.md`／`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10／`docs/BENCHMARKS.md` §7c／`handoff.md` 對應措辭全部存在；**CHECKS_PASS 10/10**。
+  3. node0 唯讀 ssh 查詢部署中 kit README（`~/docker-stacks/mia-TensorFold-qwen38fn-nvfp4/README.md`，21:15:59 +08:00、**0.49 s**、**exit 0**）：kit HEAD `dc05c912342e`；"Thinking and sampling" 第 408 行明列 per-request `temperature`、`top_p`、`top_k`、`min_p`、`seed`，第 409–410 行明列 `reasoning_effort`／`chat_template_kwargs`（`enable_thinking`、`reasoning_effort`），未列 `presence_penalty`／`repetition_penalty`。
+- **Pass／Fail／Skip**：文件／連結／措辭／kit 契約檢查 **10/10 PASS、0 FAIL**；Runtime test **N/A**（依 session-close 規則，文件校正不啟動 DUT 或跑 benchmark）。
+- **Artifacts／logs**：修改檔 `README.md`、`AGENTS.md`、`docs/BENCHMARKS.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`、`handoff.md`；查核來源 node0 kit README（不變）；無 UART／Console／PCAP（非 DUT 測試）。
+- **Unverified**：`presence_penalty`／`repetition_penalty` 是否真被 TensorFold 引擎套用未驗證（2026-12-24 僅確認 HTTP 200 接受；kit 文件未列）；本次未重啟任何 lane 或重跑 C1–C8／prefill／needle／soak（無 runtime／設定變更）。

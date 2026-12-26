@@ -74,13 +74,15 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker（CX
 |---|---|---|---|
 | `27b` | `temperature 0.6` / `top_p 0.95` / `top_k 20` / `min_p 0.0` / `presence_penalty 0.0` / `repetition_penalty 1.0` | 請求可覆寫 | thinking on；官方 TP=2 six-key override（上游 `generation_config` 2026-12-17 起 `rep 1.0`） |
 | `35b` | `temperature 0.6` / `top_p 0.95` / `top_k 20` / `min_p 0.0` / `presence_penalty 0.5` / `repetition_penalty 1.0` | 請求可覆寫 | thinking on；AEON4 Qwen4 官方 sampling |
-| `qwen38fn-nvfp4`／`qwen38fn-ablit` | checkpoint `temperature 1.0` / `top_p 0.95` / `top_k 20`（引擎預設 `min_p 0.0`、`presence_penalty 0.0`、`repetition_penalty 1.0`） | `temperature 0.7` / `top_p 0.80` / `top_k 20` / `min_p 0.0` / `presence_penalty 1.5` / `repetition_penalty 1.0`（每 request 帶） | thinking on；TensorFold 無 server sampling flags；拒絕 `response_format`／`guided_*`／`logprobs`／`n>1` |
+| `qwen38fn-nvfp4`／`qwen38fn-ablit` | checkpoint `temperature 1.0` / `top_p 0.95` / `top_k 20`（引擎預設 `min_p 0.0`、`presence_penalty 0.0`、`repetition_penalty 1.0`） | 請求可覆寫：`temperature`／`top_p`／`top_k`／`min_p`／`seed`；關 thinking：`chat_template_kwargs {"enable_thinking": false}`。官方 instruct 建議 `T0.7`／`top_p 0.80`／`top_k 20`／`min_p 0.0`／`presence_penalty 1.5`／`rep 1.0`（`presence_penalty`／`repetition_penalty` 未列 engine 文件，僅實測 HTTP 200 接受） | TensorFold 無 server sampling flags；拒絕 `response_format`／`guided_*`／`logprobs`／`n>1` |
 | `mimo26flash` | `--generation-config auto` ＋ override `temperature 1.0` / `top_p 0.95` / `repetition_penalty 1.05` | 請求可覆寫 | thinking 預設 off；官方只建議 temperature／top_p，其餘維持 vLLM 預設 |
 | `dsv41flash` | checkpoint／recipe 預設 | 請求可覆寫 | thinking on；`chat_template_kwargs` 可關 thinking；預設 `max_tokens` 262144 |
 
 - `dsv41flash`／`qwen38fn-*` 的 thinking 預設開啟：太小的 `max_tokens` 會被 reasoning 吃光而回空 `content`
   （`finish_reason=length`）。需要格式化輸出時請給足 token，或由 client 帶
-  `chat_template_kwargs: {"enable_thinking": false}`（`qwen38fn-*` 另有官方 instruct 取樣表）。
+  `chat_template_kwargs: {"enable_thinking": false}`。`qwen38fn-*` 的官方 instruct 建議值見上表；
+  engine 文件（kit `README.md` "Thinking and sampling"）明列可請求覆寫的只有
+  `temperature`／`top_p`／`top_k`／`min_p`／`seed`，`presence_penalty`／`repetition_penalty` 僅確認 API 回 200。
 - 官方 sampling 查核紀錄：
   [`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`](docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md)、
   [`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`](docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md) §10、

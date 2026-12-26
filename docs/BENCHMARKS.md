@@ -579,8 +579,11 @@ ablit 的請求數略少（−4.8 %）但 tok/s 較高（+4.5 %）：回覆較�
 - 官方 Qwen3.8-Flash-Next 模型卡（rev `812d96e`，2026-11-07）：thinking `T1.0/top_p0.95/top_k20/
   min_p0.0/presence0.0/rep1.0`；instruct `T0.7/top_p0.80/top_k20/min_p0.0/presence1.5/rep1.0`。
   引擎無 server sampling flags，checkpoint `generation_config.json`（temp1.0/top_p0.95/top_k20）
-  已符合 thinking set；instruct 由 request 覆寫。短測 `qwen38fn-nvfp4` 與 `qwen38fn-ablit` 各
-  boot 1m35s、models `aeon`、thinking 預設/off、官方 instruct 六鍵（HTTP 200）、tool call 200；
+  已符合 thinking set；kit `README.md` 明列可 per-request 覆寫 `temperature`／`top_p`／`top_k`／
+  `min_p`／`seed`，thinking 另由 `reasoning_effort`／`chat_template_kwargs`（`enable_thinking`）
+  控制，未列 `presence_penalty`／`repetition_penalty`。短測 `qwen38fn-nvfp4` 與 `qwen38fn-ablit` 各
+  boot 1m35s、models `aeon`、thinking 預設/off、官方 instruct 六鍵（HTTP 200 接受；未證實
+  `presence_penalty`／`repetition_penalty` 生效）、tool call 200；
   `dsv41flash` 已還原在線（18:04:23）。無設定變更、未重跑 benchmark。詳
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §10。
 
