@@ -863,4 +863,6 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
     bgremove 預設 prompt 為去背指令，輸出 RGBA PNG。Windows 實測：
     `python scripts/comfyui-qwen21.py --mode bgremove --image angry_broccoli.png -o out.png`
     → 896×1152 RGBA、12.54 s（首次含模型載入）、1,280,759 B。
+- **後續運維決定（2026-12-30）**：**預設只用 Turbo 去背**；非 Turbo base 模型檔保留在磁碟上（7.26 GB）
+  但不常駐／不預設載入，僅作為特殊困難案例的彈性備案；觀察一段時間後再決定是否續留或清理。
 

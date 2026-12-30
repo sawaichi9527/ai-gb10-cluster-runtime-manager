@@ -5043,3 +5043,6 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Test environment**：Node1 `comfyui-jdaln` v1.3.0（ComfyUI 0.46.2）；Node0 35b single `:1234` 200。
 - **Commands／結果**：API 兩組成功輸出 RGBA 896×1152；PIL/numpy alpha stats/IoU 如上；`python scripts/comfyui-qwen21.py --mode bgremove --image <local> --seed 42 -o <out>` → PNG color type 6 RGBA 896×1152；`/api/userdata?dir=workflows` 含 `Qwen-Image-2.1-Turbo-RemoveBackground.json`。
 - **Pass／Fail／Skip**：Turbo 去背／Base 對照／CLI／工作流安裝 **PASS**；非 Turbo 專用新工作流 **SKIP**（效果相同，不需）。
+### 2026-12-30 決定 — Qwen 去背以 Turbo 為預設，Base 不常駐
+
+- 預設去背使用 Qwen-Image 2.1 Turbo（`--mode bgremove`／`Qwen-Image-2.1-Turbo-RemoveBackground.json`）；非 Turbo Base 模型檔保留在磁碟但不預設載入／不常駐，視特殊需求保留彈性，觀察一陣子後再評估去留。
