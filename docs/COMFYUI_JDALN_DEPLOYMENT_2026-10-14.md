@@ -702,3 +702,29 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 - **工作流清單**：由 v1.3.0 `docs/workflows.md`＋`example_workflows` 產生獨立 HTML 參考清單
   `docs/COMFYUI_JDALN_WORKFLOWS_V130_2026-12-30.html`（83 條生圖／修圖／影片工作流，含 56 張 Ours
   縮圖、profile/disk/run、本機已啟用 profile 標記；Speech／Music／3D／Utility／Text 不含）。
+
+## 17. 2026-12-30 Z-Image Turbo NVFP4 自訂工作流與 encoder A/B
+
+- **下載（Node1）**：
+  - `ComfyData/models/diffusion_models/z_image_turbo_nvfp4.safetensors`（4,509,509,600 B；sha256
+    `a553c889dbcb910de4c98293237573219a37007c1074a3f04576646a088bd5c8`）
+  - `ComfyData/models/text_encoders/qwen_3_4b_fp8_mixed.safetensors`（5,631,994,051 B；sha256
+    `72450b19758172c5a7273cf7de729d1c17e7f434a104a00167624cba94f68f15`）
+  - VAE 沿用 `ae.safetensors`；BF16 原版主模型與 `qwen_3_4b.safetensors` 保留。
+- **自訂工作流**：`docs/comfyui-workflows/Z-Image-Turbo-NVFP4-DGX-Spark.json`（repo）＋已安裝到
+  Node1 `ComfyData/user/default/workflows/Z-Image-Turbo-NVFP4-DGX-Spark.json`（以官方 BF16 模板為底，
+  `UNETLoader z_image_turbo_nvfp4.safetensors` + `CLIPLoader qwen_3_4b_fp8_mixed.safetensors`；
+  `/api/userdata?dir=workflows` 可見）。
+- **A/B（1024×1024、8 steps、CFG 1、res_multistep/simple、同 prompt/seed；warmup 後 3 次 median）**：
+  - NVFP4 + `qwen_3_4b_fp8_mixed`：**5.55 s**（6.04/5.55/5.55）
+  - NVFP4 + `qwen_3_4b`（BF16 encoder）：**5.20 s**（6.05/5.20/5.05）
+  - BF16 diffusion + BF16 encoder（對照）：**7.06 s**（7.06/7.32/7.05）
+  - 同 prompt/seed 影像差異：fp8_mixed vs BF16 encoder mean abs diff 14.66、87.7% 像素 >2、PSNR
+    19.67 dB；NVFP4+BF16 encoder vs BF16+BF16 mean abs diff 25.05、98.1%、PSNR 16.69 dB。
+  - 輸出：`~/Downloads/output/cmp-nvfp4-fp8_00001_.png`、`cmp-nvfp4-bf16_00001_.png`、
+    `cmp-bf16-diffusion_00001_.png`；log `~/Downloads/gb10-workspace/output/bench-zimage-nvfp4-encoders-20261230.log`。
+- **決定（2026-12-30 使用者）**：維持 **NVFP4 diffusion + `qwen_3_4b_fp8_mixed`**（memory-first、
+  損失可控；在 128 GB 統一記憶體且需與其他模型共存下，weights 約 10.5 GB vs BF16 ~20.6 GB）；
+  **不考慮 `qwen_3_4b_fp4_mixed`**；ComfyUI `COMFY_IDLE_UNLOAD_MINUTES=60` 調整等全部服務部署
+  完成後再談。目前 Node1 comfyui 運行中、Node0 35b single 運行中；Node0 mirror 尚未再同步本次新增
+  的 NVFP4 檔（~10 GB）與工作流。

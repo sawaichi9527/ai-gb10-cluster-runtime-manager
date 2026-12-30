@@ -4937,3 +4937,21 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：升級／啟動／gateway／smoke render／mirror **PASS**；新工作流與 127 profiles 驗證 **SKIP**（用戶指定另行處理）；`comfy-setup` 1 個 blacklisted node error＋1 patch warning 已記錄。
 - **Artifacts／logs**：`~/Downloads/gb10-workspace/output/comfyui-v130-{build,setup}-20261230.log`、`comfyui-mirror-v130-20261230{,-r2}.log`、`~/*-v100.bak`、`~/Downloads/output/z-image-v130-smoke_00001_.png`。
 - **Unverified**：未跑新模型/新工作流（LTX-2.5、FLUX 3 Klein、語音等）與 16-profile 全掃；`~/Downloads/output` 權限改為 65532 對主機使用者刪除操作的影響未測試。
+## 2026-12-30（續）— `comfyui-jdaln` Z-Image Turbo NVFP4 自訂工作流與 encoder A/B
+
+- 依使用者指示下載 NVFP4 版本並建工作流：Node1 `ComfyData/models/diffusion_models/z_image_turbo_nvfp4.safetensors`（4,509,509,600 B，sha256 `a553c889…`）、`text_encoders/qwen_3_4b_fp8_mixed.safetensors`（5,631,994,051 B，sha256 `72450b19…`）；VAE 沿用 `ae.safetensors`。
+- 自訂工作流 `Z-Image-Turbo-NVFP4-DGX-Spark.json`（以官方 BF16 模板改 loader 為 nvfp4＋fp8_mixed），已安裝 Node1 `ComfyData/user/default/workflows/`（`/api/userdata?dir=workflows` 可見），repo 備份 `docs/comfyui-workflows/Z-Image-Turbo-NVFP4-DGX-Spark.json`（commit `c444809`）。
+- 驗證與 A/B（1024×1024、8 steps、CFG 1、res_multistep/simple、同 prompt/seed；warmup 後 3 次 median，wall time）：
+  - NVFP4 + fp8_mixed encoder：**5.55 s**（6.04/5.55/5.55）
+  - NVFP4 + BF16 encoder：**5.20 s**（6.05/5.20/5.05）
+  - BF16 diffusion + BF16 encoder：**7.06 s**（7.06/7.32/7.05）
+  - 輸出同 prompt/seed 差異：fp8_mixed vs BF16 encoder mean abs diff 14.66／87.7% 像素 >2／PSNR 19.67 dB；NVFP4+BF16 vs BF16+BF16 mean abs diff 25.05／98.1%／PSNR 16.69 dB。
+  - artifacts：`~/Downloads/gb10-workspace/output/bench-zimage-nvfp4-encoders-20261230.log`、`~/Downloads/output/cmp-nvfp4-{fp8,bf16}_00001_.png`、`cmp-bf16-diffusion_00001_.png`。
+- **使用者決定**：維持 **NVFP4 diffusion + `qwen_3_4b_fp8_mixed`**（不考慮 `qwen_3_4b_fp4_mixed`）；`COMFY_IDLE_UNLOAD_MINUTES=60` 等全部服務部署完後再談。目前 Node1 comfyui 運行中、Node0 35b single 運行中；Node0 mirror 尚未再同步新增 NVFP4 檔（~10 GB）與工作流。文件：`docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §17、本 handoff。
+
+### Validation evidence — Z-Image Turbo NVFP4 工作流與 A/B（2026-12-30）
+
+- **Test environment**：DGX Spark GB10 node1 `comfyui-jdaln` v1.3.0（ComfyUI 0.46.2）、Node0 35b single（`:1234` 200）。
+- **Commands／結果**：sha256 下載檔與 HF LFS oid 相符；API `/prompt` 全部 status success；benchmark script `~/Downloads/gb10-workspace/script/bench-zimage-nvfp4-encoders.py`；PIL/numpy 影像比較。
+- **Pass／Fail／Skip**：下載／工作流／A/B **PASS**；`qwen_3_4b_fp4_mixed` **SKIP**（使用者決定不考慮）。
+- **Unverified**：視覺品質主觀評分未做；Node0 mirror 未含新 NVFP4 檔；idle unload 尚未調。
