@@ -5046,3 +5046,11 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 ### 2026-12-30 決定 — Qwen 去背以 Turbo 為預設，Base 不常駐
 
 - 預設去背使用 Qwen-Image 2.1 Turbo（`--mode bgremove`／`Qwen-Image-2.1-Turbo-RemoveBackground.json`）；非 Turbo Base 模型檔保留在磁碟但不預設載入／不常駐，視特殊需求保留彈性，觀察一陣子後再評估去留。
+### 2026-12-30 補充 — 所有生圖模型統一 preset 規範
+
+- 使用者指示：所有生圖模型都必須提供 **1M 1:1／16:9／9:16**（1024×1024／1024×576／576×1024，快速簡單輸出檢查），再加個別設定：
+  - Z-Image Turbo：upscale to 2K 三比例（2048×2048／2048×1152／1152×2048）— 目前單一 upscale 工作流已可涵蓋，待補明確 preset／headless 對應。
+  - Qwen-Image 2.1 Turbo：native 2K 三比例（2048×2048／2752×1536／1536×2752）— 已完成。
+  - FLUX 3 Image Klein：1M 三比例＋native 2K（2048×2048／2048×1152／1152×2048）＋native 4K（4096×4096／4096×2304／2304×4096）— 待下載完成後建立 preset/CLI。
+  - Ideogram 4.0（規劃）：1M 三比例先提供；FHD 1920×1088（裁 8 rows → 1920×1080）作簡報擴充。
+- 已記於部署文件 §22、本 handoff。

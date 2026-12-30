@@ -866,3 +866,19 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 - **後續運維決定（2026-12-30）**：**預設只用 Turbo 去背**；非 Turbo base 模型檔保留在磁碟上（7.26 GB）
   但不常駐／不預設載入，僅作為特殊困難案例的彈性備案；觀察一段時間後再決定是否續留或清理。
 
+## 22. 所有生圖模型統一 preset 規範（2026-12-30 使用者補充）
+
+- **共同必備 1M 三比例**（快速／簡單輸出檢查，所有生圖模型都必須有）：
+  - 1:1 = **1024×1024**；16:9 = **1024×576**；9:16 = **576×1024**（皆為 16/32 對齊）。
+- **個別模型擴充設定**（先 1M，再 model-specific）：
+
+| 模型 | 1M（必備） | 個別設定 |
+|---|---|---|
+| Z-Image Turbo NVFP4 | 1024×1024／1024×576／576×1024（UI 三工作流＋`comfyui-zimage.py --size`，已完成） | **upscale to 2K**：1:1 **2048×2048**、16:9 **2048×1152**、9:16 **1152×2048**（4x-UltraSharp net 2×；目前單一 upscale 工作流可接受任一 1M 圖；待補齊三比例明確 preset／headless 對應） |
+| Qwen-Image 2.1 Turbo（A 方案） | 1024×1024／1024×576／576×1024（UI 三工作流＋`comfyui-qwen21.py --resolution 1mp`，已完成） | **native 2K**：1:1 **2048×2048**、16:9 **2752×1536**、9:16 **1536×2752**（ResolutionSelector multiple 64；UI 三工作流＋`--resolution 2k`，已完成） |
+| FLUX 3 Image Klein（distilled int8） | 1024×1024／1024×576／576×1024（待下載完成後建立三個 1M preset） | **native 2K**：1:1 **2048×2048**、16:9 **2048×1152**、9:16 **1152×2048**；**native 4K**：1:1 **4096×4096**、16:9 **4096×2304**、9:16 **2304×4096**（ResolutionSelector multiple 64；待建三比例×三級別 preset＋headless CLI） |
+| Ideogram 4.0（規劃中） | 1024×1024／1024×576／576×1024（部署時先提供） | FHD 簡報／設計稿：**1920×1088**（16:9、32 對齊；輸出裁 8 rows 成 1920×1080）；2K 不優先；4.6 不做 |
+
+- 實作順序：等 FLUX 3 下載完成 → 先驗證三個 jdaln 工作流（t2i／edit／multi-reference）→ 補齊 FLUX3 的 1M／2K／4K 三比例 preset 與 headless；Z-Image 補上 2K upscale 三比例明確對應；Ideogram 4.0 依此規範另行規劃。
+
+
