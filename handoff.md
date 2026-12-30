@@ -5029,3 +5029,17 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 ### 2026-12-30 決定 — 模型角色分工
 
 - 使用者確認：Z-Image Turbo 只負責**快速草稿出圖**；Qwen-Image 2.1 Turbo（A 方案 INT8 ConvRot+W4A8）負責正式出圖（含 native 2K）與圖像編輯／修改（官方 edit/background-removal 模板已齊，模型不需另下載）。headless edit CLI 待有需要再加。已記於部署文件 §20、本 handoff。
+## 2026-12-30（再續）— Qwen-Image 2.1 去背比較與 Turbo 去背服務
+
+- 比較測試（輸入 angry_broccoli.png 896×1152、prompt "Remove the background, and output a PNG image"、resolution 0、seed 4242/5555）：
+  - Base 原生模板 `image_qwen_image_2_1_background_removal`（`qwen_image_2.1_int8_convrot`，25 steps cfg1 euler）：RGBA 896×1152、透明 57.65%／不透明 41.75%／半透明 0.60%、1,278,343 B、暖機 **25.51 s**。
+  - Turbo 等價流程（`qwen_image_2.1_turbo_int8_convrot`，8-sigma cfg1 euler）：RGBA 896×1152、透明 57.78%／不透明 41.04%／半透明 1.18%、1,372,222 B、暖機 **8.63 s**；alpha mask IoU **0.9953**（base_only 0.16%、turbo_only 0.04%）、alpha mad 1.06、前景 RGB mad 2.50。
+- 結論：Turbo 去背與原生 Base 幾近等價且快 ~3×，**直接採 Turbo 去背**，不新增非 Turbo 專用工作流（官方 base 去背模板仍在模板庫）。
+- 新增/更新：UI 工作流 `Qwen-Image-2.1-Turbo-RemoveBackground.json`（repo + Node1 user workflows）；`scripts/comfyui-qwen21.py` 加 `--mode {t2i,edit,bgremove}`、`--image`（自動上傳）、`--reference-resolution`；Windows headless 實測 bgremove 896×1152 RGBA、12.54 s（首次含載入）、1,280,759 B。文件：部署文件 §21、remote guide §14、本 handoff。
+- 註：此時 FLUX 3 Klein 三個模型檔仍在背景下載中。
+
+### Validation evidence — Qwen-Image 2.1 去背 A/B（2026-12-30）
+
+- **Test environment**：Node1 `comfyui-jdaln` v1.3.0（ComfyUI 0.46.2）；Node0 35b single `:1234` 200。
+- **Commands／結果**：API 兩組成功輸出 RGBA 896×1152；PIL/numpy alpha stats/IoU 如上；`python scripts/comfyui-qwen21.py --mode bgremove --image <local> --seed 42 -o <out>` → PNG color type 6 RGBA 896×1152；`/api/userdata?dir=workflows` 含 `Qwen-Image-2.1-Turbo-RemoveBackground.json`。
+- **Pass／Fail／Skip**：Turbo 去背／Base 對照／CLI／工作流安裝 **PASS**；非 Turbo 專用新工作流 **SKIP**（效果相同，不需）。

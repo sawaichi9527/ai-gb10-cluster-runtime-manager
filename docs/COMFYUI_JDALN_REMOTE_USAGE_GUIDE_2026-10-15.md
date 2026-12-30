@@ -1181,3 +1181,15 @@ is actually empty. Then place the deck's own text in the deck tool on top of the
     multiple 64 仍為 32 倍數，且精確重現官方表 2048×2048／2752×1536／1536×2752（multiple 32 會因
     取整得 2720×1536）。1MP base 的 `--size 16:9|9:16` 用 0.5625 MP 維持 1024×576／576×1024。
   - CLI 範例：`python scripts/comfyui-qwen21.py --size 16:9 --resolution 2k --prompt "poster" --seed 42 -o poster_2k.png`。
+- **Edit／去背（2026-12-30 新增，Turbo）**：`scripts/comfyui-qwen21.py` 支援：
+  ```bash
+  # 去背（RGBA 透明 PNG；保留輸入尺寸，rounded 32）
+  python scripts/comfyui-qwen21.py --mode bgremove --image angry_broccoli.png --seed 42 -o cutout.png
+  # 一般指令編輯（Turbo edit、8-sigma）
+  python scripts/comfyui-qwen21.py --mode edit --image in.png --prompt "把背景改成夜景" --seed 42 -o edited.png
+  ```
+  - `--image` 接受本機檔案（自動 POST `/upload/image`）或已存在的 ComfyUI input 名稱；
+    `--reference-resolution 0` 為預設（保持原尺寸 rounded 32；可設 1024 等）。
+  - UI 工作流：`Qwen-Image-2.1-Turbo-RemoveBackground.json`（Turbo 去背）＋官方
+    `Image Edit (Qwen Image 2.1 Turbo)` 模板；實測 Turbo 去背與原生 Base 模板 alpha mask IoU 0.9953、
+    約 8.6 s vs 25.5 s（詳部署文件 §21）。

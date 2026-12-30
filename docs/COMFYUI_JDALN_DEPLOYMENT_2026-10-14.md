@@ -830,5 +830,37 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   **圖像編輯／修改**（官方 `image_qwen_image_2_1_turbo_image_edit`、`image_qwen_image_2_1_image_edit`、
   `image_qwen_image_2_1_background_removal` 模板；模型已齊、不需新下載）。Flagship 高解析、文字、
   編輯與透明背景都交給 Qwen。
-- **headless edit**：目前 `scripts/comfyui-qwen21.py` 僅 T2I；如需 dsh/opencode/hermes-agent headless
-  修圖，再另加 Qwen edit preset／CLI（模型已具備，無需下載）。
+- **headless edit**：`scripts/comfyui-qwen21.py` 已加 `--mode edit`／`--mode bgremove`（見 §21）。
+
+## 21. 2026-12-30 Qwen-Image 2.1 去背比較：Base 原生模板 vs Turbo
+
+- **目的**：確認 Qwen-Image 2.1 Turbo 是否也能做原生 RGBA 去背；若效果接近，就直接把去背服務掛在
+  Turbo 既有流程，不另建非 Turbo 專用工作流。
+- **測試條件**：輸入 `angry_broccoli.png`（896×1152）、prompt
+  `Remove the background, and output a PNG image`、`resolution=0`（保留輸入尺寸 rounded 32）、
+  seed 4242（計時另跑 seed 5555）、相同 VAE `qwen_image_2.1_vae_bf16` 與 Qwen3-VL 8B encoder。
+  - Base 原生模板（`image_qwen_image_2_1_background_removal`）：`qwen_image_2.1_int8_convrot`，
+    25 steps、CFG 1、euler/simple。
+  - Turbo 等價流程（edited turbo dump）：`qwen_image_2.1_turbo_int8_convrot`，8-sigma
+    ManualSigmas、CFG 1、euler、QwenImage21Cache。
+- **結果**：
+  | 指標 | Base（原生模板） | Turbo |
+  |---|---:|---:|
+  | 輸出 | RGBA 896×1152 | RGBA 896×1152 |
+  | 透明像素（alpha<128） | 57.65% | 57.78% |
+  | 不透明（alpha>240） | 41.75% | 41.04% |
+  | 半透明（128–240） | 0.60% | 1.18% |
+  | 檔案大小 | 1,278,343 B | 1,372,222 B |
+  | 暖機耗時 | **25.51 s** | **8.63 s**（約 3× 快） |
+  | alpha mask IoU（>=128） | — | **0.9953**（base_only 0.16%、turbo_only 0.04%） |
+  | alpha mean abs diff／前景 RGB diff | — | 1.06／2.50 |
+- **結論／動作**：Turbo 去背與原生 Base 模板幾近等價（mask IoU 99.53%）、快約 3 倍，因此**直接採
+  Turbo 去背**，不新增非 Turbo 專用工作流（官方 base 背景移除模板仍在模板庫，必要時可手動用）。
+  - UI 工作流：`docs/comfyui-workflows/Qwen-Image-2.1-Turbo-RemoveBackground.json`（repo）＋已安裝
+    Node1 `ComfyData/user/default/workflows/`（以官方 Turbo edit 模板為底、prompt 預設去背、resolution 0）。
+  - Headless CLI：`scripts/comfyui-qwen21.py` 新增 `--mode {edit,bgremove}`、`--image`（本機檔案
+    會自動 `/upload/image` 上傳，或直接給已存在 input 名稱）、`--reference-resolution`（預設 0）；
+    bgremove 預設 prompt 為去背指令，輸出 RGBA PNG。Windows 實測：
+    `python scripts/comfyui-qwen21.py --mode bgremove --image angry_broccoli.png -o out.png`
+    → 896×1152 RGBA、12.54 s（首次含模型載入）、1,280,759 B。
+
