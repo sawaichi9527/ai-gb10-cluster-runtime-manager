@@ -602,3 +602,46 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 3. Nothing enforces the directory. A caller that writes to `/workspace/ComfyUI/output` still
    lands in the new bind; a caller that uses an absolute host path to `ComfyData/output` will
    bypass it.
+
+## 15. 2026-12-30 comfyui 服務檢討（上游 drift；未升級）
+
+- **目前部署狀態**：Node1 checkout 仍 `ef7a677`（tag **v1.0.0**，2026-10-07）；
+  stack `~/docker-stacks/comfyui-dgx-spark` 235G（Node0 mirror 同 235G）；image 舊版
+  `comfyui-dgx-spark-docker-opinionated-comfy:latest`（Node1 `49dfc620ade2` 17.2GB／Node0
+  `5b9bfc51ba55` 10.3GB）；`.env` md5 `f3525434…`、compose md5 `fd541eed…`（含 2 行本地分歧）。
+  目前 comfyui 容器不存在（未運行；Node1 正跑 `dsv41flash` TP2 rank1，若要啟用需先停 TP2）。
+- **上游 drift**：`jdaln/ComfyUI-DGX-Spark-Docker-opinionated` 自 v1.0.0 後已推出 **v1.1.0**
+  （2026-10-28）、**v1.2.0**（2026-11-26）、**v1.3.0**（`953acaf26c04`，2026-12-21；main ==
+  v1.3.0，local 落後 **46 commits**）。主要變化：
+  - **容器架構硬化（v1.2/v1.3）**：compose 改為 4 個服務——`comfy-setup`（`profiles: [setup]`，
+    唯一有網路，裝 venv/依賴/node packs/patches/模型下載：`docker compose --profile setup run --rm comfy-setup`）、
+    `comfy-folders`（啟動前把 input/output/user/caches 交給 uid 65532、清舊 cache）、`comfy`
+    （ComfyUI uid 65532、read-only、`comfy_internal` 無對外網路、`HF_HUB_OFFLINE=1`、無 HF_TOKEN、
+    不載 ComfyUI-Manager）、`gateway`（`nginx:1.31-alpine@sha256:7fc0fb4a…`，唯一發佈 port）。
+  - **Gateway 存取控制**：預設 `COMFY_HOST_BIND=127.0.0.1`、`COMFY_GATEWAY_HOSTS` 預設
+    `localhost 127.0.0.1 host.docker.internal`（其他 Host 回 421）；本 repo 的 LAN 用法需
+    `COMFY_HOST_BIND=0.0.0.0` 且把 `192.168.23.216`（及 client 使用的名稱）加入 allowlist。
+  - **資產與節點擴充**：README 稱 **127 個 asset profiles**（原 16 個全數仍存在；本 lane 的 16 個
+    `.env` 設定可沿用），新增 speech engines（Ming 3／Audio8／Nemotron 3.5／Parakeet／Cohere／
+    Canary／MossFormer2 分離）、MovieRoll、Iris-Z depth、Gemma 4 12B、Poro 2 8B、SAM 3D Body、
+    LTX-2.5／2.3 新工作流、Krea 2、Ideogram 4、FLUX 3 Klein、MiniMax H3 Image 等。
+  - Dockerfile 仍 `COPY DGX-Spark-WheelsBuilder/Wheels/`（本 repo 的 `SelfBuiltWheels/*` 複製
+    修正仍需重套，否則 LFS pointer 會退回源碼編譯）；新 `.env.example` 增 `UID`/`GID`、
+    `COMFY_HOST_BIND`、`COMFY_GATEWAY_HOSTS`、`COMFY_SERVE_SKIP_NODES`、`DISABLE_ALL_CUSTOM_NODES` 等。
+  - 上游 `dr-vij/ComfyUI-DGX-Spark-Docker-opinionated`（fork 父）2026-12-27 有 push，但本 lane
+    跟的是 `jdaln` fork。
+- **若要升級需要（未執行，待使用者決定）**：
+  1. Node1 `git fetch`→`checkout v1.3.0`（注意 git-lfs 在 PATH：非互動 ssh 曾出現
+     `git-lfs filter-process not found`）；重套 `SelfBuiltWheels/*` → `DGX-Spark-WheelsBuilder/Wheels/`。
+  2. 新 compose 的 output 掛載已從 `${COMFY_OUTPUT_DIR:-…}` 改為硬編 `../ComfyData/output`
+     （comfy / comfy-folders / comfy-setup 多處），需重套 `~/Downloads/output` 分歧；且
+     `comfy-folders` 會把該目錄交給 uid 65532（需確認權限／a1）。
+  3. `.env` 補 `UID=1000`／`GID=1000`、`COMFY_HOST_BIND=0.0.0.0`、`COMFY_GATEWAY_HOSTS=... 192.168.23.216`
+     （LAN 遠端 client 需要），保留 `HF_TOKEN`、`COMFY_NODE_BLACKLIST=ComfyUI-SAM3-DGX-Spark`、
+     16 個 `COMFY_ASSET_PROFILES`、`COMFY_OUTPUT_DIR`。
+  4. 重建 image（新 Dockerfile，venv/node packs 需 `comfy-setup` 重新安裝，可能下載新模板模型）、
+     Node1→Node0 rsync/鏡像更新＋image 搬移、跑 `scripts/smoke`／實際 render 驗證、更新
+     `docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md`（payload／端口行為不變但 gateway Host
+     限制要寫入）。
+- **結論**：目前服務停用中（TP2 佔用），上游已大幅演進（安全硬化＋大量新模型/工作流）；
+  本次僅檢討記錄，未做任何升級或檔案變更。

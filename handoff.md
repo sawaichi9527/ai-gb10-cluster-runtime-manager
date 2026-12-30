@@ -4897,3 +4897,16 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：上游查詢 **PASS（無更新）**；Runtime test **N/A**。
 - **Artifacts／logs**：修改檔 `docs/MIMO26FLASH_TP2_2026-10-03.md` §14、`AGENTS.md`、`handoff.md`。
 - **Unverified**：未登入節點實查模型檔／image（依 12-24 記錄兩節點已同步 rev `a4e75e0c`／digest `4def0ef6…`；上游未變）。
+## 2026-12-30 — `comfyui-jdaln` 服務檢討（上游 drift，未升級）
+
+- **現況**：Node1 checkout 仍 `ef7a677`（v1.0.0，2026-10-07）；stack 235G（Node0 mirror 同 235G）；image 舊版（Node1 `49dfc620ade2` 17.2GB／Node0 `5b9bfc51ba55` 10.3GB）；comfyui 容器目前不存在（Node1 正跑 `dsv41flash` TP2 rank1；exclusive，啟用需先停 TP2）。
+- **上游**：`jdaln/ComfyUI-DGX-Spark-Docker-opinionated` 已到 **v1.3.0**（`953acaf`，2026-12-21；main==v1.3.0），自本地落後 46 commits，中間 versions v1.1.0（10-28）、v1.2.0（11-26）。v1.2/v1.3 為容器硬化（comfy-setup 一次性安裝/下載、comfy-folders 授權、comfy uid 65532 read-only 離線、gateway nginx pinned＋Host allowlist、預設只綁 127.0.0.1）；127 asset profiles（本地 16 個全仍存在）；新模型/工作流（speech engines、MovieRoll、Iris-Z、Gemma 4、Poro 2、LTX-2.5、Krea 2、Ideogram 4、FLUX 3 Klein、MiniMax H3 Image 等）。Dockerfile 仍需 `SelfBuiltWheels` 複製修正；output 掛載改為硬編 `../ComfyData/output` 需重套 `COMFY_OUTPUT_DIR`；`.env` 需補 UID/GID、COMFY_HOST_BIND=0.0.0.0、COMFY_GATEWAY_HOSTS 含 192.168.23.216。
+- **結論**：僅檢討記錄，未升級、未改檔、未啟動服務。詳見 `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §15、`AGENTS.md`。
+
+### Validation evidence — comfyui-jdaln 服務檢討（2026-12-30）
+
+- **Test environment**：Windows 11 維護機；唯讀 GitHub API／raw、Node1/Node0 唯讀 ssh（Node1 `git log -1`、docker images/ps、.env/compose md5、du；Node0 stack/image 列示），**Runtime test ＝ N/A（未啟動服務）**。
+- **Commands／結果**：GitHub repo `jdaln/ComfyUI-DGX-Spark-Docker-opinionated` main==v1.3.0、compare `ef7a677...v1.3.0` ahead 46；releases v1.1.0/v1.2.0/v1.3.0；asset-profiles v1.3.0 `127` profiles 含本地 16 名單；Node1 HEAD `ef7a677bd1f3…`（2026-10-07）、image `49dfc620ade2` 17.2GB、`no-comfy-containers`、stack 235G；Node0 mirror stack 235G、image `5b9bfc51ba55` 10.3GB。
+- **Pass／Fail／Skip**：檢討查詢 **PASS**；升級／Runtime **SKIP**（待使用者決定）。
+- **Artifacts／logs**：無新執行產物；文件 `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §15、`AGENTS.md`、`handoff.md`。
+- **Unverified**：未實際 build/啟動 v1.3.0；`comfy-setup` 對現有 16 profiles 的實際下載增量與 `~/Downloads/output` 被 chown 65532 的影響未驗證。

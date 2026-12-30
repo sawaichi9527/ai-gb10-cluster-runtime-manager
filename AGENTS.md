@@ -573,6 +573,25 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   TL;DR + decision table, §2/§4/§5/§5b/§5c/§5d payloads, §5.1–§5.3 the MiniMax H3 ladder,
   §9 node0 failover, **§10 presentation-deck workflow**, **§11 model portfolio + how to add a
   family**, **§12 the slide prompt template + the `scripts/comfy-slide.py` helper**).
+- **`comfyui-jdaln` upstream drift (review 2026-12-30; NOT upgraded, pending user decision).** Node1's
+  checkout is still `v1.0.0` (`ef7a677`, 2026-10-07) while `jdaln/ComfyUI-DGX-Spark-Docker-opinionated`
+  has since released `v1.1.0` (10-28), `v1.2.0` (11-26), `v1.3.0` (`953acaf`, 2026-12-21; 46 commits
+  ahead of local; main == v1.3.0). v1.2/v1.3 is an architectural hardening: compose now has
+  `comfy-setup` (only service with internet; `docker compose --profile setup run --rm comfy-setup`
+  must run before first start / after profile or update changes), `comfy-folders` (chowns
+  input/output/user/caches to uid 65532), `comfy` (uid 65532, read-only, offline, no HF_TOKEN) and
+  `gateway` (pinned nginx `1.31-alpine@sha256:…`, only published port; default `COMFY_HOST_BIND=127.0.0.1`
+  + `COMFY_GATEWAY_HOSTS` host allowlist → LAN access needs `0.0.0.0` + `192.168.23.216` in allowlist);
+  upstream now lists **127 asset profiles** (old 16 all still exist) and adds speech engines /
+  MovieRoll / Iris-Z / LTX-2.5 / Krea 2 / Ideogram 4 / FLUX 3 Klein / MiniMax H3 Image etc.
+  Upgrade needs re-applying local divergences: `SelfBuiltWheels/*` → `DGX-Spark-WheelsBuilder/Wheels/`
+  before build (Dockerfile still `COPY DGX-Spark-WheelsBuilder/Wheels/`), `COMFY_OUTPUT_DIR`
+  (`~/Downloads/output`) in the new compose's 3 output mounts (upstream hardcodes `../ComfyData/output`;
+  note uid 65532 ownership on that dir), `.env` additions (`UID`/`GID` 1000, `COMFY_HOST_BIND`,
+  `COMFY_GATEWAY_HOSTS`, keep HF_TOKEN + blacklist + 16 profiles), image rebuild (old image 17.2G
+  node1 / 10.3G node0), Node1→Node0 mirror re-sync (235G each), re-verify smoke/renders. Current
+  service state: comfyui containers absent (not running; Node1 runs dsv41flash TP2 rank1). Details
+  `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §15.
 - **`comfyui-jdaln` asset profiles (expanded 2026-10-15, now **16**).** Node1's
   `ComfyUI-DGX-Spark-Docker-opinionated/.env` (gitignored upstream) sets
   `COMFY_ASSET_PROFILES=` to sixteen profiles — up from the single `z-image-turbo-core`
