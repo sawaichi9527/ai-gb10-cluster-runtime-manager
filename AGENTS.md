@@ -228,6 +228,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (ahead 6 vs `13621bb3`, toolcap proxy/tests only; 1 open PR #11); HF model latest still
   `a4e75e0c` (same as local); `XiaomiMiMo/MiMo-V2.6-Flash-RL` latest `9ab15d2b` (2026-11-27),
   sampling guidance unchanged. Details `docs/MIMO26FLASH_TP2_2026-10-03.md` §13.
+  Upstream recheck 2026-12-30: no change — GHCR tags still 2 (`sm121-v11-dflash2` digest
+  `4def0ef6…` == pinned + old `sm121-v8`); recipe main still `9c699a2d02` (ahead 6 vs `13621bb3`,
+  toolcap proxy/tests only, 1 open PR #11); HF model `a4e75e0c` (2026-11-27) == local;
+  `MiMo-V2.6-Flash-RL` still `9ab15d2b` (2026-11-27), sampling guidance unchanged. Details same
+  doc §14.
 - **Single launch lane = compose (since 2026-09-20) — plus one opt-in `kit` style.**
   `scripts/cluster-up` renders `docker-compose.yml` per launch from the same profile data
   (`build_vllm_args`/`build_docker_env`); the old docker-run branch was removed. The

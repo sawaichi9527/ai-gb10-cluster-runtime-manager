@@ -4883,3 +4883,17 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：上游查詢 **PASS（無更新）**；Runtime test **N/A**。
 - **Artifacts／logs**：修改檔 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §12、`AGENTS.md`、`handoff.md`。
 - **Unverified**：未登入節點實查 kit HEAD／image label（依 12-24 記錄為 `dc05c912`／`tf.patches=3dfe459421d5`；上游無變更）。
+## 2026-12-30 — `mimo26flash` 上游再查核（無更新）
+
+- **Image `ghcr.io/tonyd2wild/vllm-glm53-flash`**：GHCR tags 仍 2 個：`sm121-v11-dflash2` digest `sha256:4def0ef644cb2e9814136dcffd5e385e21bc594f48f3b292234051904abe85a6` == pinned、`sm121-v8` digest `sha256:d77d375c…`；無新 tag／digest。
+- **Recipe repo `tonyd2wild/MiMo-V2.6-Flash-DGX-Spark-Recipe`**：`main` 仍 `9c699a2d027c`（2026-10-04，pushed_at 同）vs pinned `13621bb3` ahead 6；4 檔變更全為 `tools/toolcap-proxy.cjs`＋3 個 test 檔；0 releases；1 open PR #11（2026-10-22 更新，未合併）；`launch/serve.sh`／serving flags 未變。
+- **模型**：`XiaomiMiMo/MiMo-V2.6-Flash-MOPD` 最新仍 `a4e75e0c97f418be3bca40d6371c3a09638c0b94`（2026-11-27）；官方 vLLM recipe `XiaomiMiMo/MiMo-V2.6-Flash-RL` 最新仍 `9ab15d2b55a7c40b0886b26ca22ef3b52f1d9f92`（2026-11-27）；無新 commit，sampling 建議不變。
+- **結論／動作**：無更新、無設定變更；未重啟任何 lane、未重跑 benchmark。文件：`docs/MIMO26FLASH_TP2_2026-10-03.md` §14、`AGENTS.md`、本 handoff。
+
+### Validation evidence — `mimo26flash` 上游再查核（2026-12-30）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`；唯讀 GitHub／GHCR／HF API 查詢＋文件紀錄，**Runtime test ＝ N/A**。
+- **Commands／結果**：GHCR `tonyd2wild/vllm-glm53-flash` tags 2、digest `4def0ef6…` == pinned；GitHub recipe `main` `9c699a2d…`（pushed_at 2026-10-04），compare `13621bb3...main` ahead 6（4 files toolcap tests/proxy）；HF model `a4e75e0c…`（2026-11-27）、RL `9ab15d2b…`（2026-11-27）皆與前次查核相同。
+- **Pass／Fail／Skip**：上游查詢 **PASS（無更新）**；Runtime test **N/A**。
+- **Artifacts／logs**：修改檔 `docs/MIMO26FLASH_TP2_2026-10-03.md` §14、`AGENTS.md`、`handoff.md`。
+- **Unverified**：未登入節點實查模型檔／image（依 12-24 記錄兩節點已同步 rev `a4e75e0c`／digest `4def0ef6…`；上游未變）。
