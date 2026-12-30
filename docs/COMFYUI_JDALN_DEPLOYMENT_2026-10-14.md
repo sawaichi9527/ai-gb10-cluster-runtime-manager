@@ -645,3 +645,57 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
      限制要寫入）。
 - **結論**：目前服務停用中（TP2 佔用），上游已大幅演進（安全硬化＋大量新模型/工作流）；
   本次僅檢討記錄，未做任何升級或檔案變更。
+
+## 16. 2026-12-30 升級 jdaln 配方至 v1.3.0（ComfyUI 0.46.2）
+
+- **決定**：使用者定案——維持單機部署在 Node1、不做雙 Spark；跟隨 jdaln 配方 v1.3.0
+  （`953acaf26c04`）不自行 bump submodule；相關新生成／新工作流與新 asset profiles 另行處理。
+- **服務不中斷安排**：先於 Node0 `gb10-single use node0 35b`，11:21:54 拆 `dsv41flash` TP2 →
+  **11:25:06 READY**（約 3m12s，暖機）；Node1 升級期間 `:1234` 由 35b single（`aeon-vllm-35b`）
+  提供 `aeon`、health 200。
+- **Node1 備份**：`.env`、`docker-compose.yml`、`custom_nodes.txt`、舊 wheels 備份到
+  `~/Downloads/gb10-workspace/output/…-v100.*`；舊 image 打 tag
+  `comfyui-dgx-spark-docker-opinionated-comfy:v1.0.0-pre-v130`（`49dfc620ade2`，17.2GB）。
+- **Git／submodule**：`git fetch --tags` → `git checkout v1.3.0`（`953acaf26c04`）；`ComfyUI`
+  submodule → `f52c5c52`（ComfyUI **0.46.2**，前版 0.38.0）。
+- **本地修正重套**：`SelfBuiltWheels/*` → `DGX-Spark-WheelsBuilder/Wheels/`（v1.3.0 的
+  SelfBuiltWheels LFS 實體 wheels 已 smudge，同套複製）；compose 2 處 output 改回
+  `${COMFY_OUTPUT_DIR:-../ComfyData/output}`、allowlist 改 `${...-}`；`custom_nodes.txt` 的
+  VDN-H3 404 repo 維持註解；`.env` 加
+  `COMFY_GATEWAY_HOSTS="localhost 127.0.0.1 host.docker.internal 192.168.23.216 spark-8095"`、
+  `UPDATE_DEPS=true`（其餘 UID/GID 1000、`COMFY_HOST_BIND=0.0.0.0`、`COMFY_SHM_SIZE=32g`、
+  HF_TOKEN、blacklist、16 profiles、`COMFY_OUTPUT_DIR=/home/eye/Downloads/output` 保留）。
+  `docker compose config --quiet` OK。
+- **重建／setup**：
+  - `docker compose -p comfyui-dgx-spark-docker-opinionated -f docker-compose.yml build comfy`
+    → **`comfyui-dgx-spark-docker-opinionated-comfy:latest`＝node1 `6b130deebf44`（17.5GB，
+    11:37:55）**；gateway image `nginx:1.31-alpine@sha256:7fc0fb4a…` pull 完成。
+  - `docker compose --profile setup run --rm comfy-setup` 完成（`Setup done`；log
+    `~/Downloads/gb10-workspace/output/comfyui-v130-setup-20261230.log`）：更新 venv 依賴、
+    33 node packs、patches，既有 16 profiles 之模型沿用（ComfyData 218G 未增加）。唯一 ERROR
+    為已 blacklist 的 `ComfyUI-SAM3-DGX-Spark`（`comfy-env==0.2.61` 找不到）與 1 個 warning
+    `wananimate-detection-onnx-extension.patch skipped`；service 不載入 SAM3，運作正常。
+- **啟動與驗證**：
+  - `gb10-single use node1 comfyui-jdaln` **11:55:04 → READY 11:55:30（26s）**；容器
+    `comfyui`＋`comfyui-gateway` healthy、`comfy-folders` exit 0。
+  - `/system_stats`：**ComfyUI 0.46.2**、frontend 1.59.6、templates 0.11.114、torch
+    **2.10.0+cu130**、Python 3.12.3；`/object_info` **2668** node types。
+  - Gateway：Windows 直連 `http://192.168.23.216:8188/` **200**、`Host: evil.example` **421**、
+    `Host: 192.168.23.216` **200**；`comfyui` inspect：`user 65532:65532`、
+    `ReadonlyRootfs true`、`CapDrop [ALL]`、僅 `comfyui-dgx-spark-docker-opinionated_comfy_internal`。
+  - Smoke render（既有 z-image-turbo payload，1024×576）：`prompt_id 5b77dd86-…` success，
+    `~/Downloads/output/z-image-v130-smoke_00001_.png` **716,624 B**、owner uid 65532。
+    `~/Downloads/output` 已被 `comfy-folders` 改為 `65532:65532`（上游設計）。
+- **Node0 failover mirror**：停止 comfyui 後 Node1→Node0 rsync：
+  - 首次 rc=23 因 `cache/comfyui`（uid 65532、mode 700）eye 不可讀；改
+    `--exclude 'ComfyUI-DGX-Spark-Docker-opinionated/cache/comfyui/'` 重跑 **rc=0**（該目錄為
+    可重建之 serve cache）。
+  - 驗證：檔案數 **131,003 == 131,003**；dirs node0 21,000／node1 20,999（差 1 為排除之
+    cache/comfyui）；`docker-compose.yml` sha256 `65e7cfe1…`、`.env` md5
+    `eb028a37e5a7b1b2dce8c3952c304bdb` 兩端相同。
+  - 新 image 以 `docker save | docker load` 搬到 Node0：**node0 `799cb996a2e7`（10.4GB，
+    created 11:37:55；與 node1 `6b130deebf44` 的 ID/大小差異為 overlay2 vs containerd 儲存表示，
+    內容相同）**；nginx gateway image（`nginx:1.31-alpine@sha256:7fc0fb4a…`，node0 image id
+    `7f2d42982b61`）已在 Node0 取得；舊 image 在 Node0 tag 為 `v1.0.0-pre-v130`（`5b9bfc51ba55`）。
+- **收尾狀態**：comfyui 停止（no comfy containers）；Node0 以 `gb10 use dsv41flash` 還原 TP2
+  online；Node0 35b single 期間服務不中斷；舊 v1.0.0 image 保留 rollback tag。

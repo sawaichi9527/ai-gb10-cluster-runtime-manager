@@ -4910,3 +4910,30 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：檢討查詢 **PASS**；升級／Runtime **SKIP**（待使用者決定）。
 - **Artifacts／logs**：無新執行產物；文件 `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §15、`AGENTS.md`、`handoff.md`。
 - **Unverified**：未實際 build/啟動 v1.3.0；`comfy-setup` 對現有 16 profiles 的實際下載增量與 `~/Downloads/output` 被 chown 65532 的影響未驗證。
+## 2026-12-30 — `comfyui-jdaln` 升級 jdaln 配方 v1.3.0（ComfyUI 0.46.2，單機 Node1）
+
+- **決定**：使用者確認維持單機 Node1、不做雙 Spark；跟隨 jdaln 配方 v1.3.0（`953acaf`）不自行 bump submodule；新生成/新工作流/新 asset profile 另行處理。並新增運維慣例：未來 Node1 部署測試前，Node0 先跑 single-node 35b，避免 LLM 服務中斷。
+- **執行（11:21–12:03 CST）**：
+  - Node0 `gb10-single use node0 35b` 11:21:54 拆 `dsv41flash` TP2 → **11:25:06 READY**（約 3m12s）；`:1234/health` 200，Node1 GPU 釋放。
+  - Node1 備份 `.env`/`docker-compose.yml`/`custom_nodes.txt`/舊 wheels → `~/Downloads/gb10-workspace/output/*v100*`；舊 image 打 tag `comfyui-dgx-spark-docker-opinionated-comfy:v1.0.0-pre-v130`（`49dfc620ade2` 17.2GB）。
+  - Node1 `git fetch --tags` → `git checkout v1.3.0`（`953acaf26c04`）；submodule `ComfyUI` → `f52c5c52`（ComfyUI **0.46.2**；前版 0.38.0）。重套 `SelfBuiltWheels/*`→`DGX-Spark-WheelsBuilder/Wheels/`；compose 2 處 output 改 `${COMFY_OUTPUT_DIR:-../ComfyData/output}`、allowlist 改 `${...-}`；VDN-H3 維持註解；`.env` 加 `COMFY_GATEWAY_HOSTS="localhost 127.0.0.1 host.docker.internal 192.168.23.216 spark-8095"`、`UPDATE_DEPS=true`；其餘保留。
+  - `docker compose ... build comfy` 完成 → node1 image **`6b130deebf44`**（17.5GB，11:37:55）；nginx gateway image `nginx:1.31-alpine@sha256:7fc0fb4a…` pull 完成。
+  - `docker compose --profile setup run --rm comfy-setup`（log `~/Downloads/gb10-workspace/output/comfyui-v130-setup-20261230.log`）完成（`Setup done`）；唯一 ERROR 為已 blacklist 的 `ComfyUI-SAM3-DGX-Spark`（`comfy-env==0.2.61` 找不到），1 個 warning `wananimate-detection-onnx-extension.patch skipped`；既有 16 profiles/模型沿用（ComfyData 218G 未增加）。
+  - `gb10-single use node1 comfyui-jdaln` **11:55:04 → 11:55:30 READY（26s）**；`comfyui`＋`comfyui-gateway` healthy、`comfy-folders` exited 0。
+- **驗證**：`/system_stats` **ComfyUI 0.46.2**、frontend 1.59.6、templates 0.11.114、torch 2.10.0+cu130、Python 3.12.3；`/object_info` **2668** node types；gateway 從 Windows 連 `http://192.168.23.216:8188/` **200**、`Host: evil.example` **421**、`Host: 192.168.23.216` **200**；`comfyui` inspect `user 65532:65532`、`ReadonlyRootfs true`、`CapDrop [ALL]`、只連 `comfyui-dgx-spark-docker-opinionated_comfy_internal`；既有 z-image-turbo smoke payload 成功（`z-image-v130-smoke_00001_.png` 716,624 B、1024×576、owner uid 65532）；`~/Downloads/output` 已由 `comfy-folders` 改為 `65532:65532`。
+- **Mirror**：停 comfyui 後 Node1→Node0 rsync；首次 rc=23 因 `cache/comfyui`（uid 65532 mode 700）不可讀 → 改 `--exclude 'ComfyUI-DGX-Spark-Docker-opinionated/cache/comfyui/'` 重跑 **rc=0**；檔案數 **131,003 vs 131,003**、dirs 21,000 vs 20,999（差排除之 cache dir）、compose sha256 `65e7cfe1…`／`.env` md5 `eb028a37e5a7b1b2dce8c3952c304bdb` 兩端相同。新 image load 至 Node0 **`799cb996a2e7`**（10.4GB；儲存差異正常）；nginx gateway image 於 Node0 取得；舊 image 於 Node0 tag `v1.0.0-pre-v130`（`5b9bfc51ba55`）。
+- **收尾**：comfyui 停止（no comfy containers）；Node0 `gb10 use dsv41flash` 還原 TP2 online；文件更新 `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §16、`docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md`（gateway Host allowlist 註記）、`AGENTS.md`、本 handoff。
+
+### Validation evidence — `comfyui-jdaln` v1.3.0 升級（2026-12-30）
+
+- **Test environment**：Windows 11 維護機；DUT：DGX Spark GB10 ×2（node0 spark-25d5 / node1 spark-8095），Node1 `comfyui-jdaln` v1.3.0、Node0 期間 35b single → 最後還原 `dsv41flash` TP2。
+- **Commands／結果**：
+  1. Node1 `git rev-parse HEAD` = `953acaf26c04531ae000feeec2c2425412aa2d0d`、submodule `f52c5c5251f1477c469341a4c1ff8bd99bd13b8b`；`docker compose config --quiet` OK。
+  2. 新 image：node1 `6b130deebf44` 17.5GB／node0 `799cb996a2e7` 10.4GB；gateway nginx digest `sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae`（node0 id `7f2d42982b61`）。
+  3. `gb10-single wait node1 comfyui-jdaln` READY 11:55:30（26s）；`/system_stats` `comfyui_version 0.46.2`、`pytorch_version 2.10.0+cu130`、`installed_templates_version 0.11.114`；`/object_info` 2668。
+  4. Gateway curl：Windows→`192.168.23.216:8188` 200、`Host: evil.example` 421、node1 local Host `192.168.23.216` 200；inspect `user 65532:65532`／`ReadonlyRootfs true`／`CapDrop [ALL]`／networks 只 `comfyui-dgx-spark-docker-opinionated_comfy_internal`。
+  5. z-image smoke render：prompt_id `5b77dd86-48da-4a2c-9f11-b12e54697c11`、status success、`/home/eye/Downloads/output/z-image-v130-smoke_00001_.png` 716,624 B、owner_uid 65532、1024×576。
+  6. Mirror：rsync rc=0（exclude cache/comfyui）；files 131,003 兩端相同、compose/.env hash 兩端相同；Node0 nginx gateway image inspect 成功。
+- **Pass／Fail／Skip**：升級／啟動／gateway／smoke render／mirror **PASS**；新工作流與 127 profiles 驗證 **SKIP**（用戶指定另行處理）；`comfy-setup` 1 個 blacklisted node error＋1 patch warning 已記錄。
+- **Artifacts／logs**：`~/Downloads/gb10-workspace/output/comfyui-v130-{build,setup}-20261230.log`、`comfyui-mirror-v130-20261230{,-r2}.log`、`~/*-v100.bak`、`~/Downloads/output/z-image-v130-smoke_00001_.png`。
+- **Unverified**：未跑新模型/新工作流（LTX-2.5、FLUX 3 Klein、語音等）與 16-profile 全掃；`~/Downloads/output` 權限改為 65532 對主機使用者刪除操作的影響未測試。

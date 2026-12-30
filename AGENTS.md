@@ -573,25 +573,36 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   TL;DR + decision table, §2/§4/§5/§5b/§5c/§5d payloads, §5.1–§5.3 the MiniMax H3 ladder,
   §9 node0 failover, **§10 presentation-deck workflow**, **§11 model portfolio + how to add a
   family**, **§12 the slide prompt template + the `scripts/comfy-slide.py` helper**).
-- **`comfyui-jdaln` upstream drift (review 2026-12-30; NOT upgraded, pending user decision).** Node1's
-  checkout is still `v1.0.0` (`ef7a677`, 2026-10-07) while `jdaln/ComfyUI-DGX-Spark-Docker-opinionated`
-  has since released `v1.1.0` (10-28), `v1.2.0` (11-26), `v1.3.0` (`953acaf`, 2026-12-21; 46 commits
-  ahead of local; main == v1.3.0). v1.2/v1.3 is an architectural hardening: compose now has
-  `comfy-setup` (only service with internet; `docker compose --profile setup run --rm comfy-setup`
-  must run before first start / after profile or update changes), `comfy-folders` (chowns
-  input/output/user/caches to uid 65532), `comfy` (uid 65532, read-only, offline, no HF_TOKEN) and
-  `gateway` (pinned nginx `1.31-alpine@sha256:…`, only published port; default `COMFY_HOST_BIND=127.0.0.1`
-  + `COMFY_GATEWAY_HOSTS` host allowlist → LAN access needs `0.0.0.0` + `192.168.23.216` in allowlist);
-  upstream now lists **127 asset profiles** (old 16 all still exist) and adds speech engines /
-  MovieRoll / Iris-Z / LTX-2.5 / Krea 2 / Ideogram 4 / FLUX 3 Klein / MiniMax H3 Image etc.
-  Upgrade needs re-applying local divergences: `SelfBuiltWheels/*` → `DGX-Spark-WheelsBuilder/Wheels/`
-  before build (Dockerfile still `COPY DGX-Spark-WheelsBuilder/Wheels/`), `COMFY_OUTPUT_DIR`
-  (`~/Downloads/output`) in the new compose's 3 output mounts (upstream hardcodes `../ComfyData/output`;
-  note uid 65532 ownership on that dir), `.env` additions (`UID`/`GID` 1000, `COMFY_HOST_BIND`,
-  `COMFY_GATEWAY_HOSTS`, keep HF_TOKEN + blacklist + 16 profiles), image rebuild (old image 17.2G
-  node1 / 10.3G node0), Node1→Node0 mirror re-sync (235G each), re-verify smoke/renders. Current
-  service state: comfyui containers absent (not running; Node1 runs dsv41flash TP2 rank1). Details
-  `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §15.
+- **`comfyui-jdaln` upgraded to v1.3.0 (`953acaf`, ComfyUI 0.46.2) on 2026-12-30 — single Node1 only.**
+  Node1 checkout now `v1.3.0`; `ComfyUI` submodule `f52c5c52` (**0.46.2**); upstream main == v1.3.0
+  (no dual-Spark; user decision single-node Node1 only; new workflows/asset profiles deferred).
+  Compose is the v1.2/v1.3 hardened 4-service layout: `comfy-setup` (only internet service;
+  `docker compose --profile setup run --rm comfy-setup` after pull/rebuild/profile changes),
+  `comfy-folders` (chowns input/output/user/caches to uid 65532), `comfy` (uid 65532, read-only,
+  offline, no HF_TOKEN, only `comfy_internal`), `gateway` (nginx `1.31-alpine@sha256:7fc0fb4a…`,
+  only published port). `.env` has `COMFY_HOST_BIND=0.0.0.0`, `COMFY_GATEWAY_HOSTS="localhost
+  127.0.0.1 host.docker.internal 192.168.23.216 spark-8095"`, `UPDATE_DEPS=true`, UID/GID 1000,
+  `COMFY_SHM_SIZE=32g`, HF_TOKEN, blacklist, 16 profiles, `COMFY_OUTPUT_DIR=/home/eye/Downloads/output`.
+  Local divergences reapplied: `SelfBuiltWheels/*` → `DGX-Spark-WheelsBuilder/Wheels/`; compose output
+  mounts (2) `${COMFY_OUTPUT_DIR:-../ComfyData/output}`; allowlist `${...-}`; `custom_nodes.txt`
+  VDN-H3 still commented. New image `comfyui-dgx-spark-docker-opinionated-comfy:latest` =
+  node1 `6b130deebf44` (17.5GB) / node0 `799cb996a2e7` (10.4GB; saved/loaded from node1; storage
+  representation differs, expected); old image kept as tag
+  `:v1.0.0-pre-v130` (node1 `49dfc620ade2` 17.2GB / node0 `5b9bfc51ba55` 10.3GB). Node0 mirror
+  re-synced (rsync rc=0, excluding `cache/comfyui/` — uid 65532 mode 700, regenerable);
+  files 131,003 both ends, compose/.env md5 match; new image + nginx gateway loaded on Node0.
+  `comfy-setup` completed (`Setup done`); its only error is blacklisted `ComfyUI-SAM3-DGX-Spark`
+  (`comfy-env==0.2.61` missing) and one skipped patch warning (`wananimate-detection-onnx-extension.patch`).
+  Boot `gb10-single use node1 comfyui-jdaln` READY 26s; `/system_stats` ComfyUI 0.46.2 / torch
+  2.10.0+cu130 / templates 0.11.114; `/object_info` 2668 node types; gateway 200 from LAN
+  (`192.168.23.216:8188`) and 421 for wrong Host; z-image-turbo smoke render OK
+  (`z-image-v130-smoke_00001_.png`, 716,624 B, owner 65532; `~/Downloads/output` now owned by uid
+  65532 via comfy-folders). comfyui containers stopped after validation; `dsv41flash` TP2 restored
+  on Node0. Details `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §16.
+- **Node1 deployment/test rule (2026-12-30): avoid LLM outage.** When Node1 GPU is needed for
+  deployment/testing (e.g. comfyui), first run `gb10-single use node0 35b` on Node0 (tears down
+  TP2, keeps `:1234` `aeon` served by single-node 35b; ~3 min warm boot), do the Node1 work, then
+  restore with `gb10 use dsv41flash` (or keep 35b single if desired).
 - **`comfyui-jdaln` asset profiles (expanded 2026-10-15, now **16**).** Node1's
   `ComfyUI-DGX-Spark-Docker-opinionated/.env` (gitignored upstream) sets
   `COMFY_ASSET_PROFILES=` to sixteen profiles — up from the single `z-image-turbo-core`

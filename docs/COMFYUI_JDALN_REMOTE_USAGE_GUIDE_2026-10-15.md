@@ -13,6 +13,13 @@ human — that generates images or videos by calling this ComfyUI over the netwo
 > **Maintenance rule: if the ComfyUI image or the asset profiles change, re-verify
 > §2/§4/§5/§5b against `/object_info` before trusting the file names below.**
 
+> **2026-12-30 deploy note (jdaln v1.3.0 / ComfyUI 0.46.2):** the service is now behind the
+> pinned nginx gateway (`comfyui-gateway`, default `COMFY_HOST_BIND=127.0.0.1`). LAN access uses
+> `COMFY_HOST_BIND=0.0.0.0` and a Host allowlist (`COMFY_GATEWAY_HOSTS` includes
+> `192.168.23.216`); requests with another Host header get HTTP **421**. Base URL and API payloads
+> are unchanged; only the existing z-image-turbo smoke was re-executed after the upgrade — new
+> models/workflows in v1.3.0 remain to be reviewed separately. See deployment doc §16.
+
 **Version of this document:** 2026-10-15/16 (**rev 7**). Rev 2 added §5b Qwen-Image 2.1 and the
 "output dimensions must be multiples of 16" rule; rev 3 added §0 (agent TL;DR) and §9 (node0
 failover); rev 4 added §10 (presentation-deck workflow); rev 5 expanded §10.3 (Z-Image Turbo+Base)
