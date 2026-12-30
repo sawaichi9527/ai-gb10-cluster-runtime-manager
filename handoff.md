@@ -4969,3 +4969,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Commands／結果**：`/prompt` 兩次 status success；`/api/userdata?dir=workflows` 含 `Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json`；輸出尺寸 2048×2048。
 - **Pass／Fail／Skip**：工作流與測試 **PASS**；RealESRGAN_x4plus **SKIP**（使用者決定不考慮）。
 - **Unverified**：未做不同 denoise 的主觀品質比較；Node0 mirror 未更新。
+### 2026-12-30 補記 — Z-Image Turbo upscale 解析度（2048×1152）
+
+- 確認平台無關的 16 對齊規則：2048×1152 可行（2048=16×128、1152=16×72）；純 upscale 保持長寬比，1024×1024 會得 2048×2048。
+- 官方模板內 `ImageScaleToTotalPixels(1MP)` 會先正規化：1024×576 → 2728×1536（實測）。已從自訂 `Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json` 移除該節點，改為直接 4x-UltraSharp 4× → ImageScaleBy 0.5：**1024×576 → 2048×1152**（14.62 s，`~/Downloads/output/z-image-upscale-16x9-direct_00001_.png`）、1024×1024 → 2048×2048。Node1 使用者工作流與 repo 檔已同步更新；詳見部署文件 §18。

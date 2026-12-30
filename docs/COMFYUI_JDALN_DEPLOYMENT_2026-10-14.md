@@ -749,3 +749,13 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
     **2048×2048、5,118,173 B**
   - 備註：此為 4×→0.5→約 2K 的 Z-Image img2img redraw；`4x-UltraSharp` 為非商用（CC BY-NC-SA 4.0）
     授權，與 ROCm 平台保持一致使用。
+- **解析度行為（16:9 / 2048×1152 與 ROCm 平台一致）**：
+  - 原始官方模板的 `ImageScaleToTotalPixels(1MP)` 會先把輸入正規化到 ~1MP：實測 1024×576 →
+    4×→0.5 得 **2728×1536**（非 2048×1152）；1024×1024 → 2048×2048。
+  - 已從自訂工作流移除該 1MP 正規化節點，改為 `LoadImage → 4x-UltraSharp 4× → ImageScaleBy 0.5`
+    （淨 2×、保持長寬比）：**1024×576 → 2048×1152**（實測 14.62 s，`z-image-upscale-16x9-direct_00001_.png`）；
+    **1024×1024 → 2048×2048**。2048 與 1152 都是 16 的倍數（2048=128×16、1152=72×16），符合 VAEs
+    stride／矩陣對齊；若來源是 1024×1024 又要 2048×1152，需先裁切／letterbox 成 16:9，純 upscale
+    不會改變長寬比。
+  - 建議 T2I 生圖：1024×1024（方形基準，易整除）或 16:9 用 **1024×576**（倍數 16，可直接
+    upscale 成 2048×1152）。
