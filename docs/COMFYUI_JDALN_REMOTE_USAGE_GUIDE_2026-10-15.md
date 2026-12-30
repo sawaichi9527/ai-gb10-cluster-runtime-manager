@@ -1143,3 +1143,32 @@ is actually empty. Then place the deck's own text in the deck tool on top of the
   尺寸替換：1:1 `1024×1024`、16:9 `1024×576`、9:16 `576×1024`。
 - 實測（2026-12-30，Node1 GB10）：script 從 Windows 呼叫三比例皆 success，wall 約
   5.39 s（1:1）／2.68 s（16:9）／3.15 s（9:16），輸出 PNG 尺寸正確（1024×1024／1024×576／576×1024）。
+
+---
+
+## 14. Qwen-Image 2.1 Turbo — 三比例 headless 生圖（2026-12-30 新增）
+
+- 模型（jdaln v1.3.0 配方，**INT8 ConvRot**，非 NVFP4/FP8）：
+  `diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors`（7.26 GB）＋
+  `text_encoders/qwen3vl_8b_int8_convrot.safetensors`（symlink → `qwen3vl_8b_w4a8.safetensors`，
+  Qwen3-VL 8B **W4A8** 6.31 GB）＋ `vae/qwen_image_2.1_vae_bf16.safetensors`（675 MB）；
+  prompt enhancer（`qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot`）預設關閉。流程同官方
+  `image_qwen_image_2_1_turbo_t2i`（ManualSigmas 8-step、euler、CFG 1、QwenImage21Cache）。
+- 三比例 preset（與 Z-Image 相同，16 對齊）：
+  - 1:1 = **1024×1024**（→ 2× upscale 2048×2048）
+  - 16:9 = **1024×576**（→ 2048×1152）
+  - 9:16 = **576×1024**（→ 1152×2048）
+  - Node1 工作流（UI Workflows 可見）：`Qwen-Image-2.1-Turbo-1024x1024-1x1.json`、
+    `Qwen-Image-2.1-Turbo-1024x576-16x9.json`、`Qwen-Image-2.1-Turbo-576x1024-9x16.json`；
+    repo 備份在 `docs/comfyui-workflows/`。
+- **Headless CLI**：`scripts/comfyui-qwen21.py`（stdlib only，介面同 `comfyui-zimage.py`）：
+  ```bash
+  python scripts/comfyui-qwen21.py --size 1:1  --prompt "a red fox in snow" --seed 42 -o qwen_1x1.png
+  python scripts/comfyui-qwen21.py --size 16:9 --prompt "a red fox in snow" --seed 42 -o qwen_16x9.png
+  python scripts/comfyui-qwen21.py --size 9:16 --prompt "a red fox in snow" --seed 42 -o qwen_9x16.png
+  ```
+  - `--url`/`COMFYUI_URL` 預設 `http://192.168.23.216:8188`（gateway Host allowlist 同 §13）。
+  - 實測（jdaln INT8+W4A8，從 Windows）：1:1 12.61 s（首次含載入、1,705,925 B）／16:9 3.70 s
+    （900,087 B）／9:16 3.66 s（1,050,570 B）。
+  - A/B 參考：同 1024×1024 Turbo 8-sigma 下 jdaln INT8+W4A8 約 8.1 s；社群 NVFP4 BdB_SR＋NVFP4
+    encoder 約 7.4 s（快約 9% 但 weights 15.02 GB，比 jdaln 13.57 GB 大 1.45 GB；詳部署文件 §19）。

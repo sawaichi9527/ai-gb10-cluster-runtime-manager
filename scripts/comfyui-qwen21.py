@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Headless Qwen-Image 2.1 Turbo generation via the ComfyUI HTTP API (node1 gateway).
+
+Model (jdaln v1.3.0 recipe, int8_convrot):
+  diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors
+  text_encoders/qwen3vl_8b_int8_convrot.safetensors (w4a8 symlink)
+  vae/qwen_image_2.1_vae_bf16.safetensors
+Graph mirrors the official image_qwen_image_2_1_turbo_t2i template:
+UNETLoader -> QwenImage21Cache -> CFGGuider(cfg 1) -> SamplerCustomAdvanced with
+ManualSigmas + euler, TextEncodeQwenImage21, EmptyLatentImage. Prompt enhancer is
+off (raw prompt). Presets match Z-Image: 1:1 1024x1024, 16:9 1024x576, 9:16 576x1024.
+
+Example:
+  python scripts/comfyui-qwen21.py --size 16:9 --prompt "a red fox in snow" --seed 42 -o fox.png
+"""
+import argparse
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+SIZES = {
+    "1:1": (1024, 1024),
+    "16:9": (1024, 576),
+    "9:16": (576, 1024),
+}
+DEFAULT_URL = os.environ.get("COMFYUI_URL", "http://192.168.23.216:8188").rstrip("/")
+SIGMAS = "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
+DEFAULT_UNET = "qwen_image_2.1_turbo_int8_convrot.safetensors"
+DEFAULT_CLIP = "qwen3vl_8b_int8_convrot.safetensors"
+DEFAULT_VAE = "qwen_image_2.1_vae_bf16.safetensors"
+
+
+def build_prompt(prompt, width, height, seed, prefix, unet, clip_name, vae_name, resolution=1024):
+    return {
+        "unet": {"class_type": "UNETLoader", "inputs": {"unet_name": unet, "weight_dtype": "default"}},
+        "cache": {"class_type": "QwenImage21Cache", "inputs": {"model": ["unet", 0], "device": "auto", "dtype": "default"}},
+        "clip": {"class_type": "CLIPLoader", "inputs": {"clip_name": clip_name, "type": "qwen_image", "device": "default"}},
+        "vae": {"class_type": "VAELoader", "inputs": {"vae_name": vae_name}},
+        "enc": {"class_type": "TextEncodeQwenImage21", "inputs": {
+            "clip": ["clip", 0], "prompt": prompt, "negative_prompt": "", "resolution": int(resolution),
+        }},
+        "latent": {"class_type": "EmptyLatentImage", "inputs": {"width": int(width), "height": int(height), "batch_size": 1}},
+        "guider": {"class_type": "CFGGuider", "inputs": {
+            "model": ["cache", 0], "positive": ["enc", 0], "negative": ["enc", 1], "cfg": 1.0,
+        }},
+        "sampler": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+        "sigmas": {"class_type": "ManualSigmas", "inputs": {"sigmas": SIGMAS}},
+        "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": int(seed)}},
+        "samp": {"class_type": "SamplerCustomAdvanced", "inputs": {
+            "noise": ["noise", 0], "guider": ["guider", 0], "sampler": ["sampler", 0],
+            "sigmas": ["sigmas", 0], "latent_image": ["latent", 0],
+        }},
+        "dec": {"class_type": "VAEDecode", "inputs": {"samples": ["samp", 0], "vae": ["vae", 0]}},
+        "save": {"class_type": "SaveImage", "inputs": {"images": ["dec", 0], "filename_prefix": prefix}},
+    }
+
+
+def post_json(url, payload, timeout=30):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Headless Qwen-Image 2.1 Turbo generation (ComfyUI API)")
+    ap.add_argument("--url", default=DEFAULT_URL, help="ComfyUI base URL (default %(default)s)")
+    ap.add_argument("--size", default="1:1", choices=sorted(SIZES), help="preset ratio (1:1, 16:9, 9:16)")
+    ap.add_argument("--prompt", required=True, help="text prompt")
+    ap.add_argument("--seed", type=int, default=int(time.time()) % 2147483647, help="noise seed")
+    ap.add_argument("--prefix", default="qwen-image-2.1-turbo", help="SaveImage filename_prefix")
+    ap.add_argument("-o", "--out", help="output PNG path (default: qwen-image-2.1-turbo_<tag>_<seed>.png in cwd)")
+    ap.add_argument("--timeout", type=int, default=900, help="max seconds to wait for the job")
+    ap.add_argument("--unet", default=DEFAULT_UNET)
+    ap.add_argument("--clip", dest="clip_name", default=DEFAULT_CLIP)
+    ap.add_argument("--vae", default=DEFAULT_VAE)
+    ap.add_argument("--list-sizes", action="store_true", help="print the three presets and exit")
+    args = ap.parse_args()
+
+    if args.list_sizes:
+        for k, (w, h) in SIZES.items():
+            print(f"{k}: {w}x{h}")
+        return 0
+
+    w, h = SIZES[args.size]
+    base = args.url.rstrip("/")
+    graph = build_prompt(args.prompt, w, h, args.seed, args.prefix, args.unet, args.clip_name, args.vae)
+    t0 = time.time()
+    res = post_json(base + "/prompt", {"prompt": graph, "client_id": "comfyui-qwen21-cli"})
+    pid = res.get("prompt_id")
+    if not pid or res.get("node_errors"):
+        print("ERROR: submit failed:", json.dumps(res)[:1200], file=sys.stderr)
+        return 1
+    deadline = time.time() + args.timeout
+    entry = None
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(f"{base}/history/{pid}", timeout=10) as r:
+                hist = json.load(r) or {}
+        except Exception:
+            hist = {}
+        if pid in hist:
+            entry = hist[pid]
+            break
+        time.sleep(0.5)
+    if entry is None:
+        print(f"ERROR: timeout waiting for prompt_id {pid}", file=sys.stderr)
+        return 1
+    status = entry.get("status", {})
+    if status.get("status_str") != "success":
+        print("ERROR: job failed:", json.dumps(status)[:1200], file=sys.stderr)
+        return 1
+    images = []
+    for node, v in (entry.get("outputs") or {}).items():
+        for im in v.get("images") or []:
+            images.append(im)
+    if not images:
+        print("ERROR: no output images in history", file=sys.stderr)
+        return 1
+    im = images[0]
+    q = urllib.parse.urlencode({"filename": im["filename"], "subfolder": im.get("subfolder", ""), "type": im.get("type", "output")})
+    with urllib.request.urlopen(f"{base}/view?{q}", timeout=60) as r:
+        data = r.read()
+    tag = args.size.replace(":", "x")
+    out = args.out or f"qwen-image-2.1-turbo_{tag}_{args.seed}.png"
+    if os.path.dirname(os.path.abspath(out)):
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with open(out, "wb") as f:
+        f.write(data)
+    print(f"OK prompt_id={pid} size={w}x{h} seed={args.seed} wall={time.time()-t0:.2f}s "
+          f"file={im['filename']} saved={out} bytes={len(data)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

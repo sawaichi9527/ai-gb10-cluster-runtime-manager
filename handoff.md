@@ -4986,3 +4986,24 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Commands／結果**：`python scripts/comfyui-zimage.py --size {1:1,16:9,9:16} --prompt ... --seed 42 -o <tmp>` → 3/3 OK；PNG header 驗證 dims：1024×1024／1024×576／576×1024；bytes 1,225,740／698,710／696,944；`/api/userdata?dir=workflows` 可見三個 preset JSON。
 - **Pass／Fail／Skip**：三比例 API 生成／腳本／尺寸驗證 **PASS**；upscale 三比例中 16:9 已於 §18 驗證（2048×1152），9:16 upscale 尚未實測。
 - **Unverified**：9:16 2× upscale 未實測；Node0 mirror 未同步新檔。
+## 2026-12-30（再續）— `comfyui-jdaln` Qwen-Image 2.1 Turbo 部署與 NVFP4 A/B
+
+- jdaln v1.3.0 查核：Comfy-Org/Qwen-Image-2.1 只有 INT8 ConvRot（7.26GB）與 BF16（14.23GB），無 NVFP4/FP8 mixed；text encoder 是 Qwen3-VL 8B **W4A8**（6.31GB，symlink 名 `qwen3vl_8b_int8_convrot.safetensors`，不是 FP8 mixed）。依「跟 jdaln 配方」採用 INT8 ConvRot 而非 BF16。
+- 下載 Node1 `diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors`（7,256,787,829 B，sha256 `8144a018…`）；`.env` 加入 `qwen-image-2.1-turbo-edit` profile；補 edit 範例輸入 `ballet_dancer_photography_minimalist_architecture.png`。
+- 三比例 preset 工作流（COMfyUI user workflows + repo `docs/comfyui-workflows/`）：`Qwen-Image-2.1-Turbo-1024x1024-1x1.json`、`-1024x576-16x9.json`、`-576x1024-9x16.json`；headless CLI `scripts/comfyui-qwen21.py`。Windows headless 實測三比例成功（12.61／3.70／3.66 s，bytes 1,705,925／900,087／1,050,570）。
+- 社群 NVFP4 下載（實驗）：`qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors` 5,692,827,192 B sha256 `3e9d61b6…`；`qwen3vl_8b_turbo_nvfp4.safetensors` 9,334,536,360 B sha256 `60216082…`（9.33GB，比 W4A8 大 3GB）。
+- A/B/C（1024×1024、8-sigma euler cfg1、同 prompt/seed、同 VAE；warmup 後 3 次 median，兩輪 A→B→C 與 C→B→A）：
+  - A jdaln INT8+W4A8：weights 13.57GB，8.12/8.15 s median（兩輪），cmp bytes 1,903,447
+  - B NVFP4 BdB_SR+W4A8：weights 12.00GB，8.63/8.61 s，cmp bytes 1,909,228
+  - C NVFP4 BdB_SR+NVFP4 encoder：weights 15.02GB，7.55/7.40 s，cmp bytes 1,915,856
+  - 影像差異（同 prompt/seed）：A vs B PSNR 24.29 dB（mad 7.37）；B vs C PSNR 23.32 dB（mad 10.5）；A vs C PSNR 20.64 dB（mad 14.11）。作者表：官方 INT8 LPIPS 0.057 vs 社群 BdB_SR 0.136（vs BF16）。
+  - 結論：預設維持 A（jdaln INT8+W4A8，官方、品質最接近 BF16）；C 最快但多吃 1.45GB；B 最省 1.57GB 但最慢且品質較差。社群檔不加入 `.env`。
+  - artifacts：`~/Downloads/gb10-workspace/output/bench-qwen21-turbo-ab-20261230.log`、`…-rev-20261230.log`、`~/Downloads/output/qw21-ab-*.png`。
+- 文件：`docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §19、remote guide §14、本 handoff；Node0 mirror 尚未同步。
+
+### Validation evidence — Qwen-Image 2.1 Turbo 部署與 A/B（2026-12-30）
+
+- **Test environment**：Node1 `comfyui-jdaln` v1.3.0（ComfyUI 0.46.2）；Node0 35b single `:1234` 200。
+- **Commands／結果**：下載 sha256 全對 HF LFS oid；`scripts/comfyui-qwen21.py` 三比例從 Windows 成功；`/api/userdata?dir=workflows` 可見三個 Qwen preset；A/B/C 共 36 次 API 生成全部 success；PIL/numpy 影像比較完成。
+- **Pass／Fail／Skip**：部署／三比例／A/B/C **PASS**；BF16 diffusion 下載 **SKIP**（依使用者偏好不採用）；社群 NVFP4 encoder 下載為額外比較用（已完成）。
+- **Unverified**：新 Qwen Turbo 預設之外的 edit 工作流未在本機實測；Node0 mirror 未更新。

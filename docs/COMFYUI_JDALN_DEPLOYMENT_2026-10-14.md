@@ -759,3 +759,46 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
     不會改變長寬比。
   - 建議 T2I 生圖：1024×1024（方形基準，易整除）或 16:9 用 **1024×576**（倍數 16，可直接
     upscale 成 2048×1152）。
+
+## 19. 2026-12-30 Qwen-Image 2.1 Turbo 部署與 NVFP4 A/B
+
+- **jdaln 配方查核**：`Comfy-Org/Qwen-Image-2.1` 只提供 `qwen_image_2.1_turbo_int8_convrot.safetensors`
+  （7.26 GB）與 `qwen_image_2.1_turbo_bf16.safetensors`（14.23 GB）；**沒有 NVFP4 或 FP8 mixed**
+  （jdaln v1.3.0 的 `qwen-image-2.1-turbo-edit` profile 用 INT8 Convrot）。因此採用 jdaln 官方
+  **INT8 Convrot**（不用 BF16）；text encoder 為 Qwen3-VL 8B **W4A8**
+  （`qwen3vl_8b_w4a8.safetensors` 6.31 GB，symlink `qwen3vl_8b_int8_convrot.safetensors`；
+  不是 FP8 mixed）。VAE `qwen_image_2.1_vae_bf16.safetensors`；prompt enhancer
+  `qwen3.5_9b_qwen_image_2.1_pe_t2i/i2i.int8_convrot` 已存在（模板預設關閉）。
+- **下載**：Node1 `diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors`
+  7,256,787,829 B；sha256 `8144a0182964aa8403ad6dbc011db837304167d235161b9aabaa8532e967314c`。
+  `.env` 已加入 `qwen-image-2.1-turbo-edit` profile；edit 範例輸入圖已補（ballet dancer）。
+- **三比例 T2I preset（與 Z-Image 相同）**：`docs/comfyui-workflows/Qwen-Image-2.1-Turbo-1024x1024-1x1.json`、
+  `…-1024x576-16x9.json`、`…-576x1024-9x16.json`，已安裝 Node1 `ComfyData/user/default/workflows/`
+  （以官方 `image_qwen_image_2_1_turbo_t2i.json` 為底，移除 ResolutionSelector，固定
+  width/height；保留 ManualSigmas 8-step euler、CFG 1、QwenImage21Cache、prompt enhancer 關閉）。
+  新增 headless CLI `scripts/comfyui-qwen21.py`。
+- **headless 實測（jdaln INT8+W4A8，從 Windows）**：1:1 1024×1024 **12.61 s**（首次含模型載入，
+  1,705,925 B）／16:9 1024×576 **3.70 s**（900,087 B）／9:16 576×1024 **3.66 s**（1,050,570 B）。
+- **社群 NVFP4 A/B 下載（僅供實驗，非 jdaln profile）**：
+  - `BennyDaBall/Qwen-Image-2.1-Turbo-NVFP4` 選 **BdB_SR** 版
+    `diffusion_models/qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors`（5,692,827,192 B；sha256
+    `3e9d61b6cacada4ccd8cfecbaf65603d77879a3ea7c3d63028d726e56326a3c1`）
+  - 社群 NVFP4 text encoder `text_encoders/qwen3vl_8b_turbo_nvfp4.safetensors`
+    （9,334,536,360 B；sha256 `602160828d364b158b390869950a85b535778b4b5af9e63279ba7a5c31a12a00`）
+  - 注意：社群 NVFP4 text encoder 9.33 GB 比 jdaln W4A8 6.31 GB 大 3 GB；社群 NVFP4 全套 weights
+    15.02 GB 反而比 jdaln INT8+W4A8 13.57 GB 大。
+- **A/B/C（1024×1024、8-sigma euler、cfg 1、同 prompt/seed、同 VAE；warmup 後 3 次 median，兩輪順序 A→B→C 與 C→B→A）**：
+  | 組 | Diffusion | Text encoder | Weights | Round1 median | Round2 median | 同 seed 輸出 bytes |
+  |---|---|---|---:|---:|---:|---:|
+  | A jdaln | INT8 ConvRot 7.26 GB | W4A8 6.31 GB | 13.57 GB | 8.12 s (6.34/8.34/8.12) | 8.15 s (8.13/8.27/8.15) | 1,903,447 |
+  | B 只換 diffusion | NVFP4 BdB_SR 5.69 GB | W4A8 6.31 GB | 12.00 GB | 8.63 s (6.75/8.63/8.77) | 8.61 s (8.66/8.61/8.39) | 1,909,228 |
+  | C 社群全套 | NVFP4 BdB_SR 5.69 GB | NVFP4 encoder 9.33 GB | 15.02 GB | 7.55 s (6.85/7.55/7.60) | 7.40 s (7.40/7.53/7.36) | 1,915,856 |
+  - 影像差異（同 prompt/seed）：A vs B mean abs diff 7.37／80.4% 像素 >2／PSNR **24.29 dB**；
+    B vs C mean abs 10.5／88.6%／PSNR **23.32 dB**；A vs C mean abs 14.11／93.0%／PSNR **20.64 dB**。
+  - 結論：**A（jdaln INT8+W4A8）為預設**（官方、最接近 BF16 品質；作者表 LPIPS 0.057 vs 社群
+    BdB_SR 0.136）；C 最快（約 −9% 時間）但多吃 1.45 GB 且品質差異最大；B 最省 1.57 GB 但最慢
+    （+6%）且品質較 A 差。兩輪順序反轉後排序一致（C < A < B）。
+  - artifacts：`~/Downloads/gb10-workspace/output/bench-qwen21-turbo-ab-20261230.log`、
+    `bench-qwen21-turbo-ab-rev-20261230.log`；輸出 `~/Downloads/output/qw21-ab-*.png`。
+- **未採用/待辦**：未下載 BF16 diffusion（14.23 GB）；社群 NVFP4 檔案僅實驗用途，不加入 `.env`
+  profiles；Node0 mirror 尚未同步新增檔案；`COMFY_IDLE_UNLOAD_MINUTES` 等服務部署完後再調。
