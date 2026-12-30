@@ -115,6 +115,10 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     tokenizer changes; config 84,671 B / generation_config 201 B / index 14,729,845 B unchanged).
     Drafter latest `c57d1bbc` (2026-12-26) vs pin `c5a91526`: README only (model.safetensors
     790,326,328 B unchanged). Details `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §8.
+  - **Upstream recheck 2026-12-30 (27b, no update)**: shared image unchanged (`b6fefb13…`); 27b has
+    no standalone recipe repo (official 0.35 dropped the Qwen3.8-27B recipe; the body model card is
+    the recipe) and body `2800b09d` (2026-12-17) == pinned, drafter `f9e5c246` (2026-12-14) ==
+    pinned; no new commits, sampling guidance unchanged. Details same doc §9.
   `aeon-vllm-reasoning-eos/` is retired. **The two nodes' `docker-compose-*-single.yml` are
   the deploy contract and must stay byte-identical**: a 2026-11-26 audit found node1's
   `docker-compose-27b-single.yml` still binding three `*_029_patched.py` files that had been

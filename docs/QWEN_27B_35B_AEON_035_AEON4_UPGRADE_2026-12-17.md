@@ -327,3 +327,20 @@
     `model.safetensors` 790,326,328 B／`config.json` 2,072 B 不變。
 - **結論／動作**：無功能更新（image／配方／權重皆未變）；無 profile／模型／image 變更，未重啟
   任何 lane、未重跑 benchmark。
+
+## 9. 2026-12-30 27b 上游再查核（無更新）
+
+- **Image**：與 35b 共用 `ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`
+  （digest `sha256:b6fefb13…` == pinned），本日 §8 查核確認無新 tag／digest；image repo
+  `AEON-7/vllm-ultimate-dgx-spark` 最後 push 仍 2026-12-16、releases 未變。
+- **配方**：27b 沒有獨立 recipe repo／官方 0.35 recipe（官方 0.35 頁面已移除 Qwen3.8-27B recipe，
+  見 §5 註記），配方資訊在 body 模型卡內；body repo 最新 revision 仍 `2800b09d1f7a`（2026-12-17
+  「generation_config: repetition_penalty 1.0」），與 pinned 相同 → 模型卡與 sampling 建議未變
+  （`temperature 0.6 / top_p 0.95 / top_k 20 / min_p 0.0 / presence_penalty 0.0 / repetition_penalty 1.0`，
+  已於 12-24 套用）。
+- **模型**：
+  - body `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` 最新
+    `2800b09d1f7ae23d264d265fdba8fc69097e83ff`（lastModified 2026-12-17）== pinned；無新 commit。
+  - drafter `AEON-7/AEON-DFlash2-Qwen3.8-27B` 最新 `f9e5c246a83792c5849418ad53e32d05dcabd7c3`
+    （lastModified 2026-12-14）== pinned；無新 commit。
+- **結論／動作**：無更新；無設定變更，未重啟任何 lane、未重跑 benchmark。

@@ -4855,3 +4855,17 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：上游查詢 **PASS（無功能更新）**；Runtime test **N/A**。
 - **Artifacts／logs**：修改檔 `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §8、`AGENTS.md`、`handoff.md`；無 UART／Console／PCAP。
 - **Unverified**：未登入 node0／node1 實查本地模型檔 hash（依 12-17/19 記錄兩節點為 pinned `143463c`／`c5a91526`，上游該些檔案未變）；未重啟任何 lane。
+## 2026-12-30 — 27b 上游再查核（無更新）
+
+- **Image**：與 35b 共用 `ghcr.io/aeon-7/aeon-vllm-ultimate:2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`（digest `sha256:b6fefb13…` == pinned；本日 §8 查核無新 tag／digest；image repo 最後 push 2026-12-16）。
+- **配方**：27b 無獨立 recipe repo／官方 0.35 recipe（官方已移除 Qwen3.8-27B recipe），配方資訊在 body 模型卡；body 最新 revision 仍 `2800b09d1f7a`（2026-12-17「generation_config: repetition_penalty 1.0」）== pinned → 模型卡與 sampling 建議未變（六鍵已於 12-24 套用）。
+- **模型**：body `AEON-7/Qwen3.8-27B-AEON-ULTIMATE-UNCENSORED-NVFP4-MIXED` 最新 `2800b09d1f7ae23d264d265fdba8fc69097e83ff`（lastModified 2026-12-17）== pinned；drafter `AEON-7/AEON-DFlash2-Qwen3.8-27B` 最新 `f9e5c246a83792c5849418ad53e32d05dcabd7c3`（lastModified 2026-12-14）== pinned；兩者皆無新 commit。
+- **結論／動作**：無更新；無設定變更，未重啟任何 lane、未重跑 benchmark。文件：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §9、`AGENTS.md`、本 handoff。
+
+### Validation evidence — 27b 上游再查核（2026-12-30）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`；唯讀 HF／GitHub／GHCR API 查詢＋文件紀錄，**Runtime test ＝ N/A**。
+- **Commands／結果**：HF API body sha `2800b09d1f7a`（== pinned；最新 commit 2026-12-17）、drafter sha `f9e5c246a837`（== pinned；最新 commit 2026-12-14）；shared image digest `b6fefb13…` == pinned（同日 35b 查核已覆蓋）；image repo pushed_at 2026-12-16。
+- **Pass／Fail／Skip**：上游查詢 **PASS（無更新）**；Runtime test **N/A**。
+- **Artifacts／logs**：修改檔 `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §9、`AGENTS.md`、`handoff.md`。
+- **Unverified**：未登入節點實查模型檔（依 12-24 記錄兩節點為 pinned；上游 revision 未變）。
