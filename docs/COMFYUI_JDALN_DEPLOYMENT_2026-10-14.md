@@ -798,6 +798,8 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   - 結論：**A（jdaln INT8+W4A8）為預設**（官方、最接近 BF16 品質；作者表 LPIPS 0.057 vs 社群
     BdB_SR 0.136）；C 最快（約 −9% 時間）但多吃 1.45 GB 且品質差異最大；B 最省 1.57 GB 但最慢
     （+6%）且品質較 A 差。兩輪順序反轉後排序一致（C < A < B）。
+  - **使用者決定（2026-12-30）：Qwen-Image 2.1 Turbo 維持 A 方案**（jdaln INT8 ConvRot +
+    Qwen3-VL 8B W4A8）；社群 NVFP4 diffusion／encoder 檔案僅保留作實驗，不納入正式設定。
   - artifacts：`~/Downloads/gb10-workspace/output/bench-qwen21-turbo-ab-20261230.log`、
     `bench-qwen21-turbo-ab-rev-20261230.log`；輸出 `~/Downloads/output/qw21-ab-*.png`。
 - **未採用/待辦**：未下載 BF16 diffusion（14.23 GB）；社群 NVFP4 檔案僅實驗用途，不加入 `.env`

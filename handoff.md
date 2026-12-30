@@ -5007,3 +5007,6 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Commands／結果**：下載 sha256 全對 HF LFS oid；`scripts/comfyui-qwen21.py` 三比例從 Windows 成功；`/api/userdata?dir=workflows` 可見三個 Qwen preset；A/B/C 共 36 次 API 生成全部 success；PIL/numpy 影像比較完成。
 - **Pass／Fail／Skip**：部署／三比例／A/B/C **PASS**；BF16 diffusion 下載 **SKIP**（依使用者偏好不採用）；社群 NVFP4 encoder 下載為額外比較用（已完成）。
 - **Unverified**：新 Qwen Turbo 預設之外的 edit 工作流未在本機實測；Node0 mirror 未更新。
+### 2026-12-30 決定 — Qwen-Image 2.1 Turbo 維持 A 方案
+
+- 使用者確認：Qwen-Image 2.1 Turbo 正式維持 **A 方案**（jdaln INT8 ConvRot diffusion 7.26 GB + Qwen3-VL 8B W4A8 text encoder 6.31 GB）；社群 NVFP4 diffusion BdB_SR 與 NVFP4 encoder 僅留作實驗、不納入 `.env` / profiles。部署文件 §19 已註記。
