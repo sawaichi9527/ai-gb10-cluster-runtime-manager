@@ -5054,3 +5054,34 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - FLUX 3 Image Klein：1M 三比例＋native 2K（2048×2048／2048×1152／1152×2048）＋native 4K（4096×4096／4096×2304／2304×4096）— 待下載完成後建立 preset/CLI。
   - Ideogram 4.0（規劃）：1M 三比例先提供；FHD 1920×1088（裁 8 rows → 1920×1080）作簡報擴充。
 - 已記於部署文件 §22、本 handoff。
+
+### 2026-12-30（再續）— FLUX 3 驗證完成、Z-Image 2K 三 preset、Ideogram 4.0 NVFP4 部署與驗證
+
+- **FLUX 3 Image Klein distilled int8**：下載 sha256 全部符合（unet 847d8933… 5,827,874,779 B；textenc 32de113c… 4,858,559,240 B；upsampler e5d85a74… 6,724,090,780 B；VAE 沿用 flux2-vae）。`scripts/comfyui-flux3.py` 完成；實測 1M 16:9 17.23 s（1024×576）、2K 16:9 32.31 s（2048×1152）、4K 16:9 133.38 s（4096×2304）、edit 24.99 s（1376×752）、multi-ref 53.98 s（1376×752）。11 個 UI 工作流（9 T2I preset＋Edit＋MultiRef）安裝 Node1，無 Base profiles。
+- **Z-Image Turbo 2K upscale**：補 3 個明確 preset 工作流（2048×2048／2048×1152／1152×2048）；`comfyui-zimage.py` 加 `--mode upscale --image`；實測 1024×576→2048×1152 15.09 s。
+- **Ideogram 4.0 NVFP4**：下載 pair 兩檔各 5,490,550,037 B，sha256 `e7923b4b…`／`639e37bd…` 均符合；`.env` 備份 `.env.bak-20261230-ideogram` 並加入 `ideogram-4-nvfp4` profile。**共用 encoder 驗證成功**：`qwen3vl_8b_w4a8.safetensors` 可用 `CLIPLoader type=ideogram4`；建相對 symlink `qwen3vl_8b_fp8_scaled.safetensors -> qwen3vl_8b_w4a8.safetensors` 相容 jdaln 預設名稱（省 10.59 GB）。`scripts/comfyui-ideogram4.py` 與 9 個 UI preset（1M／FHD／2K × 1:1／16:9／9:16）安裝；全部 9 preset 實測成功（1M 16:9 28.6–30.7 s、1:1 52.1 s、9:16 27.0 s；FHD 16:9 105.5 s、1:1 62.5 s、9:16 105.7 s；2K 16:9 124.2 s、1:1 2048×2048 success、9:16 123.7 s）。JSON caption 修正：bbox 為 `[y_min,x_min,y_max,x_max]` 0–1000、text element 用 `type=text`＋`text` 欄位、非照片 style 用 `art_style`；範本 `docs/comfyui-workflows/ideogram4-caption-zh-en-slide.json`，實測繁中「年度技術回顧」＋英文標題正確。
+- **後續模型 preset 規劃定案**：順序 Ideogram→Krea 2 Turbo Style LoRAs→NoobAI-XL 1.1 Epsilon→MOSS-Image。Krea 2：1M/FHD/native2K × 3 = 9（NVFP4 7.67 GB 優先；encoder 可能共用 FLUX3 Qwen3-VL-4B）；NoobAI：1M×3＋SDXL 原生 6 buckets（832×1216／1216×832／896×1152／1152×896／1344×768／768×1344）＋FHD 放大×3（1M 生成＋4x-UltraSharp 至 1080×1080／1920×1080／1080×1920），不設 native 2K；MOSS：1M/FHD/native2K × 3 = 9（官方 int8 5.41 GB＋encoder 7.34 GB＋small VAE 0.25 GB，Apache-2.0，無官方 NVFP4）。Krea2/NoobAI/MOSS 均尚未下載或部署。
+- **使用者指示**：目前**不急著 commit/push、不同步 Node0 mirror**，全部完成後再一起處理；社群 Qwen NVFP4 檔案清理留待下週。
+- 相關文件已更新（未 commit）：`docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §22 表格＋§23–§25、`docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md` §15–§16。
+
+
+### 2026-12-30（再續）— Krea 2 完成、NoobAI-XL 1.1 Epsilon 完成
+
+- **Krea 2 Turbo NVFP4 + Style LoRAs**：下載 `krea2_turbo_nvfp4.safetensors` 7,673,668,448 B（sha `61527003…` 符合）、`qwen_image_vae.safetensors` 253,806,246 B（sha 符合）、9 個 style LoRA 各 469,291,992 B（sha 全 MATCH），共 12.15 GB。encoder 共用 FLUX3 `qwen3vl_4b_int8_convrot.safetensors`，建相對 symlink `qwen3vl_4b_fp8_scaled.safetensors -> qwen3vl_4b_int8_convrot.safetensors`（省 5.24 GB）；`.env.bak-20261230-krea2`＋加入 `krea-2-turbo-nvfp4` profile（未啟用 styleloras profile 避免拉 fp8 13.14 GB）。`scripts/comfyui-krea2.py` 與 9 UI preset 完成；實測 1M retroanime（raw）19.81 s、1M softwatercolor（refine ON）21.43 s、FHD 16:9 36.57 s（1920×1088）、2K 16:9 35.55 s（2048×1152）；user workflows 45（當時）／57（含 NoobAI）。
+- **NoobAI-XL 1.1 Epsilon**：下載 `checkpoints/NoobAI-XL-v1.1.safetensors` 7,105,349,958 B sha `6681e8e4…` 符合（HF Laxhar/noobai-XL-1.1；非 jdaln profile，自訂；非商用授權）。`scripts/comfyui-noobai.py` 完成（1M×3、SDXL native 7 ratios、FHD×3 via SDXL base + 4x-UltraSharp + ImageScale center crop、官方品質詞/負面詞、LoRA stack `--lora name[:strength]`）；12 個 UI 工作流安裝 Node1（現 57 個 user workflows）。實測：1m 1:1 15.52 s（1024×1024）、1m 16:9 6.91 s、1m 9:16 6.88 s、sdxl 2:3 11.57 s（832×1216）、sdxl 16:9 11.56 s（1344×768）、fhd 1:1 20.47 s（1080×1080）、fhd 16:9 v2 base 1344×768 → 1920×1080 19.82 s、fhd 9:16 v2 base 768×1344 → 1080×1920 19.91 s。實際社群 SDXL LoRA 尚未下載測試。
+- **文件更新（未 commit）**：部署文件 §26 Krea 結果補齊＋§27 NoobAI；remote guide §17 Krea＋§18 NoobAI；§22 表格 Krea/NoobAI 改為已完成。
+- **下一步**：MOSS-Image（最後順位；官方 int8 SFT 5.41 GB＋qwen3.5_9b_w4a8_gptq 7.34 GB＋flux2-vae_small 0.25 GB，9 presets 1M/FHD/2K；尚待下載/部署/驗證）。其餘 commit/push/mirror 與下週清理仍延後。
+
+
+### 2026-12-30（完成）— MOSS-Image SFT int8 部署與全部模型部署完成
+
+- **MOSS-Image**：下載 `moss_image_sft_int8_convrot.safetensors` 5,413,698,958 B sha `b4d1475b…`、`qwen3.5_9b_w4a8_gptq.safetensors` 7,343,591,088 B sha `4cc6a154…`、`flux2-vae_small.safetensors` 249,521,340 B sha `d8d52ba0…`，全部符合 HF（jdaln 無 profile，自訂；Apache-2.0；未改 .env）。`scripts/comfyui-moss.py` 完成（影射 core template：25 steps CFG 2.5 er_sde/simple、prompt enhancer ON 預設與 8398 字 system prompt 逐字一致、`--no-enhancer`、`--slg` 可開 SkipLayerGuidanceDiTSimple single 22 0–0.5、官方 negative）；9 個 UI 工作流安裝 Node1（user workflows 共 66）與 repo。實測：1m 16:9 raw 17.28 s、enhancer ON 19.74 s（兩者皆正確渲染繁體中文「年度技術回顧」＋英文副標）；1m 1:1 24.68 s；1m 9:16 13.09 s；fhd 16:9 66.18 s（1920×1088）；fhd 1:1 28.06 s；fhd 9:16 67.10 s；2k 16:9 79.40 s；2k 1:1 173.31 s（2048×2048）；2k 9:16 80.52 s。
+- 文件更新（未 commit）：部署文件 §22 表格 MOSS 改已完成＋§28、remote guide §19、本 handoff。
+- **全部規劃模型部署完成**：Z-Image Turbo、Qwen-Image 2.1 Turbo、FLUX 3 Klein、Ideogram 4.0、Krea 2 Turbo + Style LoRAs、NoobAI-XL 1.1 Epsilon、MOSS-Image；每模型 1M/FHD 及對應 2K/4K presets 均已實測／建立。
+- **仍待使用者指示**：commit／push（origin＋github）、Node0 mirror 同步、下週清理社群 Qwen NVFP4 檔案、AGENTS.md／README 等最終文件整理；實際 NoobAI 社群 LoRA 尚未測試。
+
+
+### 2026-12-30（完成）— MiniMax H3 Image 部署、w4a8 vs NVFP4 A/B、第一次整理
+
+- **MiniMax H3 Image**：下載 `minimax_h3_image_pruned_w4a8.safetensors` 12,549,794,530 B sha `517cc19b…`、`minimax_h3_image_pruned_nvfp4.safetensors` 12,537,595,250 B sha `62006e39…`、`minimax_h3_image_vae_fp16.safetensors` 1,168,505,312 B sha `d80e9c2e…`，全符合 HF；共用 Qwen3-VL-32B NVFP4 AWQ（15.69 GB）與 Qwen3.5 9B w4a8 GPTQ（7.34 GB），建 symlink `minimax_h3_image_pruned_int8_convrot → w4a8`、`qwen3vl_32b_minimax_h3_int8_convrot → nvfp4_awq`；`.env.bak-20261230-h3img` 加 `minimax-h3-image-t2i`、`minimax-h3-image-edit`（active profiles 24）。`scripts/comfyui-h3image.py` 完成 15 presets（1M/FHD/2K/4K/16MP × 3）＋ 15 UI 工作流＋jdaln edit 模板（edit 未 API smoke），Node1 user workflows 82。w4a8 實測：1M 3.7–4.8 s（首載 19.9 s）、FHD 5.3–7.9 s、2K 8.4–15.2 s、4K 32–63 s、16MP 62 s；refine prompt ON FHD 60.3 s（PE thinking 佔 ~52 s）。w4a8 vs NVFP4（seed42 raw）NVFP4 全面快 ~20–23%（FHD 16:9 7.92→6.28 s、2K 16:9 8.37→6.73 s、4K 16:9 32.21→25.00 s、16MP 16:9 62.64→47.96 s），兩者繁中文字都正確；預設仍 w4a8，CLI `--unet ..._nvfp4` 可切。
+- **第一次整理**：文件更新部署文件 §22/§29、remote guide §20、README doc index、AGENTS 新 bullet、本 handoff；所有 24 profiles / 82 workflows 已記錄；接下來依使用者順序進入影片模型部署（LTX-2.5 NVFP4 → MiniMax H3 影片 → Wan 2.2 → Wan Animate 2）。commit/push/mirror 於本次整理執行。

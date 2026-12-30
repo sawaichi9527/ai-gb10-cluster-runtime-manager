@@ -599,6 +599,27 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   (`z-image-v130-smoke_00001_.png`, 716,624 B, owner 65532; `~/Downloads/output` now owned by uid
   65532 via comfy-folders). comfyui containers stopped after validation; `dsv41flash` TP2 restored
   on Node0. Details `docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §16.
+- **ComfyUI image-model stack on Node1 `comfyui-jdaln` v1.3.0 (2026-12-30).** Eight image families are
+  deployed and validated with unified presets (every model has 1M 1:1/16:9/9:16 = 1024×1024/1024×576/576×1024
+  and FHD 16-aligned sizes; model-specific 2K/4K/16MP as documented) and headless CLIs in `scripts/`:
+  `comfyui-zimage.py` (Z-Image Turbo NVFP4; 2K upscale via 4x-UltraSharp net 2x + img2img 5 steps denoise 0.33),
+  `comfyui-qwen21.py` (Qwen-Image 2.1 Turbo A-plan int8+Qwen3-VL-8B w4a8; native 2K via ResolutionSelector 4MP multiple 64;
+  bgremove/edit modes; base non-turbo kept on disk only), `comfyui-flux3.py` (FLUX 3 Klein distilled int8; 1M/2K/4K;
+  t2i/edit/multi-reference), `comfyui-ideogram4.py` (Ideogram 4.0 NVFP4 pair; 1M/FHD/2K; structured JSON caption required;
+  license non-commercial), `comfyui-krea2.py` (Krea 2 Turbo NVFP4 + 9 official style LoRAs; 1M/FHD/2K; prompt enhancer
+  default ON), `comfyui-noobai.py` (NoobAI-XL 1.1 Epsilon custom SDXL checkpoint 7.105 GB; 1M + SDXL native buckets incl.
+  832×1216/1216×832/896×1152/1152×896/1344×768/768×1344 + FHD via 4x-UltraSharp upscale; no native 2K; non-commercial),
+  `comfyui-moss.py` (MOSS-Image SFT int8; 1M/FHD/2K; prompt enhancer ON default, `--no-enhancer` for layout; Apache-2.0),
+  `comfyui-h3image.py` (MiniMax H3 Image w4a8 default plus NVFP4 file downloaded for A/B, ~20–23% faster; 15 presets
+  1M/FHD/2K/4K/16MP; 6 steps CFG 1 euler/simple; prompt expander default ON adds ~50 s; license region-restricted).
+  Shared via relative symlinks or existing files: `qwen3vl_8b_fp8_scaled -> qwen3vl_8b_w4a8` (Ideogram),
+  `qwen3vl_4b_fp8_scaled -> qwen3vl_4b_int8_convrot` (Krea 2), `qwen3vl_32b_minimax_h3_int8_convrot ->
+  qwen3vl_32b_minimax_h3_nvfp4_awq` and `minimax_h3_image_pruned_int8_convrot -> ..._w4a8` (MiniMax H3 Image),
+  `qwen3.5_9b_w4a8_gptq` shared MOSS/MiniMax H3 Image; `flux2-vae` shared FLUX 2/3/Ideogram. 82 workflow JSONs live in
+  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 24 active
+  `COMFY_ASSET_PROFILES` (backups `.env.bak-20261230-*`). Details: deployment doc §13–§29, remote guide §13–§20.
+  **Node0 mirror is stale for these models/workflows** (no rsync since 2026-10-15); flagged community Qwen NVFP4 files
+  were still awaiting cleanup review.
 - **Node1 deployment/test rule (2026-12-30): avoid LLM outage.** When Node1 GPU is needed for
   deployment/testing (e.g. comfyui), first run `gb10-single use node0 35b` on Node0 (tears down
   TP2, keeps `:1234` `aeon` served by single-node 35b; ~3 min warm boot), do the Node1 work, then

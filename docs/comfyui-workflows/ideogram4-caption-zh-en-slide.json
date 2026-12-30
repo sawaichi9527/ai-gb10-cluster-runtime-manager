@@ -1,0 +1,29 @@
+{
+  "high_level_description": "A clean 16:9 editorial presentation cover slide with a dark navy background, bold Traditional Chinese and English typography, and a thin cyan accent line.",
+  "style_description": {
+    "aesthetics": "minimal Swiss editorial design, crisp typography, high contrast, generous negative space",
+    "lighting": "soft studio gradient with a subtle cyan glow on the right edge",
+    "medium": "graphic_design",
+    "art_style": "clean flat vector editorial layout, sharp sans-serif typography, precise alignment",
+    "color_palette": ["#0F172A", "#38BDF8", "#F8FAFC", "#CBD5E1"]
+  },
+  "compositional_deconstruction": {
+    "background": "Dark navy matte background with a subtle radial gradient and a thin cyan horizontal rule near the bottom edge.",
+    "elements": [
+      {
+        "type": "text",
+        "bbox": [220, 120, 380, 900],
+        "text": "年度技術回顧",
+        "desc": "Large bold white Traditional Chinese title text horizontally set in one line across the upper-left area, with a short cyan underline beneath the first two characters.",
+        "color_palette": ["#F8FAFC", "#38BDF8"]
+      },
+      {
+        "type": "text",
+        "bbox": [440, 120, 520, 900],
+        "text": "ANNUAL TECHNOLOGY REVIEW 2026",
+        "desc": "Medium light-gray uppercase English subtitle horizontally set in one line below the Chinese title, spaced letters, clean sans-serif.",
+        "color_palette": ["#CBD5E1"]
+      }
+    ]
+  }
+}

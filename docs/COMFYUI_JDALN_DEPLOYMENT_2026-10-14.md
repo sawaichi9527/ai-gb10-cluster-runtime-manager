@@ -874,11 +874,196 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 
 | 模型 | 1M（必備） | 個別設定 |
 |---|---|---|
-| Z-Image Turbo NVFP4 | 1024×1024／1024×576／576×1024（UI 三工作流＋`comfyui-zimage.py --size`，已完成） | **upscale to 2K**：1:1 **2048×2048**、16:9 **2048×1152**、9:16 **1152×2048**（4x-UltraSharp net 2×；目前單一 upscale 工作流可接受任一 1M 圖；待補齊三比例明確 preset／headless 對應） |
+| Z-Image Turbo NVFP4 | 1024×1024／1024×576／576×1024（UI 三工作流＋`comfyui-zimage.py --size`，已完成） | **upscale to 2K**：1:1 **2048×2048**、16:9 **2048×1152**、9:16 **1152×2048**（4x-UltraSharp net 2×；3 個明確 preset 工作流＋`comfyui-zimage.py --mode upscale`，已完成） |
 | Qwen-Image 2.1 Turbo（A 方案） | 1024×1024／1024×576／576×1024（UI 三工作流＋`comfyui-qwen21.py --resolution 1mp`，已完成） | **native 2K**：1:1 **2048×2048**、16:9 **2752×1536**、9:16 **1536×2752**（ResolutionSelector multiple 64；UI 三工作流＋`--resolution 2k`，已完成） |
-| FLUX 3 Image Klein（distilled int8） | 1024×1024／1024×576／576×1024（待下載完成後建立三個 1M preset） | **native 2K**：1:1 **2048×2048**、16:9 **2048×1152**、9:16 **1152×2048**；**native 4K**：1:1 **4096×4096**、16:9 **4096×2304**、9:16 **2304×4096**（ResolutionSelector multiple 64；待建三比例×三級別 preset＋headless CLI） |
-| Ideogram 4.0（規劃中） | 1024×1024／1024×576／576×1024（部署時先提供） | FHD 簡報／設計稿：**1920×1088**（16:9、32 對齊；輸出裁 8 rows 成 1920×1080）；2K 不優先；4.6 不做 |
+| FLUX 3 Image Klein（distilled int8） | 1024×1024／1024×576／576×1024（已完成） | **native 2K**：2048×2048／2048×1152／1152×2048；**native 4K**：4096×4096／4096×2304／2304×4096（9 個 T2I preset＋Edit＋Multi-Reference＋`comfyui-flux3.py`，已完成） |
+| Ideogram 4.0（NVFP4 pair） | 1024×1024／1024×576／576×1024（已完成） | **FHD（16 對齊，裁 8px 成精確 1080 級）**：1:1 **1088×1088** → 1080×1080、16:9 **1920×1088** → 1920×1080、9:16 **1088×1920** → 1080×1920；**native 2K**：1:1 **2048×2048**、16:9 **2048×1152**、9:16 **1152×2048**（9 個 preset＋`comfyui-ideogram4.py`，已完成） |
+| Krea 2 Turbo Style LoRAs（已完成） | 1024×1024／1024×576／576×1024 | **FHD**：1088×1088／1920×1088／1088×1920（裁 8px 成 1080 級）；**native 2K**：2048×2048／2048×1152／1152×2048（共 9 presets；NVFP4 7.67 GB 已部署，encoder 已共用 FLUX3 `qwen3vl_4b_int8_convrot`，9 個官方 style LoRA 已下載） |
+| NoobAI-XL 1.1 Epsilon（已完成，自訂） | 1024×1024／1024×576／576×1024 | **SDXL 原生 buckets（64 對齊）**：832×1216（2:3）、1216×832（3:2）、896×1152（3:4）、1152×896（4:3）、1344×768（約16:9）、768×1344（約9:16）；**FHD 輸出（SDXL 原生 base 生成＋4x-UltraSharp 放大＋center crop）**：1080×1080／1920×1080／1080×1920；**不設 native 2K**（已部署 7.105 GB 單檔，12 presets） |
+| MOSS-Image（已完成，自訂） | 1024×1024／1024×576／576×1024 | **FHD（16 對齊，裁 8px）**：1088×1088／1920×1088／1088×1920；**native 2K**：2048×2048／2048×1152／1152×2048（共 9 presets；官方 SFT int8 5.41 GB＋qwen3.5_9b_w4a8_gptq 7.34 GB＋flux2-vae_small 0.25 GB 已部署，Apache-2.0） |
+| MiniMax H3 Image（已完成，自訂） | 1024×1024／1024×576／576×1024 | **FHD**：1088×1088／1920×1088／1088×1920；**native 2K**：2048×2048／2048×1152／1152×2048；**native 4K**：4096×4096／4096×2304／2304×4096；**native 16MP（官方推薦）**：4096×4096／5472×3072／3072×5472（共 15 presets；w4a8 與 NVFP4 diffusion 都已下載做 A/B；6 steps、CFG 1、euler/simple、prompt expander 預設 ON） |
 
-- 實作順序：等 FLUX 3 下載完成 → 先驗證三個 jdaln 工作流（t2i／edit／multi-reference）→ 補齊 FLUX3 的 1M／2K／4K 三比例 preset 與 headless；Z-Image 補上 2K upscale 三比例明確對應；Ideogram 4.0 依此規範另行規劃。
+- 使用者定案順序：**FLUX 3 → Ideogram 4.0 → Krea 2 Turbo Style LoRAs → NoobAI-XL 1.1 Epsilon → MOSS-Image**（MOSS 排在 Krea2/NoobAI 之後）。
+- 所有模型都必須同時提供 **1M 三比例**與 **FHD 三比例**（使用者螢幕多為 1080p）；FHD 因 1080 非 16 倍數，支撐 16 對齊的模型用 1088 級生成後裁 8px，NoobAI/SDXL 則用 1M 生成再放大到精確 1080 級。
 
 
+
+
+## 23. 2026-12-30 FLUX 3 Image Klein（distilled int8）部署與驗證
+
+- **下載（Node1 `ComfyData/models/`，sha256 全部符合 HF）**：
+  - `diffusion_models/flux3-image-klein-int8-convrot.safetensors` 5,827,874,779 B → `847d8933…`
+  - `text_encoders/qwen3vl_4b_int8_convrot.safetensors` 4,858,559,240 B → `32de113c…`
+  - `text_encoders/qwen3.5_9b_flux3_prompt_upsampler_w4a8.safetensors` 6,724,090,780 B → `e5d85a74…`
+  - VAE 沿用既有 `flux2-vae.safetensors`。
+- **jdaln `.env` profiles**：加入 `flux-3-klein-t2i`、`flux-3-klein-edit`、`flux-3-klein-multi-reference`（只部署 distilled，不安裝 Base profiles）；備份 `.env` 於既有 env 備份目錄。
+- **Headless CLI**：`scripts/comfyui-flux3.py`：`--mode t2i|edit|multi-reference`、`--size 1:1|16:9|9:16`、`--resolution 1m|2k|4k`（長邊 1024/2048/4096，multiple 64）、`--upsample/--no-upsample`（預設跟官方一样開 Qwen3.5 9B prompt upsampler）、edit/multi-reference 支援 `--image` 1..10 張與 `--reference-megapixels`（預設 1.0）。
+- **Graph**：T2I = 官方 `image_flux3_klein_distilled_t2i`（16 steps、CFG 1、euler/simple、EmptyFlux2LatentImage、Qwen3-VL 4B flux3 text encode、Qwen3.5 9B upsampler）；Edit/Multi = 官方 `image_flux3_klein_distilled_image_edit`＋jdaln Multi-Reference（ReferenceMultiLatent resize 1.0 MP、ConditioningZeroOut、16 steps）。
+- **實測（Node1 ComfyUI API）**：
+  | 測試 | 輸出 | 耗時 |
+  |---|---:|---:|
+  | T2I 1M 16:9（upsample on） | 1024×576（1,153,293 B） | 17.23 s（首次含載入） |
+  | T2I 2K 16:9 | 2048×1152（4,002,103 B） | 32.31 s |
+  | T2I 4K 16:9 | 4096×2304（19,417,629 B） | 133.38 s |
+  | Edit（sample portrait，upsample on） | 1376×752（1,257,570 B） | 24.99 s |
+  | Multi-Reference（3 sample refs） | 1376×752（1,529,286 B） | 53.98 s |
+- **工作流**：9 個 T2I preset（`FLUX3-Klein-Distilled-{1M,2K,4K}-<dims>-<ratio>.json`）＋`FLUX3-Klein-Distilled-Edit.json`＋`FLUX3-Klein-Distilled-MultiReference.json`，已安裝 Node1 `user/default/workflows/` 與 repo `docs/comfyui-workflows/`。
+- 注意：API dynamic combo / autogrow 的 flat key 需用點號（例如 `sampling_mode.temperature`、`resolution.megapixels`、`images.image0`）；TextGenerate（非 V2）的參考圖輸入是單一 `image` 而非 `images.*`。
+
+## 24. 2026-12-30 Ideogram 4.0（NVFP4 pair）部署與驗證
+
+- **模型（jdaln profile `ideogram-4-nvfp4`，已加入 `.env`，備份 `.env.bak-20261230-ideogram`）**：
+  - `diffusion_models/ideogram4_nvfp4_mixed.safetensors` 5,490,550,037 B sha256 `e7923b4b…`
+  - `diffusion_models/ideogram4_unconditional_nvfp4_mixed.safetensors` 5,490,550,037 B sha256 `639e37bd…`
+  - VAE 沿用既有 `flux2-vae.safetensors`（336,211,292 B）。
+- **共用 text encoder（省下 10.59 GB 下載）**：
+  - Ideogram 4 官方 template 期待 `qwen3vl_8b_fp8_scaled.safetensors`（type `ideogram4`，Qwen3-VL-8B 13-layer tap）；既有 Qwen-Image 2.1 的 `qwen3vl_8b_w4a8.safetensors`（6,312,105,364 B，Qwen3-VL-8B w4a8）經實測可被 `CLIPLoader type=ideogram4` 正常載入並輸出一致結果。
+  - 已建立**相對 symlink** `ComfyData/models/text_encoders/qwen3vl_8b_fp8_scaled.safetensors -> qwen3vl_8b_w4a8.safetensors`（host 與 container 皆可解析，jdaln profile / UI preset 的預設檔名可直接用，不需要下載 10.59 GB；若未來要換回原生 fp8 encoder，先移除 symlink 再下載）。ComfyUI 實測 `--clip qwen3vl_8b_fp8_scaled.safetensors` 成功出圖。
+- **Presets（9 組，16 對齊；`scripts/comfyui-ideogram4.py --list-sizes`）**：
+  - 1M：1024×1024／1024×576／576×1024
+  - FHD（16 對齊，裁 8px 成精確 1080 級）：1088×1088→1080×1080／1920×1088→1920×1080／1088×1920→1080×1920
+  - native 2K（長邊 2048）：2048×2048／2048×1152／1152×2048
+- **UI 工作流**：`Ideogram-4.0-NVFP4-{1M,FHD,2K}-<dims>-<ratio>.json` 共 9 個，基於 jdaln「Text to Image (Ideogram v4 NVFP4)」Ours 工作流（含 Ideogram4PromptBuilderKJ；28 steps、ModelSamplingAuraFlow shift 5、CFGOverride 3.0 0.9–1.0、DualModelGuider cfg 7、euler/simple），已安裝 Node1 `user/default/workflows/` 與 repo `docs/comfyui-workflows/`。
+- **Headless CLI**：`scripts/comfyui-ideogram4.py`（`--size 1:1|16:9|9:16`、`--resolution 1m|2k|fhd`、`--prompt "@caption.json"`、`--seed`、`--steps` 預設 28、`--clip` 預設 `qwen3vl_8b_w4a8.safetensors`、`--vae` 等），graph 完全鏡射 jdaln Ours NVFP4 工作流。
+- **結構化 JSON caption（必須）**：`high_level_description`（選填但強烈建議）、`style_description`（photo 型用 `photo`，非照片用 `art_style`；key 順序固定：aesthetics, lighting, (photo|medium, art_style), medium, color_palette）、`compositional_deconstruction` {background, elements}。元素 `type:"text"` 時 key 順序 `type,bbox,text,desc,color_palette`；**bbox 格式為 `[y_min,x_min,y_max,x_max]` 正規化 0–1000，origin top-left**（先前誤用 [x,y,x,y] 會變直排／錯位）。`color_palette` 用大寫 `#RRGGBB`。純文字 prompt 容易觸發 safety filter，範本見 `docs/comfyui-workflows/ideogram4-caption-zh-en-slide.json`。
+- **實測（seed 42、28 steps、jdaln Ours NVFP4 graph）**：
+  | preset | 輸出 | 耗時 |
+  |---|---:|---:|
+  | 1m 16:9（w4a8 首次） | 1024×576 | 30.67 s |
+  | 1m 16:9（symlink encoder，fhd 測試前） | 1024×576 | 28.56 s |
+  | 1m 1:1 | 1024×1024 | 52.11 s |
+  | 1m 9:16 | 576×1024 | 26.97 s |
+  | fhd 16:9 | 1920×1088 | 105.45 s |
+  | fhd 1:1 | 1088×1088 | 62.54 s |
+  | fhd 9:16 | 1088×1920 | 105.68 s |
+  | 2k 16:9 | 2048×1152 | 124.15 s |
+  | 2k 1:1 | 2048×2048 | success（server metadata 2048×2048） |
+  | 2k 9:16 | 1152×2048 | 123.72 s |
+  - 1M 16:9 視覺確認：繁體中文「年度技術回顧」＋英文「ANNUAL TECHNOLOGY REVIEW 2026」可讀、位置正確（結構化 JSON 修正後）。
+- **授權**：Ideogram 4 Non-Commercial（模型卡）；商業用途需另行確認授權。
+
+## 25. 後續模型規劃（2026-12-30 討論定案，尚未部署）
+
+- 順序：**Krea 2 Turbo Style LoRAs → NoobAI-XL 1.1 Epsilon → MOSS-Image**。
+- **Krea 2 Turbo**：jdaln 原生 profile；NVFP4 `krea2_turbo_nvfp4` 7.67 GB 優先（另有 fp8_scaled 13.14 GB／jdaln `krea-2-turbo-styleloras` 21 GB）；9 個官方 style LoRA（4.22 GB）+ VAE；text encoder Qwen3-VL-4B 可能可共用 FLUX 3 的 `qwen3vl_4b_int8_convrot.safetensors`（待測）；diffusion 不可跨模型共用。
+- **NoobAI-XL 1.1 Epsilon**：自訂部署（jdaln 無 profile），HF 單檔 7.105 GB（Fair AI Public License 1.0-SD＋禁止商業化）；無官方 NVFP4（社群只有 FP8／GGUF）；presets = 1M×3 ＋ SDXL 原生 6 buckets（832×1216／1216×832／896×1152／1152×896／1344×768／768×1344）＋ FHD 放大×3（1M 生成＋4x-UltraSharp 至 1080×1080／1920×1080／1080×1920）；不設 native 2K。
+- **MOSS-Image**：OpenMOSS 5B、Apache-2.0、LLTB 長文本強（中文長文渲染 92.4%、整體 96.3%）；jdaln 無 profile 但 ComfyUI 0.46.2 已有 core templates（`image_moss_image_t2i` 等）；官方 `moss_image_sft_int8_convrot` 5.41 GB＋`qwen3.5_9b_w4a8_gptq` 7.34 GB＋`flux2-vae_small` 0.25 GB（合計 ~13 GB）；官方無 NVFP4（社群有 `BennyDaBall/MOSS-Image-SFT-NVFP4` 4.49 GB）；presets = 1M×3 ＋ FHD×3（1088 級裁 8px）＋ native 2K×3（共 9）。
+
+
+## 26. 2026-12-30 Krea 2 Turbo NVFP4 + Style LoRAs 部署與驗證
+
+- **下載（Node1，sha256 全部符合 HF）**：
+  - `diffusion_models/krea2_turbo_nvfp4.safetensors` 7,673,668,448 B sha256 `61527003b2d53705…`
+  - `vae/qwen_image_vae.safetensors` 253,806,246 B sha256 `a70580f0213e6796…`
+  - 9 個官方 style LoRA（`loras/krea2_{darkbrush,dotmatrix,kidsdrawing,neondrip,rainywindow,retroanime,softwatercolor,sunsetblur,vintagetarot}.safetensors`，各 469,291,992 B，sha 全部 MATCH）
+  - 合計新增約 12.15 GB；未下載官方 fp8 encoder（5.24 GB）與 fp8_scaled diffusion（13.14 GB）。
+- **共用 text encoder 驗證成功**：FLUX 3 既有的 `qwen3vl_4b_int8_convrot.safetensors`（4.86 GB，Qwen3-VL-4B int8 convrot）可被 `CLIPLoader type=krea2` 正常載入；已建相對 symlink `ComfyData/models/text_encoders/qwen3vl_4b_fp8_scaled.safetensors -> qwen3vl_4b_int8_convrot.safetensors`，以 `--clip qwen3vl_4b_fp8_scaled.safetensors` 實測成功（含 prompt enhancer），相容 jdaln 預設檔名並省下 5.24 GB。若未來要換原生 fp8 encoder，先移除 symlink 再下載。
+- **jdaln `.env`**：備份 `.env.bak-20261230-krea2`，加入 profile `krea-2-turbo-nvfp4`（因 encoder/VAE 已存在/symlink，bootstrap 不需再下載）；**未啟用 `krea-2-turbo-styleloras`**（會額外拉 fp8_scaled 13.14 GB），9 個 LoRA 以手動下載方式放在 `models/loras/`。
+- **Presets（9 組；`scripts/comfyui-krea2.py --list-sizes`）**：
+  - 1M：1024×1024／1024×576／576×1024
+  - FHD（16 對齊，裁 8px 成 1080 級）：1088×1088／1920×1088／1088×1920
+  - native 2K（長邊 2048）：2048×2048／2048×1152／1152×2048
+- **Headless CLI**：`scripts/comfyui-krea2.py`（`--size 1:1|16:9|9:16`、`--resolution 1m|fhd|2k`、`--style <9 styles>` 或 `--lora krea2_*.safetensors`、`--lora-strength` 預設 0.8（jdaln Ours template；官方 Comfy 表建議 1.0）、`--refine-prompt/--no-refine-prompt` 預設 ON、`--max-length 512`、`--seed`、`--steps 8`、`--clip` 預設 `qwen3vl_4b_int8_convrot.safetensors`、`--vae` 等）。Graph 鏡射 jdaln「Text to Image (Krea 2 Turbo Style LoRA)」：UNETLoader→LoraLoaderModelOnly→KSampler(8 steps, CFG 1, euler/simple)、CLIPTextEncode + ConditioningZeroOut、EmptyLatentImage、TextGenerate prompt enhancer（同一顆 Qwen3-VL-4B，system prompt 與 jdaln template 逐字一致，flat key 用 `sampling_mode.*`）、trigger word 以 `", "` 接在 prompt 後方。
+- **官方 style LoRA / trigger / 建議 strength（均 1.0；jdaln template default 0.8）**：
+  - `darkbrush` = `monochrome ink wash style`；`dotmatrix` = `monochrome stippling style`；`kidsdrawing` = `naive expressive sketch style`；`neondrip` = `textured abstract style`；`rainywindow` = `rainy window style`；`retroanime` = `purple retro anime style`；`softwatercolor` = `art deco watercolor style`；`sunsetblur` = `ethereal motion blur style`；`vintagetarot` = `vintage tarot style`。
+- **UI 工作流**：`Krea-2-Turbo-{1M,FHD,2K}-<dims>-<ratio>.json` 共 9 個（基於 jdaln Ours NVFP4 template，NVFP4 model、encoder 指向 symlink 名 `qwen3vl_4b_fp8_scaled.safetensors`、預設啟用 `krea2_darkbrush.safetensors` strength 0.8 與 trigger `monochrome ink wash style`、ResolutionSelector multiple 64），已安裝 Node1 `user/default/workflows/` 與 repo。
+- **實測（seed 42，8 steps）**：
+  - 1M 16:9 retroanime（raw prompt、no refine）1024×576、758,868 B、**19.81 s**（首次含模型載入）。
+  - 1M 16:9 softwatercolor（refine prompt ON、symlink encoder）1024×576、1,096,642 B、**21.43 s**；畫面確認水彩風格明顯。
+  - FHD 16:9（retroanime、raw）1920×1088、2,351,374 B、**36.57 s**。
+  - native 2K 16:9（retroanime、raw）2048×1152、2,669,466 B、**35.55 s**。
+- **授權**：Krea 2 Community License（HF gated，下載使用 `.env` 的 HF_TOKEN）。
+
+
+## 27. 2026-12-30 NoobAI-XL 1.1 Epsilon（自訂 SDXL checkpoint）部署與驗證
+
+- **下載**：`ComfyData/models/checkpoints/NoobAI-XL-v1.1.safetensors` 7,105,349,958 B sha256 `6681e8e4b134c81f…`（HF `Laxhar/noobai-XL-1.1`，符合）。jdaln v1.3.0 無 SDXL/NoobAI profile；自訂部署、無 NVFP4（官方 fp16 單檔約 7.1 GB）。
+- **授權**：Fair AI Public License 1.0-SD＋NoobAI 共同條款，**禁止商業化（包含生成成品）**；衍生模型需開源。
+- **Headless CLI**：`scripts/comfyui-noobai.py`：
+  - `--resolution 1m|sdxl|fhd`、`--size 1:1|16:9|9:16|3:2|2:3|4:3|3:4`
+  - 1M：1024×1024／1024×576／576×1024
+  - SDXL native buckets：1:1 1024×1024、16:9 1344×768、9:16 768×1344、3:2 1216×832、2:3 832×1216、4:3 1152×896、3:4 896×1152
+  - FHD 輸出：SDXL 原生 base（1:1 1024×1024／16:9 1344×768／9:16 768×1344）→ 4x-UltraSharp 4x → ImageScale(lanczos, crop=center) → 精確 1080×1080／1920×1080／1080×1920
+  - 取樣：Euler a（`euler_ancestral`）／normal、28 steps、CFG 5.5；預設前置官方品質詞 `masterpiece, best quality, newest, absurdres, highres, safe, ` 與官方負面詞（可用 `--no-quality-prefix`／`--negative` 覆寫）
+  - LoRA stack：`--lora name.safetensors[:strength]` 可重複；使用 ComfyUI 原生 `LoraLoader`（model+clip）；UI 工作流中也內建 bypassed（mode 4）`LoraLoader`，Ctrl+B 啟用後選 LoRA 即可。
+- **UI 工作流**：12 個（`NoobAI-XL-1.1-1M-*` ×3、`NoobAI-XL-1.1-SDXLNative-*` ×6、`NoobAI-XL-1.1-FHD-*` ×3），已安裝 Node1 `user/default/workflows/`（含其餘模型共 57 個）與 repo `docs/comfyui-workflows/`。
+- **實測（seed 42，tag prompt，28 steps CFG 5.5）**：
+  | 測試 | 輸出 | 耗時／備註 |
+  |---|---:|---|
+  | 1m 1:1（首次含載入） | 1024×1024（1,214,891 B） | 15.52 s |
+  | 1m 16:9 | 1024×576（644,601 B） | 6.91 s |
+  | 1m 9:16 | 576×1024（779,870 B） | 6.88 s |
+  | sdxl 2:3 | 832×1216（1,367,684 B） | 11.57 s |
+  | sdxl 16:9 | 1344×768（1,450,051 B） | 11.56 s |
+  | fhd 16:9（初版 base 1024×576） | 1920×1080 | 12.20 s |
+  | fhd 1:1 | 1080×1080（1,329,377 B） | 20.47 s |
+  | fhd 9:16（初版 base 576×1024） | 1080×1920 | 12.02 s |
+  | fhd 16:9 v2（base 1344×768、crop=center） | 1920×1080（2,634,428 B） | 19.82 s；畫面細節明顯較好 |
+  | fhd 9:16 v2（base 768×1344、crop=center） | 1080×1920（2,143,612 B） | 19.91 s |
+  - 1M 1:1 與 FHD 16:9 v2 視覺確認二次元角色畫風正常；FHD 以 SDXL 原生 16:9／9:16 bucket 為 base 再放大優於 1024×576／576×1024 base。
+- **注意**：實際 Illustrious／NoobAI 社群 LoRA 尚未下載測試，待使用者提供或選定 LoRA 後驗證相容性。
+
+
+## 28. 2026-12-30 MOSS-Image SFT int8（自訂部署）與驗證
+
+- **下載（Node1，sha256 全部符合 HF Comfy-Org/MOSS-Image）**：
+  - `diffusion_models/moss_image_sft_int8_convrot.safetensors` 5,413,698,958 B sha256 `b4d1475bc7eeffd7…`
+  - `text_encoders/qwen3.5_9b_w4a8_gptq.safetensors` 7,343,591,088 B sha256 `4cc6a1543ad20618…`
+  - `vae/flux2-vae_small.safetensors` 249,521,340 B sha256 `d8d52ba036475f5f…`
+  - jdaln v1.3.0 無 MOSS profile；ComfyUI 0.46.2 已內建 core templates（`image_moss_image_t2i` 等）；未更動 `.env`。
+  - 官方無 NVFP4（社群有 BennyDaBall/MOSS-Image-SFT-NVFP4 4.49 GB，未採用）；官方 int8_convrot 5.41 GB 已符合 memory-first。授權 Apache-2.0（商用友善）。
+- **Headless CLI**：`scripts/comfyui-moss.py`：
+  - `--size 1:1|16:9|9:16`、`--resolution 1m|fhd|2k`
+  - Presets（9）：1M 1024×1024／1024×576／576×1024；FHD 16 對齊 1088×1088／1920×1088／1088×1920（裁 8px → 1080 級）；native 2K 2048×2048／2048×1152／1152×2048。
+  - `--prompt`、`--negative`（預設官方 `nsfw, worst quality, bad anatomy, watermark, jpeg artifact`）、`--enhancer/--no-enhancer`（預設 ON，與 core template 相同；用 JSON layout 時建議 `--no-enhancer` 避免被改寫）、`--enhancer-seed 0`、`--max-length 4096`、`--slg`（預設關閉）、`--seed`、`--steps 25`、`--cfg 2.5`、`--sampler er_sde`、`--scheduler simple`。
+- **Graph**：鏡射 core `image_moss_image_t2i`：UNETLoader（SFT int8_convrot）→ KSampler（er_sde/simple、25 steps、CFG 2.5；template 快速設定；官方為 50 steps／CFG 3／Euler）→ VAEDecode；CLIPLoader type `moss_image`（`qwen3.5_9b_w4a8_gptq.safetensors`）同時供文字編碼與 prompt enhancer；TextGenerate prompt enhancer 使用 template 的 8398 字 system prompt（逐字一致），flat key 使用 `sampling_mode.*`；`--slg` 時加 `SkipLayerGuidanceDiTSimple`（double_layers 空、single_layers `22`、start 0.0、end 0.5），對應 template SLG 開關。
+- **UI 工作流**：`MOSS-Image-SFT-{1M,FHD,2K}-<dims>-<ratio>.json` 共 9 個（基於 core template，保留 prompt enhancer 預設 ON、SLG OFF、ResolutionSelector multiple 16），已安裝 Node1 `user/default/workflows/`（目前共 66 個）與 repo。
+- **實測（seed 42，raw prompt 25 steps CFG 2.5 er_sde/simple）**：
+  | preset | 輸出尺寸 | 耗時 |
+  |---|---:|---:|
+  | 1m 16:9（raw，首次含載入） | 1024×576（291,370 B） | 17.28 s |
+  | 1m 16:9（enhancer ON，中文短 prompt） | 1024×576（366,944 B） | 19.74 s |
+  | 1m 1:1 | 1024×1024（493,551 B） | 24.68 s |
+  | 1m 9:16 | 576×1024（249,103 B） | 13.09 s |
+  | fhd 16:9 | 1920×1088（1,002,206 B） | 66.18 s |
+  | fhd 1:1 | 1088×1088（455,447 B） | 28.06 s |
+  | fhd 9:16 | 1088×1920（960,360 B） | 67.10 s |
+  | 2k 16:9 | 2048×1152（1,358,938 B） | 79.40 s |
+  | 2k 1:1 | 2048×2048（1,400,822 B） | 173.31 s |
+  | 2k 9:16 | 1152×2048（1,187,578 B） | 80.52 s |
+  - 視覺確認：1M 16:9 以英文 raw prompt 要求繁體中文「年度技術回顧」＋英文副標「ANNUAL TECHNOLOGY REVIEW 2026」，文字完全正確、版面簡潔；中文短 prompt 經 enhancer 自動擴寫後同樣正確輸出兩行文字。2K 1:1 約 4.19MP 在官方外推上限附近，耗時較長（173 s），其餘 FHD/2K 16:9 約 66–80 s。
+
+
+## 29. 2026-12-30 MiniMax H3 Image 部署、量化 A/B 與 15 presets
+
+- **模型與共用**：
+  - 下載 `diffusion_models/minimax_h3_image_pruned_w4a8.safetensors` 12,549,794,530 B sha256 `517cc19b85348386…`（HF 符合，jdaln Ours 預設）。
+  - 下載 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors` 12,537,595,250 B sha256 `62006e3974873e34…`（官方 NVFP4，供 A/B）。
+  - 下載 `vae/minimax_h3_image_vae_fp16.safetensors` 1,168,505,312 B sha256 `d80e9c2e5cfc9844…`（HF 符合）。
+  - 共用既有 `text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` 15.69 GB（MiniMax H3 影片 profiles 已有；symlink `qwen3vl_32b_minimax_h3_int8_convrot.safetensors ->`）、`text_encoders/qwen3.5_9b_w4a8_gptq.safetensors` 7.34 GB（MOSS-Image 同檔，sha `4cc6a154…` 相同，作 prompt expander）、`input/vintage_yellow_taxi.png`（edit sample）。
+  - 建相對 symlink `diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors -> minimax_h3_image_pruned_w4a8.safetensors`（core template 的 int8 檔名）。
+  - `.env` 備份 `.env.bak-20261230-h3img`；新增 profiles `minimax-h3-image-t2i`、`minimax-h3-image-edit`（Node1 active profile 共 24 個）。
+- **Headless CLI**：`scripts/comfyui-h3image.py`：
+  - Presets（5 層 × 3 比例 = 15）：1M（1024×1024／1024×576／576×1024）；FHD 16 對齊（1088×1088／1920×1088／1088×1920，裁 8px → 1080 級）；native 2K 長邊 2048（2048×2048／2048×1152／1152×2048）；native 4K 長邊 4096（4096×4096／4096×2304／2304×4096）；native 16MP 官方推薦（4096×4096／5472×3072／3072×5472）。
+  - Graph 鏡射 jdaln「Text to Image (MiniMax H3 Image)」：UNETLoader → optional LoraLoaderModelOnly → KSampler（6 steps、CFG 1、euler/simple；負面 ConditioningZeroOut 不讀）；CLIPLoader type=minimax（Qwen3-VL-32B）＋VAE → MiniMaxH3ImageConditioning（prompt/width/height → positive + latent）；prompt expander 用 TextGenerateV2（Qwen3.5 9B w4a8、thinking=True、max_length=8192、task prompt 15,823 字以 `{input text}` 替換用戶 prompt、system prompt 326 字逐字一致）→ JsonExtractString key=expanded_caption；`--no-enhancer` 直接使用 raw prompt（精確文字/layout 時建議）；`--slg` 未使用（H3 Image 模板無 SLG）。
+- **UI 工作流**：`MiniMax-H3-Image-{1M,FHD,2K,4K,16MP}-<dims>-<ratio>.json` 共 15 個＋jdaln `MiniMax-H3-Image-Edit.json`（edit 模板原樣，未做 API smoke），已安裝 Node1 user workflows（累計 82 個）與 repo。
+- **實測（w4a8、seed 42、raw prompt、無 enhancer）**：
+  | preset | 1:1 | 16:9 | 9:16 |
+  |---|---:|---:|---:|
+  | 1M | 1024×1024 4.83 s | 1024×576 19.86 s（首次含載入） | 576×1024 3.72 s |
+  | FHD | 1088×1088 5.29 s | 1920×1088 7.92 s | 1088×1920 7.95 s |
+  | 2K | 2048×2048 15.15 s | 2048×1152 8.37 s | 1152×2048 8.54 s |
+  | 4K | 4096×4096 62.94 s | 4096×2304 32.21 s | 2304×4096 32.39 s |
+  | 16MP | 4096×4096 62.40 s | 5472×3072 62.64 s | 3072×5472 61.80 s |
+  - FHD 16:9 enhancer ON（中文短 prompt）：60.33 s（prompt expander thinking 約佔 52 s），輸出仍正確渲染「年度技術回顧」＋英文副標；raw prompt 亦正確。
+- **w4a8 vs NVFP4 A/B（seed 42、raw prompt、no enhancer、同一台 Node1）**：
+  | preset | w4a8 | NVFP4 | NVFP4 加速 |
+  |---|---:|---:|---:|
+  | FHD 16:9 | 7.92 s | 6.28 s | −20.7% |
+  | 2K 16:9 | 8.37 s | 6.73 s | −19.6% |
+  | 2K 1:1 | 15.15 s | 11.96 s | −21.1% |
+  | 4K 16:9 | 32.21 s | 25.00 s | −22.4% |
+  | 4K 1:1 | 62.94 s | 48.18 s | −23.5% |
+  | 16MP 16:9 | 62.64 s | 47.96 s | −23.4% |
+  - NVFP4 全面約快 **20–23%**、檔案略小（12.538 vs 12.550 GB）；1M 16:9 NVFP4 5.23 s（暖機）。視覺上兩者在此繁中簡報題目皆正確清晰；目前 CLI/UI 預設仍走 jdaln Ours 的 w4a8，`--unet minimax_h3_image_pruned_nvfp4.safetensors` 可切 NVFP4；建議後續複雜寫實場景再抽樣確認品質後決定是否把 NVFP4 設為預設。
+- **授權**：MiniMax H3-Image Community License（第三方報導有地域限制（美／歐／英／韓），商用前需確認）。
