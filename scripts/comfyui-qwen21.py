@@ -11,9 +11,9 @@ ManualSigmas + euler, TextEncodeQwenImage21, EmptyLatentImage. Prompt enhancer i
 off (raw prompt).
 
 Sizes follow the official template's ResolutionSelector formula:
-  aspect_ratio x megapixels x 1024^2, rounded to multiple 32 (not hardcoded).
+  aspect_ratio x megapixels x 1024^2, rounded to multiple 64 (not hardcoded).
   1mp mode: 1:1 -> 1.0 MP -> 1024x1024; 16:9 / 9:16 -> 0.5625 MP -> 1024x576 / 576x1024.
-  2k mode:  all ratios -> 4.0 MP -> 2048x2048 / 2720x1536 / 1536x2720.
+  2k mode:  all ratios -> 4.0 MP -> 2048x2048 / 2752x1536 / 1536x2752 (official Qwen presets).
 
 Examples:
   python scripts/comfyui-qwen21.py --size 16:9 --prompt "a red fox in snow" --seed 42 -o fox.png
@@ -33,7 +33,7 @@ RATIOS = {
     "16:9": (16, 9),
     "9:16": (9, 16),
 }
-MULTIPLE = 32
+MULTIPLE = 64
 DEFAULT_URL = os.environ.get("COMFYUI_URL", "http://192.168.23.216:8188").rstrip("/")
 SIGMAS = "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
 DEFAULT_UNET = "qwen_image_2.1_turbo_int8_convrot.safetensors"
@@ -91,7 +91,7 @@ def main():
     ap.add_argument("--url", default=DEFAULT_URL, help="ComfyUI base URL (default %(default)s)")
     ap.add_argument("--size", default="1:1", choices=sorted(RATIOS), help="aspect ratio preset (1:1, 16:9, 9:16)")
     ap.add_argument("--resolution", default="1mp", choices=["1mp", "2k"],
-                    help="1mp (1024-class base) or 2k (native 2K, ~4MP via ResolutionSelector 4.0 @ multiple 32)")
+                    help="1mp (1024-class base) or 2k (native 2K, ~4MP via ResolutionSelector 4.0 @ multiple 64 -> official presets)")
     ap.add_argument("--prompt", help="text prompt (required unless --list-sizes)")
     ap.add_argument("--seed", type=int, default=int(time.time()) % 2147483647, help="noise seed")
     ap.add_argument("--prefix", default="qwen-image-2.1-turbo", help="SaveImage filename_prefix")

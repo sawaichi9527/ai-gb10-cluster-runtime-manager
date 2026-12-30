@@ -1172,12 +1172,12 @@ is actually empty. Then place the deck's own text in the deck tool on top of the
     （900,087 B）／9:16 3.66 s（1,050,570 B）。
   - A/B 參考：同 1024×1024 Turbo 8-sigma 下 jdaln INT8+W4A8 約 8.1 s；社群 NVFP4 BdB_SR＋NVFP4
     encoder 約 7.4 s（快約 9% 但 weights 15.02 GB，比 jdaln 13.57 GB 大 1.45 GB；詳部署文件 §19）。
-- **Native 2K（比例驅動，ResolutionSelector 公式 multiple 32）**：`--resolution 2k`（4.0 MP）：
-  - 1:1 → **2048×2048**（實測 40.18 s）
-  - 16:9 → **2720×1536**（實測 38.45 s）
-  - 9:16 → **1536×2720**（實測 37.80 s）
+- **Native 2K（比例驅動，ResolutionSelector 公式 multiple 64）**：`--resolution 2k`（4.0 MP）：
+  - 1:1 → **2048×2048**（實測 40.18 s、6,439,403 B）
+  - 16:9 → **2752×1536**（實測 38.54 s、6,112,842 B；Qwen 官方表值）
+  - 9:16 → **1536×2752**（實測 38.12 s、6,944,069 B；Qwen 官方表值）
   - 對應 UI 工作流：`Qwen-Image-2.1-Turbo-2K-1x1.json`、`-2K-16x9.json`、`-2K-9x16.json`。
-  - 尺寸不是硬編：沿用官方模板 `ResolutionSelector(aspect_ratio, megapixels, multiple=32)`；官方
-    Qwen 表列 16:9 2752×1536／9:16 1536×2752 與本公式輸出略有差異（不強求固定值）。1MP base 的
-    `--size 16:9|9:16` 用 0.5625 MP 維持 1024×576／576×1024；2K 四捨五入到 32 倍數。
+  - 尺寸不是硬編：沿用官方模板 `ResolutionSelector(aspect_ratio, megapixels=4.0, multiple=64)`；
+    multiple 64 仍為 32 倍數，且精確重現官方表 2048×2048／2752×1536／1536×2752（multiple 32 會因
+    取整得 2720×1536）。1MP base 的 `--size 16:9|9:16` 用 0.5625 MP 維持 1024×576／576×1024。
   - CLI 範例：`python scripts/comfyui-qwen21.py --size 16:9 --resolution 2k --prompt "poster" --seed 42 -o poster_2k.png`。

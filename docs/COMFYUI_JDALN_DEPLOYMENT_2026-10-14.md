@@ -807,16 +807,17 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
     `bench-qwen21-turbo-ab-rev-20261230.log`；輸出 `~/Downloads/output/qw21-ab-*.png`。
 - **未採用/待辦**：未下載 BF16 diffusion（14.23 GB）；社群 NVFP4 檔案僅實驗用途，不加入 `.env`
   profiles；Node0 mirror 尚未同步新增檔案；`COMFY_IDLE_UNLOAD_MINUTES` 等服務部署完後再調。
-- **Native 2K（比例驅動，2026-12-30 補）**：依使用者決定——不寫死固定像素，沿用官方模板
-  **ResolutionSelector**（aspect_ratio + megapixels + multiple **32**），以比例現狀輸出：
-  - base 1MP presets（覆寫為 ResolutionSelector 版，輸出尺寸不變）：1:1 = 1.0 MP → **1024×1024**；
+- **Native 2K（比例驅動，2026-12-30 補；multiple 修正為 64）**：依使用者決定——不寫死固定像素，
+  沿用官方模板 **ResolutionSelector**（aspect_ratio + megapixels + **multiple 64**），以比例輸出；
+  先前 multiple 32 造成 16:9 得 2720×1536，改 multiple 64（仍為 32 倍數）即精確重現 Qwen 官方
+  native 2K 表（2048×2048／2752×1536／1536×2752），避免硬編像素：
+  - base 1MP presets（ResolutionSelector 版，輸出尺寸不變）：1:1 = 1.0 MP → **1024×1024**；
     16:9 = 0.5625 MP → **1024×576**；9:16 = 0.5625 MP → **576×1024**。
-  - **native 2K presets**（4.0 MP、multiple 32）：1:1 → **2048×2048**；16:9 → **2720×1536**；
-    9:16 → **1536×2720**（皆 ≈4MP，32 對齊；與 Qwen 官方表 2752×1536／1536×2752 接近但不完全
-    相同，因採用 ResolutionSelector 公式，不硬編官方固定值）。
+  - **native 2K presets**（4.0 MP、multiple 64）：1:1 → **2048×2048**；16:9 → **2752×1536**；
+    9:16 → **1536×2752**（與 Qwen 官方表一致；2752=43×64、1536=24×64）。
   - Node1 新工作流：`Qwen-Image-2.1-Turbo-2K-1x1.json`、`-2K-16x9.json`、`-2K-9x16.json`（repo
     `docs/comfyui-workflows/`）；`scripts/comfyui-qwen21.py` 加 `--resolution {1mp,2k}`，尺寸由同一
-    ResolutionSelector 公式計算。
-  - 實測（jdaln A 方案 INT8+W4A8，從 Windows，1024×1024 口徑 2K）：1:1 2048×2048 **40.18 s**
-    （6,439,403 B）／16:9 2720×1536 **38.45 s**（6,068,090 B）／9:16 1536×2720 **37.80 s**
-    （7,306,624 B）；輸出尺寸全部正確。Qwen native 2K 不需 4x-UltraSharp upscale。
+    ResolutionSelector 公式計算（multiple 64）。
+  - 實測（jdaln A 方案 INT8+W4A8，從 Windows）：1:1 2048×2048 **40.18 s**（6,439,403 B）／
+    16:9 2752×1536 **38.54 s**（6,112,842 B）／9:16 1536×2752 **38.12 s**（6,944,069 B）；
+    輸出尺寸全部正確。Qwen native 2K 不需 4x-UltraSharp upscale。

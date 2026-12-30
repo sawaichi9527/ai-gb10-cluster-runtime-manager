@@ -5022,3 +5022,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - 重新產生 base Qwen preset 工作流（仍為 1MP 輸出尺寸 1024×1024／1024×576／576×1024，改用 ResolutionSelector：1:1=1.0MP、16:9/9:16=0.5625MP、multiple 32）；新增 native 2K presets：`Qwen-Image-2.1-Turbo-2K-1x1.json`（2048×2048）、`-2K-16x9.json`（2720×1536）、`-2K-9x16.json`（1536×2720），megapixels 4.0、multiple 32；已安裝 Node1 與 repo `docs/comfyui-workflows/`。
 - `scripts/comfyui-qwen21.py` 新增 `--resolution {1mp,2k}`（尺寸由同樣 ResolutionSelector 公式計算）；Windows headless 實測 2K 三比例皆成功：2048×2048 40.18 s／2720×1536 38.45 s／1536×2720 37.80 s，bytes 6,439,403／6,068,090／7,306,624。
 - Qwen native 2K 不需 4x-UltraSharp upscale；官方表 2752×1536 vs 本公式 2720×1536 差異為公式取整（不強求固定值）。文件：部署文件 §19、remote guide §14、本 handoff。
+### 2026-12-30 修正 — Qwen native 2K 改 ResolutionSelector multiple 64，重現官方 2752×1536／1536×2752
+
+- 使用者指出官方 2752×1536 本身可被 32 整除，應直接用官方組合。查明：16:9 + 4MP + multiple 32 因取整成 85×32=2720；改 **multiple 64**（仍為 32 倍數）→ round(2730.67/64)=43×64=**2752**，寬高得 2752×1536；9:16 → 1536×2752；1:1 → 2048×2048。base 1MP 輸出亦不變（1024×1024／1024×576／576×1024）。
+- 已更新 6 個 Qwen UI 工作流（ResolutionSelector multiple=64）、`scripts/comfyui-qwen21.py`（MULTIPLE=64）並重裝 Node1；Windows headless 重測 16:9 2752×1536 38.54 s（6,112,842 B）、9:16 1536×2752 38.12 s（6,944,069 B），1:1 先前 2048×2048 40.18 s 不變。文件：部署文件 §19、remote guide §14、本 handoff。
