@@ -4973,3 +4973,16 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 - 確認平台無關的 16 對齊規則：2048×1152 可行（2048=16×128、1152=16×72）；純 upscale 保持長寬比，1024×1024 會得 2048×2048。
 - 官方模板內 `ImageScaleToTotalPixels(1MP)` 會先正規化：1024×576 → 2728×1536（實測）。已從自訂 `Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json` 移除該節點，改為直接 4x-UltraSharp 4× → ImageScaleBy 0.5：**1024×576 → 2048×1152**（14.62 s，`~/Downloads/output/z-image-upscale-16x9-direct_00001_.png`）、1024×1024 → 2048×2048。Node1 使用者工作流與 repo 檔已同步更新；詳見部署文件 §18。
+## 2026-12-30（再續）— Z-Image Turbo NVFP4 三比例 preset 與 headless CLI
+
+- 依使用者決定以三組比例提供生圖（全部 16 對齊、upscale 淨 2× 對稱）：1:1 **1024×1024**→2048×2048；16:9 **1024×576**→2048×1152；9:16 **576×1024**→1152×2048。
+- 建立三個 UI 工作流（repo + Node1 `ComfyData/user/default/workflows/`）：`Z-Image-Turbo-NVFP4-1024x1024-1x1.json`、`Z-Image-Turbo-NVFP4-1024x576-16x9.json`、`Z-Image-Turbo-NVFP4-576x1024-9x16.json`（NVFP4 diffusion + qwen_3_4b_fp8_mixed、8 steps/cfg1/res_multistep simple）。
+- 新增 headless CLI `scripts/comfyui-zimage.py`（stdlib only；`--size 1:1|16:9|9:16`、`--prompt`、`--seed`、`--steps`（預設 8）、`--url`/`COMFYUI_URL` 預設 `http://192.168.23.216:8188`、`-o`）；Windows 端實測三比例皆 success（wall 5.39/2.68/3.15 s、輸出尺寸正確）。文件：remote guide §13、部署文件 §18、本 handoff。
+- 注意：經 gateway 呼叫 Host 必須在 `COMFY_GATEWAY_HOSTS` allowlist（預設含 `192.168.23.216`；其他 Host 421）。
+
+### Validation evidence — Z-Image NVFP4 三比例 headless（2026-12-30）
+
+- **Test environment**：Windows 11 維護機執行 `scripts/comfyui-zimage.py` → Node1 `comfyui-jdaln` v1.3.0 gateway `http://192.168.23.216:8188`（Node0 35b single 同時運行）。
+- **Commands／結果**：`python scripts/comfyui-zimage.py --size {1:1,16:9,9:16} --prompt ... --seed 42 -o <tmp>` → 3/3 OK；PNG header 驗證 dims：1024×1024／1024×576／576×1024；bytes 1,225,740／698,710／696,944；`/api/userdata?dir=workflows` 可見三個 preset JSON。
+- **Pass／Fail／Skip**：三比例 API 生成／腳本／尺寸驗證 **PASS**；upscale 三比例中 16:9 已於 §18 驗證（2048×1152），9:16 upscale 尚未實測。
+- **Unverified**：9:16 2× upscale 未實測；Node0 mirror 未同步新檔。

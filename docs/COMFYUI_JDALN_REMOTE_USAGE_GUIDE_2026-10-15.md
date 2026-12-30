@@ -1091,3 +1091,55 @@ COMFY_URL=http://192.168.23.215:8188 scripts/comfy-slide.py …   # target the n
 Run the §10.8 checklist on every exported image — in particular: read every word, confirm
 1920×1080, confirm nothing important sits in the outer 5 %, and confirm the promised empty space
 is actually empty. Then place the deck's own text in the deck tool on top of the artwork.
+
+---
+
+## 13. Z-Image Turbo NVFP4 — 三比例 headless 生圖（2026-12-30 新增）
+
+依照部署共識，Z-Image Turbo 以 **NVFP4 diffusion + `qwen_3_4b_fp8_mixed` encoder** 提供三個
+16 對齊、2× upscale 友善的 preset：
+
+| Preset | T2I 輸出 | 接 upscale 後（淨 2×） | 備註 |
+|---|---:|---:|---|
+| 1:1 | **1024×1024** | 2048×2048 | 方形基準 |
+| 16:9 | **1024×576** | **2048×1152** | 橫式/簡報 |
+| 9:16 | **576×1024** | **1152×2048** | 手機直式 |
+
+- 模型：`diffusion_models/z_image_turbo_nvfp4.safetensors`（4.51 GB）、
+  `text_encoders/qwen_3_4b_fp8_mixed.safetensors`（5.63 GB）、`vae/ae.safetensors`（335 MB）；
+  steps 8、cfg 1、`res_multistep` / `simple`、negative 用 `ConditioningZeroOut`（同官方模板；
+  `steps=4` 可做較快草稿）。已部署於 Node1 `comfyui-jdaln` v1.3.0（ComfyUI 0.46.2）。
+- Node1 ComfyUI 使用者工作流（UI 內 Workflows 可見）：
+  - `Z-Image-Turbo-NVFP4-1024x1024-1x1.json`
+  - `Z-Image-Turbo-NVFP4-1024x576-16x9.json`
+  - `Z-Image-Turbo-NVFP4-576x1024-9x16.json`
+  - 2K 放大 redraw：`Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json`（見部署文件 §18）
+- **Headless CLI**（repo 內，stdlib only；任何能連 Node1 的主機或 dsh/opencode/hermes-agent shell）：
+  ```bash
+  python scripts/comfyui-zimage.py --size 1:1  --prompt "a red fox in snow" --seed 42 -o fox_1x1.png
+  python scripts/comfyui-zimage.py --size 16:9 --prompt "a red fox in snow" --seed 42 -o fox_16x9.png
+  python scripts/comfyui-zimage.py --size 9:16 --prompt "a red fox in snow" --seed 42 -o fox_9x16.png
+  ```
+  - `--size` 支援 `1:1`、`16:9`、`9:16`；`--steps 8`（預設）或 `4`；`--url` 或環境變數
+    `COMFYUI_URL` 預設 `http://192.168.23.216:8188`（經 `comfyui-gateway`；Host 需在
+    `COMFY_GATEWAY_HOSTS` allowlist，其他 Host 會 421）。
+  - 腳本會 POST `/prompt` → 輪詢 `/history/<id>` → 抓 `/view?...` 存成 PNG，並印出
+    `prompt_id`、尺寸、耗時與檔案大小。
+- 直接打 API 的等價 payload（除了尺寸/seed/prompt 外與 `scripts/comfyui-zimage.py` 相同）：
+  ```json
+  {"prompt":{
+   "1":{"class_type":"UNETLoader","inputs":{"unet_name":"z_image_turbo_nvfp4.safetensors","weight_dtype":"default"}},
+   "2":{"class_type":"CLIPLoader","inputs":{"clip_name":"qwen_3_4b_fp8_mixed.safetensors","type":"lumina2"}},
+   "3":{"class_type":"VAELoader","inputs":{"vae_name":"ae.safetensors"}},
+   "4":{"class_type":"ModelSamplingAuraFlow","inputs":{"model":["1",0],"shift":3}},
+   "5":{"class_type":"EmptySD3LatentImage","inputs":{"width":1024,"height":576,"batch_size":1}},
+   "6":{"class_type":"CLIPTextEncode","inputs":{"clip":["2",0],"text":"a red fox in snow"}},
+   "7":{"class_type":"ConditioningZeroOut","inputs":{"conditioning":["6",0]}},
+   "8":{"class_type":"KSampler","inputs":{"model":["4",0],"positive":["6",0],"negative":["7",0],"latent_image":["5",0],"seed":42,"steps":8,"cfg":1,"sampler_name":"res_multistep","scheduler":"simple","denoise":1}},
+   "9":{"class_type":"VAEDecode","inputs":{"samples":["8",0],"vae":["3",0]}},
+   "10":{"class_type":"SaveImage","inputs":{"images":["9",0],"filename_prefix":"z-image-nvfp4"}}
+  }}
+  ```
+  尺寸替換：1:1 `1024×1024`、16:9 `1024×576`、9:16 `576×1024`。
+- 實測（2026-12-30，Node1 GB10）：script 從 Windows 呼叫三比例皆 success，wall 約
+  5.39 s（1:1）／2.68 s（16:9）／3.15 s（9:16），輸出 PNG 尺寸正確（1024×1024／1024×576／576×1024）。
