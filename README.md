@@ -57,7 +57,7 @@ Node1  spark-8095  192.168.23.216 / 10.0.101.102   rank1 · headless worker（CX
 | `qwen38fn-nvfp4` | TensorFold Zig · 本地 `tensorfold-qwen38fn:zig-db28187`（`tf.patches=3dfe459421d5`；kit `dc05c912`） | `nvidia/Qwen3.8-Flash-Next-NVFP4` @ `fc694b54`（stock，非去審查） | 262144 · 8 · KV fp8 · vision on · thinking on · MTP `DRAFTS=1` |
 | `qwen38fn-ablit` | TensorFold Zig · 同上一顆本地 image | `dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` @ `be794b99`（本地 MTP repack） | 262144 · 8 · KV fp8 · vision on · thinking on · `DRAFTS=1` |
 | `mimo26flash` | vLLM · `ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2`（digest `4def0ef6…`） | `XiaomiMiMo/MiMo-V2.6-Flash-MOPD` rev `a4e75e0c`（MXFP4 QAT；內嵌 DFlash drafter） | 262144 · 8 · KV fp8 · GMU 0.90 · prefix cache ON · vision／audio／video |
-| `dsv41flash` | Mia TF Zig **v1.6.1**（`1035d447`，patches 0001–0135）· 本地 `tensorfold-dsv41:dsv41-mul1-tp2-84df67098562` | 1214 EXL3 v3 2.9bpw＋drowzeys ABLIT overlay＋Engram 47/48 | 1048576 · 4 · `MAX_TOKENS` 262144 · pool 1572864 · vision sidecar |
+| `dsv41flash` | Mia TF Zig **v1.6.1+patch 0136**（`ca808fb5`，patches 0001–0136）· 本地 `tensorfold-dsv41:dsv41-mul1-tp2-fc426bea2c73` | 1214 EXL3 v3 2.9bpw＋drowzeys ABLIT overlay＋Engram 47/48 | 1048576 · 4 · `MAX_TOKENS` 262144 · pool 1572864 · vision sidecar |
 
 - **Kit lanes**（自帶兩節點 launcher、**刻意沒有 compose**）：`qwen38fn-nvfp4`、`qwen38fn-ablit`、`dsv41flash`；
   其餘三條為 **compose lanes**。每條都有自己的 `KIT_DIR`／stack 目錄與 cache 根。
