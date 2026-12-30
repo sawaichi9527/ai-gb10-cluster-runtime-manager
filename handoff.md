@@ -5026,3 +5026,6 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 - 使用者指出官方 2752×1536 本身可被 32 整除，應直接用官方組合。查明：16:9 + 4MP + multiple 32 因取整成 85×32=2720；改 **multiple 64**（仍為 32 倍數）→ round(2730.67/64)=43×64=**2752**，寬高得 2752×1536；9:16 → 1536×2752；1:1 → 2048×2048。base 1MP 輸出亦不變（1024×1024／1024×576／576×1024）。
 - 已更新 6 個 Qwen UI 工作流（ResolutionSelector multiple=64）、`scripts/comfyui-qwen21.py`（MULTIPLE=64）並重裝 Node1；Windows headless 重測 16:9 2752×1536 38.54 s（6,112,842 B）、9:16 1536×2752 38.12 s（6,944,069 B），1:1 先前 2048×2048 40.18 s 不變。文件：部署文件 §19、remote guide §14、本 handoff。
+### 2026-12-30 決定 — 模型角色分工
+
+- 使用者確認：Z-Image Turbo 只負責**快速草稿出圖**；Qwen-Image 2.1 Turbo（A 方案 INT8 ConvRot+W4A8）負責正式出圖（含 native 2K）與圖像編輯／修改（官方 edit/background-removal 模板已齊，模型不需另下載）。headless edit CLI 待有需要再加。已記於部署文件 §20、本 handoff。

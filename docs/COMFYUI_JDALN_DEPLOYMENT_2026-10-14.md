@@ -821,3 +821,14 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   - 實測（jdaln A 方案 INT8+W4A8，從 Windows）：1:1 2048×2048 **40.18 s**（6,439,403 B）／
     16:9 2752×1536 **38.54 s**（6,112,842 B）／9:16 1536×2752 **38.12 s**（6,944,069 B）；
     輸出尺寸全部正確。Qwen native 2K 不需 4x-UltraSharp upscale。
+
+## 20. 2026-12-30 模型角色分工（使用者確認）
+
+- **Z-Image Turbo NVFP4**：只用於**快速草稿出圖**（1:1 1024×1024、16:9 1024×576、9:16 576×1024；
+  可選 4x-UltraSharp 2K upscale redraw 作細節重建）；不承擔語意級修圖。
+- **Qwen-Image 2.1 Turbo（A 方案 INT8 ConvRot + W4A8）**：正式出圖（1MP／native 2K 三比例）與
+  **圖像編輯／修改**（官方 `image_qwen_image_2_1_turbo_image_edit`、`image_qwen_image_2_1_image_edit`、
+  `image_qwen_image_2_1_background_removal` 模板；模型已齊、不需新下載）。Flagship 高解析、文字、
+  編輯與透明背景都交給 Qwen。
+- **headless edit**：目前 `scripts/comfyui-qwen21.py` 僅 T2I；如需 dsh/opencode/hermes-agent headless
+  修圖，再另加 Qwen edit preset／CLI（模型已具備，無需下載）。
