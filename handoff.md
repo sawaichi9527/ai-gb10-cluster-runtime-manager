@@ -4838,4 +4838,4 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：patch 0136 問題確認（重建前 **FAIL** 再現）與修正後（**7/7 PASS ×3**）、gate（除已知 #160）**PASS**；benchmark **SKIP**（無 serving 參數變更，未要求重跑）。
 - **Artifacts／logs**：`~/Downloads/gb10-workspace/script/probe-dsml-unoffered.py`、`~/Downloads/gb10-workspace/output/probe-dsml-unoffered-{before,after}-20261230.txt`、`prepare-main-ca808fb5-20261230.log`、`boot-dsv41flash-20261230.log`、`gate-dsv41flash-0136-20261230.log`、`dsv41flash-local.sh-v161.bak`。
 - **Unverified**：未跑 C1–C4／prefill／soak／needle（僅 parser 修正）；node1 僅確認 image ID 與 prepare 同步，未另做 node1 直連 probe（TP2 rank1 無對外 API）。
-- **Pending**：舊 v1.6.1 image `…-84df67098562` 仍在兩節點，待使用者決定是否刪除；文件變更 commit／push 待完成。
+- **Old image cleanup**：依使用者指示 2026-12-30 已自兩節點 `docker image rm` 舊 v1.6.1 image `…-84df67098562`（node0 `4dfdca180be0`、node1 `1da579c02e1a`），兩節點只留 `…-fc426bea2c73`（node0 `97a17d48f9b3`／node1 `b9c393d0332c`）；`health` 仍 `{"status":"ok","vision":"ok"}`。

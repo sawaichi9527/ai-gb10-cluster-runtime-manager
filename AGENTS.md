@@ -262,8 +262,9 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `1035d447`, no new tag; patches 0001–0136; TensorFold `83b5b7f1`; 2026-12-30 upgrade from v1.6.1);
   image locally built `tensorfold-dsv41:dsv41-mul1-tp2-fc426bea2c73` (node0 `97a17d48f9b3` 25.1G /
   node1 `b9c393d0332c` 51.5G; `tf.hash=fc426bea2c73`). The previous v1.6.1 image
-  `…-84df67098562` (node0 `4dfdca180be0` / node1 `1da579c02e1a`) is still present on both nodes
-  (not deleted yet; pending user decision; v1.5.2/v1.4.6/v1.4.2 were already deleted earlier).
+  `…-84df67098562` (node0 `4dfdca180be0` / node1 `1da579c02e1a`) was deleted from both nodes on
+  2026-12-30 per user (v1.5.2/v1.4.6/v1.4.2 already deleted earlier), leaving only the patch-0136
+  image on each node; rollback requires checking out an older commit/tag and rebuilding.
   `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups `dsv41flash-local.sh-v1{42,46,52}.bak`
   + `dsv41flash-local.sh-v161.bak` under `~/Downloads/gb10-workspace/output/`). Patch 0136 fixes
   issue #296: well-formed DSML tool-call blocks naming tools not in `tools[]` (or omitted/empty tools)
