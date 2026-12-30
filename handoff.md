@@ -4839,3 +4839,19 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Artifacts／logs**：`~/Downloads/gb10-workspace/script/probe-dsml-unoffered.py`、`~/Downloads/gb10-workspace/output/probe-dsml-unoffered-{before,after}-20261230.txt`、`prepare-main-ca808fb5-20261230.log`、`boot-dsv41flash-20261230.log`、`gate-dsv41flash-0136-20261230.log`、`dsv41flash-local.sh-v161.bak`。
 - **Unverified**：未跑 C1–C4／prefill／soak／needle（僅 parser 修正）；node1 僅確認 image ID 與 prepare 同步，未另做 node1 直連 probe（TP2 rank1 無對外 API）。
 - **Old image cleanup**：依使用者指示 2026-12-30 已自兩節點 `docker image rm` 舊 v1.6.1 image `…-84df67098562`（node0 `4dfdca180be0`、node1 `1da579c02e1a`），兩節點只留 `…-fc426bea2c73`（node0 `97a17d48f9b3`／node1 `b9c393d0332c`）；`health` 仍 `{"status":"ok","vision":"ok"}`。
+## 2026-12-30 — 35b 上游再查核（image／配方無新變更，HF 僅 docs）
+
+- **Image `ghcr.io/aeon-7/aeon-vllm-ultimate`**：`:latest` digest 仍 `sha256:b6fefb133ea668ced7fdd276c5950cb0da07722870d95e53a2941d1540a9b95e` == pinned `IMG_SHA256`；30 tags 無新增（最新 dated tag `2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`，digest 同 pinned）；`edge` `sha256:ac63ec51…`（2026-08-17 舊 0.27.1）；image repo `AEON-7/vllm-ultimate-dgx-spark` last push 2026-12-16、releases `v0.35.0-aeon-dflash2-qwen4`／`v0.27.1-aeon-dspark`。
+- **配方 `AEON-7/AEON4-35B-A3B-LIBERATED`**：`main` 仍 `50c83bcc24af`（pushed_at 2026-12-26 06:17 UTC；自 12-26 查核後無新 commit）；無 tags／releases。`f5aca500…main` ahead 5（12-25/26，Quick Start／AGENTS／README／assets／compose／docs）；`recipes/spark-{single,shared}-nvfp4.sh` 僅改 `--max-model-len` 65536→262144（R9700 131072）與 `-p 127.0.0.1:$PORT`，TP2 serving flags／sampling 未變；`compose/nvfp4-tp2.yaml` 仍釘 digest `b6fefb13…`、body `143463c…`、drafter `c5a91526…`，sampling/flags 與 `35b.conf` 一致。
+- **HF**：
+  - 35b body `AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4` 最新 `cf67998e82a7293f01d969625fb9f180d8b6e964`（2026-12-26 06:18 UTC）vs pin `143463c67b3b…`：樹狀 diff 僅 `.gitattributes`、`README-tokenizer.md`、`README.md` 變更＋新增 `AGENTS.md`、`assets/*`；**0 safetensors／config／index／tokenizer 變更**（config 84,671 B、generation_config 201 B、index 14,729,845 B 不變）。文件新講的 256k Spark 預設不影響本 lane 1M×8。
+  - Drafter `incoai/Qwen4-35B-A3B-DFlash2` 最新 `c57d1bbcaafd9d1f76926faeec721d46328d4272`（2026-12-26 21:55 UTC：「Update SGLang command」）vs pin `c5a9152602aa…`：僅 `README.md`（2726→2695 B）變更；`model.safetensors` 790,326,328 B、`config.json` 2,072 B 不變。
+- **結論／動作**：無功能更新；無 profile／image／模型變更，未重啟任何 lane、未重跑 benchmark。文件：`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §8、`AGENTS.md`、本 handoff。
+
+### Validation evidence — 35b 上游再查核（2026-12-30）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`；本項為唯讀上游 API 查詢＋文件紀錄，**Runtime test ＝ N/A**（未操作 DUT）。
+- **Commands／結果**：GitHub API recipe `main` `50c83bcc24af`、compare `f5aca500…main` ahead 5（files 35；serving flags 未變）；GHCR tags 30、`:latest` digest `b6fefb13…` == pinned；image repo pushed_at 2026-12-16；HF API body `cf67998e` tree diff vs `143463c` 僅 docs/assets；drafter `c57d1bbc` tree diff 僅 README（model.safetensors 790,326,328 B 不變）。
+- **Pass／Fail／Skip**：上游查詢 **PASS（無功能更新）**；Runtime test **N/A**。
+- **Artifacts／logs**：修改檔 `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §8、`AGENTS.md`、`handoff.md`；無 UART／Console／PCAP。
+- **Unverified**：未登入 node0／node1 實查本地模型檔 hash（依 12-17/19 記錄兩節點為 pinned `143463c`／`c5a91526`，上游該些檔案未變）；未重啟任何 lane。

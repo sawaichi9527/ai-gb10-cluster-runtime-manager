@@ -300,3 +300,30 @@
     `f9e5c246a83792c5849418ad53e32d05dcabd7c3`（2026-12-14）為 YAML metadata 更新；後續
     commits 皆卡片／metadata，`model.safetensors` 仍 v1.0（2026-10-05）。
 - **結論／動作**：無更新、無設定變更；未重啟任何 lane、未重跑 benchmark。
+
+## 8. 2026-12-30 35b 上游再查核（image／配方無新變更；HF 僅 docs）
+
+- **Docker image `ghcr.io/aeon-7/aeon-vllm-ultimate`**：`:latest` digest 仍
+  `sha256:b6fefb133ea668ced7fdd276c5950cb0da07722870d95e53a2941d1540a9b95e`（== `IMG_SHA256`）；
+  30 個 tags 無新增，最新 dated tag 仍 `2026-12-15-v0.35.0-omni-dflash2-ngram-disk-qwen4-sm121-slim-attnin-lmfp8`；
+  `edge`＝`sha256:ac63ec51…`（舊 2026-08-17 v0.27.1）。Image repo `AEON-7/vllm-ultimate-dgx-spark`
+  最後 push 仍 2026-12-16、releases 仍 `v0.35.0-aeon-dflash2-qwen4`／`v0.27.1-aeon-dspark`。
+- **35b 配方 `AEON-7/AEON4-35B-A3B-LIBERATED`**：`main` 仍 `50c83bcc24af`（pushed_at 2026-12-26
+  06:17 UTC，自 12-26 查核後**無新 commit**）；無 tags／releases。相對 sampling 基準 `f5aca500`
+  共 ahead 5 個 commit（12-25/26），全部為 Quick Start／AGENTS／README／`assets/arch-*.png`／
+  `compose/` 新增與 `docs/`；`recipes/spark-{single,shared}-nvfp4.sh` 僅改 `max-model-len`
+  65536→262144（R9700 131072）與單 Spark 綁 `127.0.0.1`，**TP2 serving flags／sampling 未變**；
+  `compose/nvfp4-tp2.yaml` 仍釘 image digest `b6fefb13…`、body rev `143463c…`、drafter rev
+  `c5a91526…`，與現行 `cluster-profiles.d/35b.conf` 一致。
+- **HF 模型**：
+  - 35b body `AEON-7/AEON4-35B-A3B-LIBERATED-NVFP4` 最新 `cf67998e82a7`（2026-12-26 06:18 UTC：
+    「Update README and AGENTS.md for 256k Spark and 128k R9700 context defaults」）vs 本地 pin
+    `143463c67b3b`；樹狀 diff 僅 `.gitattributes`／`README-tokenizer.md`／`README.md` 變更＋新增
+    `AGENTS.md`、`assets/*`，**0 個 safetensors／config／index／tokenizer 變更**（`config.json`
+    84,671 B、`generation_config.json` 201 B、`model.safetensors.index.json` 14,729,845 B 不變）
+    → 權重與執行契約不變，本地 pin 維持有效；文件講的 256k 是 Spark 單機預設，本 lane 1M×8 不變。
+  - 35b drafter `incoai/Qwen4-35B-A3B-DFlash2` 最新 `c57d1bbcaafd`（2026-12-26 21:55 UTC：
+    「Update SGLang command」）vs pin `c5a9152602aa`；僅 `README.md` 變更（2726→2695 B），
+    `model.safetensors` 790,326,328 B／`config.json` 2,072 B 不變。
+- **結論／動作**：無功能更新（image／配方／權重皆未變）；無 profile／模型／image 變更，未重啟
+  任何 lane、未重跑 benchmark。

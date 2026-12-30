@@ -104,6 +104,17 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
     (12-14) metadata only. 35b recipe repo has 4 new docs/quickstart commits since `f5aca500`;
     new `compose/nvfp4-tp2.yaml` pins the same digest/model rev and the same sampling/flags as
     `35b.conf`. Details `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §7.
+  - **Upstream recheck (2026-12-30, 35b no functional change)**: GHCR `:latest` digest still
+    `b6fefb13…` == pinned (30 tags, latest dated tag `2026-12-15-…`; `edge` old v0.27.1); image repo
+    last push 2026-12-16, latest release `v0.35.0-aeon-dflash2-qwen4`. 35b recipe `main` still
+    `50c83bcc` (no new commit since 12-26; ahead 5 of `f5aca500`, all Quick Start/docs/compose;
+    single/shared scripts only default maxlen→262144 + bind 127.0.0.1; TP2 flags/sampling unchanged;
+    `compose/nvfp4-tp2.yaml` pins same digest `b6fefb13…`/revs `143463c…`/`c5a91526…`). HF body
+    latest `cf67998e` (2026-12-26) vs pin `143463c`: docs/assets only (`.gitattributes`/
+    README-tokenizer/README changed + `AGENTS.md`/`assets/*` added; 0 safetensors/config/index/
+    tokenizer changes; config 84,671 B / generation_config 201 B / index 14,729,845 B unchanged).
+    Drafter latest `c57d1bbc` (2026-12-26) vs pin `c5a91526`: README only (model.safetensors
+    790,326,328 B unchanged). Details `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §8.
   `aeon-vllm-reasoning-eos/` is retired. **The two nodes' `docker-compose-*-single.yml` are
   the deploy contract and must stay byte-identical**: a 2026-11-26 audit found node1's
   `docker-compose-27b-single.yml` still binding three `*_029_patched.py` files that had been
