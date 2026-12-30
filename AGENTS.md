@@ -438,6 +438,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `3dfe459421d5`; keep local), HF checkpoints latest still `fc694b54…` / `be794b99…`, official Qwen
   cards still `812d96e…` / `7fb48d70…`, sampling guidance unchanged. Details
   `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §11.
+  Upstream recheck 2026-12-30: no change — kit main still `dc05c912` (pushed 2026-10-26; no
+  tags/releases; same 4 open PRs #15/#14/#13/#5), GHCR still 3 tags (`latest`=`f3e1300f4f62`
+  digest `e188128d…` older than local `3dfe459421d5`; keep local), HF stock `fc694b54…` (2026-09-05)
+  and ablit `be794b99…` (2026-08-28) unchanged, official cards `812d96e…` / `7fb48d70…` unchanged.
+  Details same doc §12.
 - **`gb10 restart` stops a lane ONCE, and a dead kit launcher now fails fast (2026-10-21, `74ca594`).**
   `restart` runs `cluster-down` synchronously and then passes `--skip-down` to
   `gb10-boot-cluster` (`use`/`start` keep the full teardown) — the second stop used to

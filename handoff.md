@@ -4869,3 +4869,17 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：上游查詢 **PASS（無更新）**；Runtime test **N/A**。
 - **Artifacts／logs**：修改檔 `docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md` §9、`AGENTS.md`、`handoff.md`。
 - **Unverified**：未登入節點實查模型檔（依 12-24 記錄兩節點為 pinned；上游 revision 未變）。
+## 2026-12-30 — `qwen38fn-nvfp4`／`qwen38fn-ablit` 上游再查核（無更新）
+
+- **Kit／engine**：`MiaAI-Lab/Qwen3.8-Flash-Dual-DGX-Sparks-TensorFold` `main` 仍為 pinned `dc05c912342ec19467b3b7b686888de763f2ada1`（2026-10-26，patches 0010–0012；pushed_at 2026-10-26；無 tags／releases）；open PR 4 個（#15 upstream-v142 2026-12-18 更新、#14、#13、#5），皆未合併。
+- **Docker image（GHCR）**：`ghcr.io/miaai-lab/qwen3.8-flash-dual-dgx-sparks-tensorfold` 仍 3 tags；`latest` 與 `zig-db28187-f3e1300f4f62` 同 digest `sha256:e188128ddabdc67ac02c05781f5c0c6b348db5f050cac297861d82b7f086e18c`（皆比本地 `tf.patches=3dfe459421d5` 舊）、`zig-db28187-57a020c8d666` digest `sha256:ab25d959…`；維持本地 image，不重建／不重拉。
+- **Checkpoints／官方 card**：`nvidia/Qwen3.8-Flash-Next-NVFP4` 最新仍 `fc694b54fb0174e0913e6adf86691ef85a4ead47`（2026-09-05）；`dealignai/Qwen3.8-Flash-Next-ABLITERATED-NVFP4` 最新仍 `be794b990578ef3031eccf9f28e675a289a09ee9`（2026-08-28）；`Qwen/Qwen3.8-Flash-Next` 最新仍 `812d96e10a0dd82b69d749e68693698cf6c36daa`（2026-11-07；FP8 card `7fb48d708ca6…`）皆未變，官方 sampling 建議不變。
+- **結論／動作**：無更新、無設定變更；未重啟任何 lane、未重跑 benchmark。文件：`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §12、`AGENTS.md`、本 handoff。
+
+### Validation evidence — `qwen38fn-*` 上游再查核（2026-12-30）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`；唯讀 GitHub／GHCR／HF API 查詢＋文件紀錄，**Runtime test ＝ N/A**。
+- **Commands／結果**：GitHub API kit `main` `dc05c912342e`（pushed_at 2026-10-26，commits 同前，無新 tags/releases，open PR 4）；GHCR tags 3 個、digest 與前次查核相同；HF stock `fc694b54…`、ablit `be794b99…`、official card `812d96e…`／FP8 `7fb48d70…` 全與 pin 相同。
+- **Pass／Fail／Skip**：上游查詢 **PASS（無更新）**；Runtime test **N/A**。
+- **Artifacts／logs**：修改檔 `docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md` §12、`AGENTS.md`、`handoff.md`。
+- **Unverified**：未登入節點實查 kit HEAD／image label（依 12-24 記錄為 `dc05c912`／`tf.patches=3dfe459421d5`；上游無變更）。
