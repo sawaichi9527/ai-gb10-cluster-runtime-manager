@@ -800,6 +800,9 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
     （+6%）且品質較 A 差。兩輪順序反轉後排序一致（C < A < B）。
   - **使用者決定（2026-12-30）：Qwen-Image 2.1 Turbo 維持 A 方案**（jdaln INT8 ConvRot +
     Qwen3-VL 8B W4A8）；社群 NVFP4 diffusion／encoder 檔案僅保留作實驗，不納入正式設定。
+  - **清理待辦（標記保留）**：`qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors`（5.69 GB）、
+    `qwen3vl_8b_turbo_nvfp4.safetensors`（9.33 GB）先保留；等所有需要的服務部署完成後，再與其他
+    無用檔案一起清除（屆時先列清單確認）。
   - artifacts：`~/Downloads/gb10-workspace/output/bench-qwen21-turbo-ab-20261230.log`、
     `bench-qwen21-turbo-ab-rev-20261230.log`；輸出 `~/Downloads/output/qw21-ab-*.png`。
 - **未採用/待辦**：未下載 BF16 diffusion（14.23 GB）；社群 NVFP4 檔案僅實驗用途，不加入 `.env`

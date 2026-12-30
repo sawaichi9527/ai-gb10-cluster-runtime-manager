@@ -5010,3 +5010,9 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 ### 2026-12-30 決定 — Qwen-Image 2.1 Turbo 維持 A 方案
 
 - 使用者確認：Qwen-Image 2.1 Turbo 正式維持 **A 方案**（jdaln INT8 ConvRot diffusion 7.26 GB + Qwen3-VL 8B W4A8 text encoder 6.31 GB）；社群 NVFP4 diffusion BdB_SR 與 NVFP4 encoder 僅留作實驗、不納入 `.env` / profiles。部署文件 §19 已註記。
+### 2026-12-30 標記 — 待統一清理（保留）
+
+- 使用者指示：社群 NVFP4 兩檔先保留標記，等所有需要的服務部署完成後再與其他不需要的檔案一起清除：
+  - `ComfyData/models/diffusion_models/qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors`（5.69 GB）
+  - `ComfyData/models/text_encoders/qwen3vl_8b_turbo_nvfp4.safetensors`（9.33 GB）
+- 尚未刪除；清理階段先列清單確認。其他待辦：Node0 mirror 尚未同步新模型/工作流、`COMFY_IDLE_UNLOAD_MINUTES` 待全部服務部署後調整。
