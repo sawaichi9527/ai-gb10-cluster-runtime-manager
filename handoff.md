@@ -5016,3 +5016,9 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
   - `ComfyData/models/diffusion_models/qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors`（5.69 GB）
   - `ComfyData/models/text_encoders/qwen3vl_8b_turbo_nvfp4.safetensors`（9.33 GB）
 - 尚未刪除；清理階段先列清單確認。其他待辦：Node0 mirror 尚未同步新模型/工作流、`COMFY_IDLE_UNLOAD_MINUTES` 待全部服務部署後調整。
+### 2026-12-30 補記 — Qwen-Image 2.1 Turbo native 2K（比例驅動，不硬編像素）
+
+- 使用者原則：不寫死固定像素×像素；沿用官方模板 ResolutionSelector（aspect_ratio + megapixels + multiple 32），以比例與官方最佳化為準。
+- 重新產生 base Qwen preset 工作流（仍為 1MP 輸出尺寸 1024×1024／1024×576／576×1024，改用 ResolutionSelector：1:1=1.0MP、16:9/9:16=0.5625MP、multiple 32）；新增 native 2K presets：`Qwen-Image-2.1-Turbo-2K-1x1.json`（2048×2048）、`-2K-16x9.json`（2720×1536）、`-2K-9x16.json`（1536×2720），megapixels 4.0、multiple 32；已安裝 Node1 與 repo `docs/comfyui-workflows/`。
+- `scripts/comfyui-qwen21.py` 新增 `--resolution {1mp,2k}`（尺寸由同樣 ResolutionSelector 公式計算）；Windows headless 實測 2K 三比例皆成功：2048×2048 40.18 s／2720×1536 38.45 s／1536×2720 37.80 s，bytes 6,439,403／6,068,090／7,306,624。
+- Qwen native 2K 不需 4x-UltraSharp upscale；官方表 2752×1536 vs 本公式 2720×1536 差異為公式取整（不強求固定值）。文件：部署文件 §19、remote guide §14、本 handoff。

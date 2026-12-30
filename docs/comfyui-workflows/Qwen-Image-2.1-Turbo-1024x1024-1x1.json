@@ -5,6 +5,52 @@
   "last_link_id": 728,
   "nodes": [
     {
+      "id": 13,
+      "type": "ResolutionSelector",
+      "pos": [
+        584.0491078848647,
+        2771.518116188138
+      ],
+      "size": [
+        300,
+        190
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "showAdvanced": false,
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "width",
+          "type": "INT",
+          "links": [
+            670
+          ]
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "links": [
+            671
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "ResolutionSelector"
+      },
+      "widgets_values": [
+        "1:1 (Square)",
+        1.0,
+        32
+      ],
+      "widgets_values_named": {
+        "aspect_ratio": "1:1 (Square)",
+        "megapixels": 1.0,
+        "multiple": 32
+      }
+    },
+    {
       "id": 459,
       "type": "c291ceec-b98f-4751-9d0b-7bc288f27b30",
       "pos": [
@@ -118,7 +164,7 @@
         false,
         4096,
         "",
-        "1024",
+        1024,
         1024,
         "euler",
         447606998181262,
@@ -177,7 +223,7 @@
       ],
       "properties": {},
       "widgets_values": [
-        "Qwen_image_2.1_turbo_1x1",
+        "Qwen_image_2.1_turbo_1x1_1mp",
         "png",
         "8-bit",
         "sRGB"
@@ -235,7 +281,7 @@
       "title": "Note: Usage",
       "properties": {},
       "widgets_values": [
-        "Preset fixed size for headless use: 1024x1024 (16-aligned, net-2x upscale friendly). ResolutionSelector was removed so width/height come from the subgraph node widgets directly.\n\n## Size\nQwen Image 2.1 has native 2K (2048*2048) support for direct output.\n\nOutput size comes from ResolutionSelector (width/height). Default is 1 megapixel (1024*1024). For native 2K, set 1:1 and 4 megapixels (2048*2048). Prefer multiples of 32.\n\n## Transparent Image\n\nTo generate a transparent image, wrap the prompt like this and replace the middle with the subject:\n\n---\nThis is an RGBA format image with transparency. `[your description]`. The image has an alpha channel and a transparent background.\n\n---\nSave as PNG to keep the alpha channel.\n\n## Parameters\n\n- prompt: what to generate. For RGBA, see Note: transparent.\n- negative_prompt: unused while cfg is 1.\n- cfg: keep 1 for the Qwen Image 2.1 official path. Raise it only if you use a negative prompt.\n- steps: this template runs the Turbo checkpoint, which is distilled for **8 steps**; the schedule is fixed in the ManualSigmas node (`1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0`) and is what makes 8 steps enough. Raise the step count only together with a different schedule. The full Qwen Image 2.1 base model instead needs about 40-50 steps with euler.\n"
+        "Preset: ResolutionSelector aspect=1:1 (Square) megapixels=1.0 multiple=32 -> 1024x1024 (ratio-driven, official template; no hardcoded arbitrary pixel size beyond selector output).\n\n## Size\nQwen Image 2.1 has native 2K (2048*2048) support for direct output.\n\nOutput size comes from ResolutionSelector (width/height). Default is 1 megapixel (1024*1024). For native 2K, set 1:1 and 4 megapixels (2048*2048). Prefer multiples of 32.\n\n## Transparent Image\n\nTo generate a transparent image, wrap the prompt like this and replace the middle with the subject:\n\n---\nThis is an RGBA format image with transparency. `[your description]`. The image has an alpha channel and a transparent background.\n\n---\nSave as PNG to keep the alpha channel.\n\n## Parameters\n\n- prompt: what to generate. For RGBA, see Note: transparent.\n- negative_prompt: unused while cfg is 1.\n- cfg: keep 1 for the Qwen Image 2.1 official path. Raise it only if you use a negative prompt.\n- steps: this template runs the Turbo checkpoint, which is distilled for **8 steps**; the schedule is fixed in the ManualSigmas node (`1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0`) and is what makes 8 steps enough. Raise the step count only together with a different schedule. The full Qwen Image 2.1 base model instead needs about 40-50 steps with euler.\n"
       ],
       "widgets_values_named": {
         "text": "## Size\nQwen Image 2.1 has native 2K (2048*2048) support for direct output.\n\nOutput size comes from ResolutionSelector (width/height). Default is 1 megapixel (1024*1024). For native 2K, set 1:1 and 4 megapixels (2048*2048). Prefer multiples of 32.\n\n## Transparent Image\n\nTo generate a transparent image, wrap the prompt like this and replace the middle with the subject:\n\n---\nThis is an RGBA format image with transparency. `[your description]`. The image has an alpha channel and a transparent background.\n\n---\nSave as PNG to keep the alpha channel.\n\n## Parameters\n\n- prompt: what to generate. For RGBA, see Note: transparent.\n- negative_prompt: unused while cfg is 1.\n- cfg: keep 1 for the Qwen Image 2.1 official path. Raise it only if you use a negative prompt.\n- steps: this template runs the Turbo checkpoint, which is distilled for **8 steps**; the schedule is fixed in the ManualSigmas node (`1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0`) and is what makes 8 steps enough. Raise the step count only together with a different schedule. The full Qwen Image 2.1 base model instead needs about 40-50 steps with euler.\n"
@@ -279,6 +325,22 @@
       461,
       0,
       "IMAGE"
+    ],
+    [
+      670,
+      13,
+      0,
+      459,
+      3,
+      "INT"
+    ],
+    [
+      671,
+      13,
+      1,
+      459,
+      4,
+      "INT"
     ]
   ],
   "groups": [],
