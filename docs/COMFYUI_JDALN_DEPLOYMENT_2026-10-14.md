@@ -728,3 +728,24 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   **不考慮 `qwen_3_4b_fp4_mixed`**；ComfyUI `COMFY_IDLE_UNLOAD_MINUTES=60` 調整等全部服務部署
   完成後再談。目前 Node1 comfyui 運行中、Node0 35b single 運行中；Node0 mirror 尚未再同步本次新增
   的 NVFP4 檔（~10 GB）與工作流。
+
+## 18. 2026-12-30 Z-Image Turbo NVFP4 2K Upscale（4x-UltraSharp）自訂工作流
+
+- **決定**：與另一台 AMD ROCm 平台部署保持一致，採用 **`4x-UltraSharp`**；不考慮
+  `RealESRGAN_x4plus`（官方 2K 模板預設）。Denoise 預設沿用模板 0.33（保守可調 0.15–0.3）。
+- **下載放大模型**：Node1
+  `ComfyData/models/upscale_models/4x-UltraSharp.pth`（66,961,958 B；sha256
+  `a5812231fc936b42af08a5edba784195495d303d5b3248c24489ef0c4021fe01`，HF `lokCX/4x-Ultrasharp`）。
+- **自訂工作流**：`docs/comfyui-workflows/Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json`（repo）＋已安裝到
+  Node1 `ComfyData/user/default/workflows/`。以官方 `utility_z_image_turbo_2k_upscaler.app.json` 為底：
+  `LoadImage → ImageScaleToTotalPixels(1MP) → UpscaleModelLoader(4x-UltraSharp.pth)/ImageUpscaleWithModel
+  → ImageScaleBy(0.5) → VAEEncode → KSampler(Z-Image Turbo NVFP4 + qwen_3_4b_fp8_mixed, 5 steps,
+  cfg 1, dpmpp_2m_sde/beta, denoise 0.33) → VAEDecode → SaveImage`；LoadImage 預設範例改為已存在的
+  `image_z_image_turbo_fun_union_controlnet_input_image.png`。
+- **測試（Node1，輸入 `cmp-nvfp4-fp8_00001_.png` 1024×1024 → 複製為 input `z_image_upscale_test_1024.png`）**：
+  - cold run（含載入模型）成功：**31.59 s** → `z-image-nvfp4-2k-upscale-4xultrasharp_00001_.png`
+    **2048×2048、5,109,079 B**
+  - warm run（另一 prompt/seed）成功：**19.7 s** → `z-image-nvfp4-2k-upscale-4xultrasharp-warm_00001_.png`
+    **2048×2048、5,118,173 B**
+  - 備註：此為 4×→0.5→約 2K 的 Z-Image img2img redraw；`4x-UltraSharp` 為非商用（CC BY-NC-SA 4.0）
+    授權，與 ROCm 平台保持一致使用。

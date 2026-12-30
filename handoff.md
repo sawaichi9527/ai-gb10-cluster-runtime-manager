@@ -4955,3 +4955,17 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Commands／結果**：sha256 下載檔與 HF LFS oid 相符；API `/prompt` 全部 status success；benchmark script `~/Downloads/gb10-workspace/script/bench-zimage-nvfp4-encoders.py`；PIL/numpy 影像比較。
 - **Pass／Fail／Skip**：下載／工作流／A/B **PASS**；`qwen_3_4b_fp4_mixed` **SKIP**（使用者決定不考慮）。
 - **Unverified**：視覺品質主觀評分未做；Node0 mirror 未含新 NVFP4 檔；idle unload 尚未調。
+## 2026-12-30（再續）— `comfyui-jdaln` Z-Image Turbo 2K Upscale（4x-UltraSharp）工作流
+
+- 與使用者另一台 AMD ROCm 平台一致：使用 **4x-UltraSharp**，不採用 `RealESRGAN_x4plus`。
+- 下載 Node1 `ComfyData/models/upscale_models/4x-UltraSharp.pth`（66,961,958 B，sha256 `a5812231…`，HF `lokCX/4x-Ultrasharp`）。
+- 建立自訂工作流 `Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json`（官方 2K upscaler 模板改 4x-UltraSharp + Z-Image NVFP4 + qwen_3_4b_fp8_mixed；LoadImage 預設用已存在範例圖），已安裝 Node1 `ComfyData/user/default/workflows/`，repo 備份 `docs/comfyui-workflows/Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json`。
+- API 驗證（輸入 `cmp-nvfp4-fp8_00001_.png` 1024×1024 複製為 input `z_image_upscale_test_1024.png`）：cold 31.59 s、warm 19.7 s；輸出 `~/Downloads/output/z-image-nvfp4-2k-upscale-4xultrasharp_00001_.png`（2048×2048，5,109,079 B）與 `…-warm_00001_.png`（2048×2048，5,118,173 B）。
+- 文件：`docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md` §18、本 handoff；Node0 mirror 仍未同步新增 NVFP4/UltraSharp 檔與工作流。
+
+### Validation evidence — Z-Image Turbo NVFP4 2K Upscale（2026-12-30）
+
+- **Test environment**：Node1 `comfyui-jdaln` v1.3.0（ComfyUI 0.46.2）、Node0 35b single；4x-UltraSharp sha256 與 HF LFS oid 相符。
+- **Commands／結果**：`/prompt` 兩次 status success；`/api/userdata?dir=workflows` 含 `Z-Image-Turbo-NVFP4-2K-Upscale-4xUltraSharp.json`；輸出尺寸 2048×2048。
+- **Pass／Fail／Skip**：工作流與測試 **PASS**；RealESRGAN_x4plus **SKIP**（使用者決定不考慮）。
+- **Unverified**：未做不同 denoise 的主觀品質比較；Node0 mirror 未更新。
