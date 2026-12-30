@@ -257,15 +257,26 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   renamed to `dsv41flash` after the 1017 lanes retired the same day) — now the only DeepSeek-V4.1
   lane.** It is a kit lane (`LAUNCH_STYLE=kit`) on its own clone (renamed `...-1214` ->
   `~/docker-stacks/mia-TensorFold-dsv41flash`) pinned at
-  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `1035d447` (tag `v1.6.1`, 2026-12-23
-  upgrade from v1.5.2 `f8a36308`; patches 0001–0135; TensorFold `83b5b7f1`; 4 commits from
-  v1.5.2 incl. tag v1.6.0 `3c116c0f92be`, new patches 0119–0135 rebuilt into the image); image
-  locally built `tensorfold-dsv41:dsv41-mul1-tp2-84df67098562` (node0 `sha256:4dfdca18…` 25.1G /
-  node1 `sha256:1da579c0…` 51.5G; ~1.8 GB smaller via multi-stage Dockerfile; old v1.5.2
-  `…-d8a2bd6625aa` was deleted from both nodes on 2026-12-24 per user (v1.4.6/v1.4.2 already
-  deleted 2026-12-20), leaving only the v1.6.1 image on each node; rollback now requires
-  checking out an older tag and rebuilding with prepare.sh). `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups
-  `dsv41flash-local.sh-v1{42,46,52}.bak` under `~/Downloads/gb10-workspace/output/`).
+  `MiaAI-Lab/DeepSeek-V4.1-Flash-1214-2x-DGX-Sparks` @ `ca808fb5` (`main`, 2026-12-29 merge PR #372 =
+  `d4a0adcd` + `ca808fb5`, adding patch **0136** `dsml-unoffered-tool-calls`; ahead 2 of tag `v1.6.1`
+  `1035d447`, no new tag; patches 0001–0136; TensorFold `83b5b7f1`; 2026-12-30 upgrade from v1.6.1);
+  image locally built `tensorfold-dsv41:dsv41-mul1-tp2-fc426bea2c73` (node0 `97a17d48f9b3` 25.1G /
+  node1 `b9c393d0332c` 51.5G; `tf.hash=fc426bea2c73`). The previous v1.6.1 image
+  `…-84df67098562` (node0 `4dfdca180be0` / node1 `1da579c02e1a`) is still present on both nodes
+  (not deleted yet; pending user decision; v1.5.2/v1.4.6/v1.4.2 were already deleted earlier).
+  `scripts/local.sh` unchanged (sha256 `1241ca53…`, backups `dsv41flash-local.sh-v1{42,46,52}.bak`
+  + `dsv41flash-local.sh-v161.bak` under `~/Downloads/gb10-workspace/output/`). Patch 0136 fixes
+  issue #296: well-formed DSML tool-call blocks naming tools not in `tools[]` (or omitted/empty tools)
+  now parse into structured `tool_calls` instead of dumping raw DSML into `content` (streaming,
+  `parallel_tool_calls: false`, `tool_choice: none`; malformed/truncated DSML still falls back to
+  raw prose by design). Repro probe `~/Downloads/gb10-workspace/script/probe-dsml-unoffered.py`:
+  v1.6.1 2/7 PASS (A–D raw DSML, F raw DSML), `ca808fb5` 7/7 PASS ×3; 20-trial repeat: only malformed
+  model output (missing `｜` closer / duplicated attributes) fell back raw. 2026-12-30 gate: `gb10 smoke`
+  DONE, `tools/smoke.py` all PASS, `validate.py` PASS except `concurrent == solo` 3/8 (#160),
+  `prompt_reuse` OK 99%, `toolcheck` OK, `anthropiccheck` 7/7, `vision_order` 22/22,
+  `concurrent_check` 4/4 (latter two need `API_KEY` env; `API_KEY_FILE` alone gives 401); warm boot
+  2m35s (10:38:50→10:41:25); no benchmark rerun (no serving-parameter change). Details
+  `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §11.
   v1.5.2 memory reclaim defaults remain active (`ENGINE_NCCL_TRIM=1` → NCCL 8 connections;
   `ENGINE_MALLOC_TUNING=1`; `ARENA=pack` → 3087 buffers/104.46 GiB/1 mapping; `EX_STACKS=1` →
   258 stacks in place 0.55 GiB saved; `STREAM_LAZY=1`; vision streaming/page-cache drop);
@@ -317,6 +328,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   image and `image_hash()` inputs are unchanged (local `…84df67098562` still current; TensorFold
   `83b5b7f1` is far behind upstream main but the recipe has not bumped `TF_REF` — do not follow
   independently). Details `docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §10.
+  Upstream recheck 2026-12-30: recipe `main` = `ca808fb5` (ahead 2 of v1.6.1; merge PR #372 adding
+  patch 0136; no new tag/release); TF_REF still `83b5b7f1` (upstream has v1.5.0/v1.5.1 but recipe
+  has not bumped — do not follow); HF pins unchanged (`deadcf39`/`1a12e48d`/`1589ebaa`); zerozik
+  repo `35da4bbd`→`3f01460a` (2026-12-29) docs/card/metadata only, overlay LFS oid `7d6d6c06…`
+  682,276,176 B unchanged. Adopted patch 0136 on 2026-12-30 (image `…fc426bea2c73`, §11).
 - **Two Qwen3.8 Flash-Next lanes share one engine: `qwen38fn-nvfp4` (stock) and `qwen38fn-ablit` (abliterated).**
   The vLLM lane was retired 2026-12-09 and the original lane was renamed from `qwen38flash-tensorfold`
   the same day. Both are kit lanes on the SAME local image `tensorfold-qwen38fn:zig-db28187`, each with its

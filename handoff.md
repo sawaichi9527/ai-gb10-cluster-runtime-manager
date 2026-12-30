@@ -4809,3 +4809,33 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - **Pass／Fail／Skip**：git hygiene／內容結構檢查 **15/15 PASS、0 FAIL**；Runtime test **N/A**（依 session-close 規則，文件變更不啟動 DUT 或跑 benchmark）。
 - **Artifacts／logs**：本次修改 6 檔（`AGENTS.md`、`handoff.md`、`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md`、`docs/QWEN_27B_35B_AEON_035_AEON4_UPGRADE_2026-12-17.md`、`docs/QWEN38FLASH_TENSORFOLD_DEPLOY_2026-10-22.md`、`docs/MIMO26FLASH_TP2_2026-10-03.md`）；無 UART／Console／PCAP（非 DUT 測試）。
 - **Unverified**：未登入 node0／node1 或任何 DUT 實查；未重啟任何 lane、未重跑任何 benchmark；本 session-close evidence 追加後的 commit／push 尚待使用者同意。
+
+## 2026-12-30 — `dsv41flash` 上游查核與 patch 0136 跟進（配方 main `ca808fb5`）
+
+- **檢查／決策**：唯讀查詢發現配方 `main` = `ca808fb5d1999053e166949aa5835e3278af54b8`（2026-12-29 16:34 UTC，merge PR #372 `fix/dsml-unoffered-tool-calls`），比 pinned v1.6.1 `1035d447827b` ahead 2；唯一變更為新增 `zig/patches-upstream/0136-server-0136-dsml-unoffered-tool-calls.patch`（827 行、11 個 zig 檔 +433/−36，修 README 已知問題 #296 raw DSML in chat replies）。`TF_REF` 仍 `83b5b7f1`／Zig 0.17.0／BASE_IMAGE 不變，但 `image_hash()` 含 patches-upstream → 新 hash `fc426bea2c73`，需重建。HF base／drowzeys／Engram pins 未變；zerozik repo `35da4bbd`→`3f01460a`（2026-12-29）僅 docs/card/metadata，overlay LFS oid `7d6d6c06…`／682,276,176 B 不變。使用者指示「開始吧，重建前先確認 patch 0136 問題是否存在與重建後是否有解決」。
+- **重建前問題確認（v1.6.1 `84df67098562`）**：node0 probe 腳本 `~/Downloads/gb10-workspace/script/probe-dsml-unoffered.py`（system 強制使用 `mcp_read` DSML；`tools` 僅列 `get_weather` 或省略）→ **2/7 PASS**：A 未列工具非串流、B 省略 tools 非串流、C 未列工具串流、D 省略 tools 串流、F `tool_choice:none` 且省略 tools 皆把 raw `＜｜DSML｜ calls＞` 寫入 `content`、`finish_reason=stop`、無 `tool_calls`；E 已列工具控制組、G `tool_choice:none` 有 tools 正常。evidence `~/Downloads/gb10-workspace/output/probe-dsml-unoffered-before-20261230.txt`。
+- **執行（10:08–10:38 CST）**：
+  - `~/bin/gb10 stop` 停 `dsv41flash`；備份 `scripts/local.sh` → `~/Downloads/gb10-workspace/output/dsv41flash-local.sh-v161.bak`（sha256 `1241ca53ef3724659ec78d0aeab79d4706d2cc766c853e01580fa12df6db1ee5`）。
+  - kit `git fetch origin main` → `git checkout ca808fb5d1999053e166949aa5835e3278af54b8`（detached；`local.sh` 未改）。
+  - `./scripts/prepare.sh`（log `~/Downloads/gb10-workspace/output/prepare-main-ca808fb5-20261230.log`）套 patches 0001–0136、重建 **`tensorfold-dsv41:dsv41-mul1-tp2-fc426bea2c73`**（node0 id `97a17d48f9b3` 25.1GB created 10:25:14；node1 id `b9c393d0332c` 51.5GB；label `tf.hash=fc426bea2c73`）、同步 AOT assets 528M（134 variants、compiled 0）；權重未重抓。舊 `…-84df67098562` 仍在兩節點（未刪）。
+  - `cluster-profiles.d/dsv41flash.conf` 更新 pin／IMAGE（commit `cbbbdba`，push origin＋github，node0 pull 同步）；`gb10 use dsv41flash` 10:38:50 → **READY 10:41:25（暖啟動 2m35s）**；容器 `dsv41-1214-exl3-tf`＋`dsv41-1214-vision` 運行新 image、`:1234` health `{"status":"ok","vision":"ok"}`。
+- **重建後驗證**：
+  - 同一 probe 連續 3 輪 **7/7 PASS**（A–G 全過；A–D 皆結構化 `tool_calls` `mcp_read {"path":"README.md","offset":10}`、content 無 raw DSML、`finish_reason=tool_calls`；F/G 無 raw DSML／無 tool_calls）。evidence `~/Downloads/gb10-workspace/output/probe-dsml-unoffered-after-20261230.txt`。
+  - 重複抽樣 stream 20／non-stream 20：stream 1/20、non-stream 2/20 退回 raw prose，逐筆確認皆為模型輸出 malformed DSML（結尾 `</DSML｜ calls>` 缺 `｜`、parameter 屬性重複 `string="false">true">`），屬 0136 malformed/truncated 安全退回，非 well-formed 案例。
+  - Gate：`gb10 smoke` rc=0 DONE；`tools/smoke.py` 全 PASS；`validate.py` text/thinking/tool call/tool result/image/long（21,875 tok、7.6s）PASS、video SKIP（無 PyAV）、**`concurrent == solo` FAIL 3/8**（已知上游 #160）；`prompt_reuse.py 20000 --require-counter` OK 99%；`toolcheck.py` OK；`anthropiccheck.py` all ok 7/7；`vision_order.py` 22/22 PASS；`concurrent_check.py` 4/4 ok（後兩支需 `API_KEY` env，僅 `API_KEY_FILE` 會 401）。log `~/Downloads/gb10-workspace/output/gate-dsv41flash-0136-20261230.log`。
+  - 未重跑 benchmark（C1–C4／prefill／soak／needle）：本次僅 DSML parser/streamer 修正、serving 參數不變；24–48h 觀察依先前指示不做；舊 v1.6.1 image 尚未刪（待使用者決定）。
+- **文件**：`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md` §11、`README.md`（lane 列、文件索引）、`AGENTS.md`、本 handoff。
+
+### Validation evidence — `dsv41flash` patch 0136 跟進（2026-12-30 11:00 CST）
+
+- **Test environment**：Windows 11 維護機 `D:\workspace\ai-gb10-cluster-runtime-manager`（git 2.56.1、pwsh7 wrapper、PowerShell 7.6.11）；DUT：DGX Spark GB10 ×2（node0 `spark-25d5` 192.168.23.215／node1 `spark-8095` 192.168.23.216），線上 `dsv41flash` 已於 10:41:25 READY（image `fc426bea2c73`）。
+- **Commands／結果**：
+  1. 上游查核：GitHub API recipe `main` `ca808fb5…` ahead 2 vs `1035d447827b`（files: 新增 0136 patch）；tags 最新 v1.6.1、releases 0、open PR 54；HF base `deadcf39…`／drowzeys `1a12e48d…`／Engram `1589ebaa…` == pinned；zerozik latest `3f01460a…`（docs only，overlay LFS oid `7d6d6c068ab07d335c4fe848834423e3705702bd6faf11acde023885a520af4a`／682,276,176 B 不變）；TensorFold upstream main `4f75d896429c`、tags v1.5.0/v1.5.1，配方 `TF_REF` 仍 `83b5b7f1…`。
+  2. 重建前 probe（v1.6.1）：`probe-dsml-unoffered-before-20261230.txt` → SUMMARY 2/7 PASS（A–D、F FAIL 皆 raw DSML in content／finish stop）。
+  3. 重建：kit checkout `ca808fb5…`；`prepare.sh` 10:08–10:38（image 10:25:14）；node0 image `97a17d48f9b3`／node1 `b9c393d0332c`；`gb10 wait` READY 10:41:25；health `{"status":"ok","vision":"ok"}`。
+  4. 重建後 probe：`probe-dsml-unoffered-after-20261230.txt` 連續 3 輪 7/7 PASS；20-trial stream／nonstream 僅 malformed DSML 退回。
+  5. Gate：`gate-dsv41flash-0136-20261230.log`：smoke.py 全 PASS、validate.py 僅 #160 concurrent == solo 3/8 FAIL、toolcheck OK、anthropiccheck all ok、vision_order 22/22、concurrent_check 4/4、prompt_reuse OK 99%。
+- **Pass／Fail／Skip**：patch 0136 問題確認（重建前 **FAIL** 再現）與修正後（**7/7 PASS ×3**）、gate（除已知 #160）**PASS**；benchmark **SKIP**（無 serving 參數變更，未要求重跑）。
+- **Artifacts／logs**：`~/Downloads/gb10-workspace/script/probe-dsml-unoffered.py`、`~/Downloads/gb10-workspace/output/probe-dsml-unoffered-{before,after}-20261230.txt`、`prepare-main-ca808fb5-20261230.log`、`boot-dsv41flash-20261230.log`、`gate-dsv41flash-0136-20261230.log`、`dsv41flash-local.sh-v161.bak`。
+- **Unverified**：未跑 C1–C4／prefill／soak／needle（僅 parser 修正）；node1 僅確認 image ID 與 prepare 同步，未另做 node1 直連 probe（TP2 rank1 無對外 API）。
+- **Pending**：舊 v1.6.1 image `…-84df67098562` 仍在兩節點，待使用者決定是否刪除；文件變更 commit／push 待完成。
