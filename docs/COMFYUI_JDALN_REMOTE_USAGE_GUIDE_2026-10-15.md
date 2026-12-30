@@ -1311,7 +1311,7 @@ is actually empty. Then place the deck's own text in the deck tool on top of the
 
 ## 20. MiniMax H3 Image（自訂部署，2026-12-30）
 
-- 模型：`diffusion_models/minimax_h3_image_pruned_w4a8.safetensors`（12.55 GB，jdaln 預設）或 `minimax_h3_image_pruned_nvfp4.safetensors`（12.54 GB，A/B 用，GB10 約快 20–23%）；`vae/minimax_h3_image_vae_fp16.safetensors`；共用 Qwen3-VL-32B（`qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`，type=minimax）與 Qwen3.5 9B prompt expander（`qwen3.5_9b_w4a8_gptq.safetensors`）。
+- 模型：**預設 `diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors`（12.54 GB，GB10 約快 w4a8 20–23%）**；`minimax_h3_image_pruned_w4a8.safetensors`（12.55 GB，jdaln Ours build）保留作 fallback（`--unet ...w4a8`）；`vae/minimax_h3_image_vae_fp16.safetensors`；共用 Qwen3-VL-32B（`qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors`，type=minimax）與 Qwen3.5 9B prompt expander（`qwen3.5_9b_w4a8_gptq.safetensors`）。
 - Presets（15 組，`python scripts/comfyui-h3image.py --list-sizes`）：
   - 1M：1024×1024／1024×576／576×1024
   - FHD：1088×1088／1920×1088／1088×1920（16 對齊；裁 8px → 1080 級）

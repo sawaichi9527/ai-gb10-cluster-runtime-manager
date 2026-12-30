@@ -2,7 +2,8 @@
 """Headless MiniMax H3 Image generation via ComfyUI HTTP API.
 
 Models (Comfy-Org/MiniMax-H3-Image + shared MiniMax H3 assets):
-  diffusion_models/minimax_h3_image_pruned_w4a8.safetensors (12.55 GB; jdaln Ours build)
+  diffusion_models/minimax_h3_image_pruned_nvfp4.safetensors (12.54 GB; adopted default, ~20-23% faster on GB10)
+  diffusion_models/minimax_h3_image_pruned_w4a8.safetensors (12.55 GB; jdaln Ours build, kept as fallback via --unet)
   text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors (15.69 GB; shared with H3 video profiles)
   text_encoders/qwen3.5_9b_w4a8_gptq.safetensors (7.34 GB; shared with MOSS-Image; prompt expander)
   vae/minimax_h3_image_vae_fp16.safetensors (1.17 GB)
@@ -46,7 +47,7 @@ DIMS = {
     "16mp": {"1:1": (4096, 4096), "16:9": (5472, 3072), "9:16": (3072, 5472)},
 }
 DEFAULT_URL = os.environ.get("COMFYUI_URL", "http://192.168.23.216:8188").rstrip("/")
-DEFAULT_UNET = "minimax_h3_image_pruned_w4a8.safetensors"
+DEFAULT_UNET = "minimax_h3_image_pruned_nvfp4.safetensors"
 DEFAULT_CLIP = "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
 DEFAULT_VAE = "minimax_h3_image_vae_fp16.safetensors"
 DEFAULT_PE_CLIP = "qwen3.5_9b_w4a8_gptq.safetensors"

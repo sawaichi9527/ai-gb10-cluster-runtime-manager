@@ -610,14 +610,17 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   default ON), `comfyui-noobai.py` (NoobAI-XL 1.1 Epsilon custom SDXL checkpoint 7.105 GB; 1M + SDXL native buckets incl.
   832×1216/1216×832/896×1152/1152×896/1344×768/768×1344 + FHD via 4x-UltraSharp upscale; no native 2K; non-commercial),
   `comfyui-moss.py` (MOSS-Image SFT int8; 1M/FHD/2K; prompt enhancer ON default, `--no-enhancer` for layout; Apache-2.0),
-  `comfyui-h3image.py` (MiniMax H3 Image w4a8 default plus NVFP4 file downloaded for A/B, ~20–23% faster; 15 presets
-  1M/FHD/2K/4K/16MP; 6 steps CFG 1 euler/simple; prompt expander default ON adds ~50 s; license region-restricted).
+  `comfyui-h3image.py` (MiniMax H3 Image: NVFP4 adopted as primary/default (~20–23% faster on GB10), w4a8 kept
+  as fallback via `--unet minimax_h3_image_pruned_w4a8.safetensors`; 15 presets 1M/FHD/2K/4K/16MP; 6 steps CFG 1
+  euler/simple; prompt expander default ON adds ~50 s; license region-restricted).
   Shared via relative symlinks or existing files: `qwen3vl_8b_fp8_scaled -> qwen3vl_8b_w4a8` (Ideogram),
   `qwen3vl_4b_fp8_scaled -> qwen3vl_4b_int8_convrot` (Krea 2), `qwen3vl_32b_minimax_h3_int8_convrot ->
   qwen3vl_32b_minimax_h3_nvfp4_awq` and `minimax_h3_image_pruned_int8_convrot -> ..._w4a8` (MiniMax H3 Image),
   `qwen3.5_9b_w4a8_gptq` shared MOSS/MiniMax H3 Image; `flux2-vae` shared FLUX 2/3/Ideogram. 82 workflow JSONs live in
-  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 24 active
-  `COMFY_ASSET_PROFILES` (backups `.env.bak-20261230-*`). Details: deployment doc §13–§29, remote guide §13–§20.
+  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 29 active
+  `COMFY_ASSET_PROFILES` (backups `.env.bak-20261230-*`), including the approved video profile set: `ltx-2.5-latent-upscale`,
+  MiniMax H3 `t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`, and Wan Animate 2 `wan-animate-2-distilled`/`wananimate-preprocess`
+  (Wan Animate 2 assets not downloaded yet; LTX-2.5 full distilled not deployed yet). Details: deployment doc §13–§29, remote guide §13–§20.
   **Node0 mirror is stale for these models/workflows** (no rsync since 2026-10-15); flagged community Qwen NVFP4 files
   were still awaiting cleanup review.
 - **Node1 deployment/test rule (2026-12-30): avoid LLM outage.** When Node1 GPU is needed for

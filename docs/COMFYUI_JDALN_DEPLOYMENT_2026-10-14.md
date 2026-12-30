@@ -881,7 +881,7 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 | Krea 2 Turbo Style LoRAs（已完成） | 1024×1024／1024×576／576×1024 | **FHD**：1088×1088／1920×1088／1088×1920（裁 8px 成 1080 級）；**native 2K**：2048×2048／2048×1152／1152×2048（共 9 presets；NVFP4 7.67 GB 已部署，encoder 已共用 FLUX3 `qwen3vl_4b_int8_convrot`，9 個官方 style LoRA 已下載） |
 | NoobAI-XL 1.1 Epsilon（已完成，自訂） | 1024×1024／1024×576／576×1024 | **SDXL 原生 buckets（64 對齊）**：832×1216（2:3）、1216×832（3:2）、896×1152（3:4）、1152×896（4:3）、1344×768（約16:9）、768×1344（約9:16）；**FHD 輸出（SDXL 原生 base 生成＋4x-UltraSharp 放大＋center crop）**：1080×1080／1920×1080／1080×1920；**不設 native 2K**（已部署 7.105 GB 單檔，12 presets） |
 | MOSS-Image（已完成，自訂） | 1024×1024／1024×576／576×1024 | **FHD（16 對齊，裁 8px）**：1088×1088／1920×1088／1088×1920；**native 2K**：2048×2048／2048×1152／1152×2048（共 9 presets；官方 SFT int8 5.41 GB＋qwen3.5_9b_w4a8_gptq 7.34 GB＋flux2-vae_small 0.25 GB 已部署，Apache-2.0） |
-| MiniMax H3 Image（已完成，自訂） | 1024×1024／1024×576／576×1024 | **FHD**：1088×1088／1920×1088／1088×1920；**native 2K**：2048×2048／2048×1152／1152×2048；**native 4K**：4096×4096／4096×2304／2304×4096；**native 16MP（官方推薦）**：4096×4096／5472×3072／3072×5472（共 15 presets；w4a8 與 NVFP4 diffusion 都已下載做 A/B；6 steps、CFG 1、euler/simple、prompt expander 預設 ON） |
+| MiniMax H3 Image（已完成，自訂） | 1024×1024／1024×576／576×1024 | **FHD**：1088×1088／1920×1088／1088×1920；**native 2K**：2048×2048／2048×1152／1152×2048；**native 4K**：4096×4096／4096×2304／2304×4096；**native 16MP（官方推薦）**：4096×4096／5472×3072／3072×5472（共 15 presets；NVFP4 已採用為主、w4a8 保留備援；6 steps、CFG 1、euler/simple、prompt expander 預設 ON） |
 
 - 使用者定案順序：**FLUX 3 → Ideogram 4.0 → Krea 2 Turbo Style LoRAs → NoobAI-XL 1.1 Epsilon → MOSS-Image**（MOSS 排在 Krea2/NoobAI 之後）。
 - 所有模型都必須同時提供 **1M 三比例**與 **FHD 三比例**（使用者螢幕多為 1080p）；FHD 因 1080 非 16 倍數，支撐 16 對齊的模型用 1088 級生成後裁 8px，NoobAI/SDXL 則用 1M 生成再放大到精確 1080 級。
@@ -1065,5 +1065,12 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   | 4K 16:9 | 32.21 s | 25.00 s | −22.4% |
   | 4K 1:1 | 62.94 s | 48.18 s | −23.5% |
   | 16MP 16:9 | 62.64 s | 47.96 s | −23.4% |
-  - NVFP4 全面約快 **20–23%**、檔案略小（12.538 vs 12.550 GB）；1M 16:9 NVFP4 5.23 s（暖機）。視覺上兩者在此繁中簡報題目皆正確清晰；目前 CLI/UI 預設仍走 jdaln Ours 的 w4a8，`--unet minimax_h3_image_pruned_nvfp4.safetensors` 可切 NVFP4；建議後續複雜寫實場景再抽樣確認品質後決定是否把 NVFP4 設為預設。
+  - NVFP4 全面約快 **20–23%**、檔案略小（12.538 vs 12.550 GB）；1M 16:9 NVFP4 5.23 s（暖機）。視覺上兩者在此繁中簡報題目皆正確清晰；**2026-12-30 決定：MiniMax H3 Image 採用 NVFP4 為主**。`scripts/comfyui-h3image.py` 預設與 15 個 T2I UI preset＋Edit 工作流已改指向 `minimax_h3_image_pruned_nvfp4.safetensors`；w4a8 保留磁碟作 fallback，可用 `--unet minimax_h3_image_pruned_w4a8.safetensors` 選用。
 - **授權**：MiniMax H3-Image Community License（第三方報導有地域限制（美／歐／英／韓），商用前需確認）。
+
+
+### 2026-12-30 影片模型設定決定（尚未部署影片權重）
+- **MiniMax H3 影片**：核心 `minimax-h3-ref2v`＋`minimax-h3-i2v-turbo`＋`minimax-h3-t2v`＋`minimax-h3-i2v`（base），另加 `minimax-h3-easy`（長影片拼接）；`minimax-h3-easy`、`minimax-h3-ref2v` 與 `ltx-2.5-latent-upscale` 原本已在 active profiles 且資產齊全；`minimax-h3-t2v`/`i2v`/`i2v-turbo` 已加入 `.env`（assets 已存在；補下載 `input/transparent_rgb_gaming_mouse.png`）。`ltx-2.5-latent-upscale` 3/3 資產存在（2× 補解析度並保留音軌）。
+- **Wan Animate 2**：核准 `wan-animate-2-distilled`（25 GB，396 s）＋`wananimate-preprocess`（2 GB，185 s）；profiles 已加入 `.env`，資產尚未下載。
+- **LTX-2.5**：`ltx-2.5-distilled-nvfp4` 為主力第一順位（38 GB，尚待下載；gated 需 HF 授權）；Wan 2.2 風格 LoRA 路線尚待部署。
+- `.env` 備份 `.env.bak-20261230-video-profiles`，目前 29 個 active profiles。
