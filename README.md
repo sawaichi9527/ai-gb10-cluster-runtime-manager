@@ -237,6 +237,7 @@ _overdue_recipe/      退役配方封存（conf＋compose＋patch＋recipe_READM
 | mimo26flash：部署、模型 preprocessor＋official sampling 查核與全套重跑（§12） | [`docs/MIMO26FLASH_TP2_2026-10-03.md`](docs/MIMO26FLASH_TP2_2026-10-03.md) |
 | dsv41flash（1214）：EXL3／ABLIT／Engram、v1.4.2→v1.5.2→v1.6.1 與 patch 0136 升級與量測 | [`docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md`](docs/DSV41FLASH_1214_DEPLOY_2026-12-17.md) |
 | ComfyUI：部署與遠端使用指南、16 個 asset profile | [`docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md`](docs/COMFYUI_JDALN_DEPLOYMENT_2026-10-14.md)、[`docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md`](docs/COMFYUI_JDALN_REMOTE_USAGE_GUIDE_2026-10-15.md) |
+| ComfyUI jdaln v1.3.0 生圖／生影片工作流 HTML 清單（83 條） | [`docs/COMFYUI_JDALN_WORKFLOWS_V130_2026-12-30.html`](docs/COMFYUI_JDALN_WORKFLOWS_V130_2026-12-30.html) |
 | Client vision 宣告（dsh／OpenCode／hermes） | [`docs/CLIENT_VISION_CAPABILITY_2026-11-26.md`](docs/CLIENT_VISION_CAPABILITY_2026-11-26.md) |
 | 27B prefix caching 決策（永久 OFF） | [`docs/ADR_2026-09-01_prefix_caching_dflash2.md`](docs/ADR_2026-09-01_prefix_caching_dflash2.md) |
 | 逐次 session／營運交接與歷史決策 | [`handoff.md`](handoff.md) |

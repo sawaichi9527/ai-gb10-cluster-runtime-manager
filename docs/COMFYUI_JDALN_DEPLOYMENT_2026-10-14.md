@@ -699,3 +699,6 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
     `7f2d42982b61`）已在 Node0 取得；舊 image 在 Node0 tag 為 `v1.0.0-pre-v130`（`5b9bfc51ba55`）。
 - **收尾狀態**：comfyui 停止（no comfy containers）；Node0 以 `gb10 use dsv41flash` 還原 TP2
   online；Node0 35b single 期間服務不中斷；舊 v1.0.0 image 保留 rollback tag。
+- **工作流清單**：由 v1.3.0 `docs/workflows.md`＋`example_workflows` 產生獨立 HTML 參考清單
+  `docs/COMFYUI_JDALN_WORKFLOWS_V130_2026-12-30.html`（83 條生圖／修圖／影片工作流，含 56 張 Ours
+  縮圖、profile/disk/run、本機已啟用 profile 標記；Speech／Music／3D／Utility／Text 不含）。
