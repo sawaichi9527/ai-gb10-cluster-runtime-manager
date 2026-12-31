@@ -1074,3 +1074,38 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 - **Wan Animate 2**：核准 `wan-animate-2-distilled`（25 GB，396 s）＋`wananimate-preprocess`（2 GB，185 s）；profiles 已加入 `.env`，資產尚未下載。
 - **LTX-2.5**：`ltx-2.5-distilled-nvfp4` 為主力第一順位（38 GB，尚待下載；gated 需 HF 授權）；Wan 2.2 風格 LoRA 路線尚待部署。
 - `.env` 備份 `.env.bak-20261230-video-profiles`，目前 29 個 active profiles。
+
+
+## 30. 2026-12-31 影片模型部署（第一波：LTX-2.5 NVFP4、Wan Animate 2、Wan 2.2、MiniMax H3 影片）
+
+- **`.env`**：備份 `.env.bak-20261231-video-active`，加入 `ltx-2.5-distilled-nvfp4`、`wan2.2-t2v-bundled`、`wan2.2-i2v-bundled`（active profiles 共 32 個）。影片 profile 清單：`ltx-2.5-latent-upscale`、`ltx-2.5-distilled-nvfp4`、`minimax-h3-t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`、`wan-animate-2-distilled`、`wananimate-preprocess`、`wan2.2-t2v-bundled`/`wan2.2-i2v-bundled`。
+- **下載完成（2026-12-31 01:48:16 ALL_VIDEO_DONE，下載鏈 `/tmp/dl_video_sequence.py`）**：
+  - LTX-2.5 NVFP4：`ltx-2.5-22b-distilled-transformer-nvfp4.safetensors` 18,721,548,408 B、`gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors` 15,372,969,374 B、`gemma4_e2b_it_int8_convrot.safetensors` 5,199,997,904 B、`ltx-2.5-audio-vae-bf16.safetensors` 364,866,540 B（video VAE 與 spatial upscaler 既有）。
+  - Wan Animate 2：`wan_animate_2_distill_int8_convrot.safetensors` 16,653,175,528 B、`umt5_xxl_fp8_e4m3fn_scaled.safetensors` 6,735,906,897 B、`clip_vision_h.safetensors` 1,264,219,396 B、`vitpose-l-wholebody.onnx` 1,234,579,166 B、`yolov10m.onnx` 61,659,339 B、`sam2.1_hiera_base_plus.safetensors` 323,474,320 B、input `ref_doll_realistic.png` 1,457,347 B / `drive_doll_street_dance.mp4` 660,559 B。
+  - Wan 2.2：T2V/I2V 各 high/low noise fp8 4 檔各 14,293,923,632／14,294,742,832 B；4 個 Lightx2V 4-step LoRA 各 1,226,977,424 B；`wan_2.1_vae.safetensors` 253,815,318 B；i2v sample `video_wan2_2_14B_i2v_input_image.jpg` 728,760 B；UMT5/detection 共用。
+  - 另外補進 input：`transparent_rgb_gaming_mouse.png`、`example.png`、`neon_cyborg_portrait.png`、`robot_hand_energy.png`、`robot_hand.png`、`vintage_yellow_taxi.png`。
+- **LTX-2.5 NVFP4 工作流**：jdaln 只有 T2V 的 NVFP4 副本；本次另建 `LTX-2.5-I2V-NVFP4.json`、`LTX-2.5-FLF2V-NVFP4.json`（從 core template 複製，UNETLoader 與外層 promoted 值改指 NVFP4 transformer）＋`LTX-2.5-T2V-NVFP4.json`（jdaln 原 NVFP4 副本），已安裝 Node1 user workflows 與 repo。
+- **LTX-2.5 NVFP4 smoke（jdaln `wf_smoke.py`，Node1 ComfyUI）**：
+  | 工作流 | 結果 | 耗時 | 輸出 |
+  |---|---|---:|---|
+  | T2V（jdaln `ltx-2.5-distilled-nvfp4` lane） | PASS | 105 s | `LTX_2.5_t2v_00001_.mp4`（最低可用記憶體 68.8 GiB） |
+  | I2V（`LTX-2.5-I2V-NVFP4.json`） | PASS | 95 s | `LTX-2.5_i2v_00001_.mp4` |
+  | FLF2V（`LTX-2.5-FLF2V-NVFP4.json`） | PASS | 105 s | `ltx2.5_flf2v_00001_.mp4` |
+- **影片 model smoke 批次（2026-12-31 完成，9/10 PASS；log `~/Downloads/gb10-workspace/output/video-smoke-20261231.log`、report `/tmp/lane_report.json`）**：
+  | Lane | 結果 | 耗時 | 最低可用記憶體 | 輸出 |
+  |---|---|---:|---:|---|
+  | `ltx-2.5-distilled-nvfp4` (T2V) | PASS | 105 s | 68.8 GiB | `LTX_2.5_t2v_00001_.mp4` |
+  | `LTX-2.5-I2V-NVFP4.json` | PASS | 95 s | — | `LTX-2.5_i2v_00001_.mp4` |
+  | `LTX-2.5-FLF2V-NVFP4.json` | PASS | 105 s | — | `ltx2.5_flf2v_00001_.mp4` |
+  | `wan2.2-t2v-bundled` | PASS | 558 s | 66.0 GiB | `ComfyUI_00001_.mp4` |
+  | `wan2.2-i2v-bundled` | PASS | 567 s | 65.9 GiB | `Wan2.2_i2v_00001_.mp4` |
+  | `minimax-h3-t2v` | PASS | 280 s | 67.3 GiB | `MiniMax_H3_00001_.mp4` |
+  | `minimax-h3-i2v` | PASS | 276 s | 66.6 GiB | `MiniMax_H3_00002_.mp4` |
+  | `minimax-h3-ref2v` | PASS | 305 s | 66.0 GiB | `MiniMax_H3_00003_.mp4` |
+  | `minimax-h3-i2v-turbo` | PASS | 135 s | 65.8 GiB | `MiniMax_H3_00004_.mp4` |
+  | `minimax-h3-easy` | PASS | 245 s | 65.6 GiB | `H3Seg_Regular_00001_.mp4` |
+  | `wan-animate-2-distilled` | PASS | 396 s | 66.3 GiB | `ComfyUI_00002_.mp4`、`ComfyUI_00003_.mp4` |
+  | `ltx-2.5-latent-upscale` | PASS | 145 s | 92.7 GiB | `LTX2.5_upscaled_00001_.mp4` |
+  | `wananimate-preprocess`（node example） | FAIL（已知） | 0 s | 107.1 GiB | 無 |
+  - `wananimate-preprocess` 失敗原因：`WanAnimate_native_example_01.json` 是舊版 Wan 2.2 Animate 14B node example，硬編 Windows 路徑 `WanVideo\2_2\...` 且要求本機沒下載的 `Wan2_2-Animate-14B_high_fp8_e4m3fn_native_KJ.safetensors`（jdaln docs 已註明此 example 需在 GUI 重新選檔）；其 detection/preprocess 模型本身已下載齊全（ViTPose/YOLOv10m/SAM2），**不影響 Wan Animate 2**——`wan-animate-2-distilled` 直接吃驅動影片，smoke PASS。
+  - 各 lane 皆一次只跑一個、自動 free models；最低可用記憶體 65.6–92.7 GiB（GB10 121.7 GiB 總量），符合 jdaln「run these one at a time」原則。

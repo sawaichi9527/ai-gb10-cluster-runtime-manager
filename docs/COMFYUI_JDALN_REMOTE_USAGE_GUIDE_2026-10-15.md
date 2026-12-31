@@ -1329,3 +1329,31 @@ is actually empty. Then place the deck's own text in the deck tool on top of the
 - 視覺：繁中「年度技術回顧」＋英文副標在 raw 與 enhancer ON、w4a8/NVFP4 下皆正確渲染；1M/FHD 低於官方 4–20MP 有效範圍，真正威力在 2K/4K/16MP。
 - UI 工作流：`MiniMax-H3-Image-{1M,FHD,2K,4K,16MP}-*-*.json` 共 15 個＋`MiniMax-H3-Image-Edit.json`（jdaln edit 模板，尚未 API smoke）。
 - 授權：MiniMax H3-Image Community License（地域限制需確認）。
+
+
+## 21. LTX-2.5 NVFP4（主力快速影片模型，2026-12-31 部署）
+
+- 模型：`ltx-2.5-22b-distilled-transformer-nvfp4.safetensors`（17.4 GB）、`gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors`、`gemma4_e2b_it_int8_convrot.safetensors`（optional prompt enhancer）、`ltx-2.5-video-vae-bf16`、`ltx-2.5-audio-vae-bf16`、`ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0`。
+- Preset 工作流（repo `docs/comfyui-workflows/`＋Node1 `user/default/workflows/`）：`LTX-2.5-T2V-NVFP4.json`、`LTX-2.5-I2V-NVFP4.json`、`LTX-2.5-FLF2V-NVFP4.json`（後兩者由 core I2V/FLF2V 改 NVFP4 transformer）。
+- 預設：16:9 約 1280×736（ResolutionSelector 0.9MP multiple 32；I2V/FLF2V 同）、24 fps、約 4–5 秒、同步立體音訊；16 GB 以上 VRAM/SM 皆可（GB10 OK）。
+- Smoke 實測：T2V 105 s、I2V 95 s、FLF2V 105 s（jdaln `wf_smoke.py`，含模型載入）。
+- 2× 影片放大：`ltx-2.5-latent-upscale`（2.3 GB，video VAE＋spatial upscaler）可放大任何影片（如 MiniMax H3 864×480 → ~1728×960）並保留音軌；工作流 `Video Upscale (LTX-2.5 Latent 2x).json`。
+
+
+## 22. 影片模型 smoke 實測總表（2026-12-31，Node1 GB10）
+
+| 模型／lane | 用途 | 結果 | 耗時 |
+|---|---|---|---:|
+| LTX-2.5 NVFP4 T2V／I2V／FLF2V | 主力快速出片、同步音訊 | PASS ×3 | 105／95／105 s |
+| LTX-2.5 latent upscale 2× | 放大任何影片並保留音軌 | PASS | 145 s |
+| Wan 2.2 T2V bundled | 文生影片＋風格 LoRA | PASS | 558 s |
+| Wan 2.2 I2V bundled | 圖生影片＋風格 LoRA | PASS | 567 s |
+| MiniMax H3 T2V | 文生影片＋音訊 | PASS | 280 s |
+| MiniMax H3 I2V | 圖生影片＋音訊 | PASS | 276 s |
+| MiniMax H3 Ref2V | 複雜參考（圖／影片／音訊） | PASS | 305 s |
+| MiniMax H3 I2V Turbo | 8-step 快速 I2V | PASS | 135 s |
+| MiniMax H3 Easy | 多段長影片拼接 | PASS | 245 s |
+| Wan Animate 2 distilled | 角色動作轉移 | PASS | 396 s |
+| wananimate-preprocess example | 舊 Wan 2.2 Animate 14B 範例 | FAIL（缺 Wan2.2 Animate 14B 模型／Windows 路徑；detection 模型已齊，不影響 Wan Animate 2） | — |
+
+所有測試一次只跑一個 lane（jdaln run_lanes free_models；最低可用記憶體 65.6–92.7 GiB）。

@@ -621,6 +621,18 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   `COMFY_ASSET_PROFILES` (backups `.env.bak-20261230-*`), including the approved video profile set: `ltx-2.5-latent-upscale`,
   MiniMax H3 `t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`, and Wan Animate 2 `wan-animate-2-distilled`/`wananimate-preprocess`
   (Wan Animate 2 assets not downloaded yet; LTX-2.5 full distilled not deployed yet). Details: deployment doc §13–§29, remote guide §13–§20.
+- **ComfyUI video models deployed on Node1 (2026-12-31).** Active profiles 32 (backup `.env.bak-20261231-video-active`):
+  `ltx-2.5-distilled-nvfp4` + `ltx-2.5-latent-upscale`, MiniMax H3 `t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`,
+  `wan2.2-t2v-bundled`/`wan2.2-i2v-bundled`, `wan-animate-2-distilled` + `wananimate-preprocess`. Weights downloaded
+  (LTX-2.5 NVFP4 transformer 18.72 GB + Gemma4 12B/E2B + audio VAE; Wan Animate 2 distilled 16.65 GB + UMT5/CLIP
+  Vision/detection; Wan 2.2 T2V+I2V 4×14.29 GB + 4 Lightx2V LoRAs). Extra LTX NVFP4 workflows
+  `LTX-2.5-{T2V,I2V,FLF2V}-NVFP4.json` installed in Node1 user workflows/repo (core I2V/FLF2V copied with UNetLoader
+  + outer promoted widget switched to NVFP4; jdaln only shipped T2V NVFP4). Smoke results (jdaln run_lanes/wf_smoke,
+  one lane at a time, 65–93 GiB available): LTX T2V 105 s / I2V 95 s / FLF2V 105 s / latent upscale 145 s; Wan 2.2
+  T2V 558 s / I2V 567 s; MiniMax H3 T2V 280 s / I2V 276 s / Ref2V 305 s / I2V-turbo 135 s / Easy 245 s; Wan Animate 2
+  distilled 396 s. `wananimate-preprocess` node-example lane fails on the stock JSON (stale Windows paths + missing
+  Wan 2.2 Animate 14B model); detection models are installed and Wan Animate 2 itself passes. Details deployment doc
+  §30 and remote guide §21–§22.
   **Node0 mirror is stale for these models/workflows** (no rsync since 2026-10-15); flagged community Qwen NVFP4 files
   were still awaiting cleanup review.
 - **Node1 deployment/test rule (2026-12-30): avoid LLM outage.** When Node1 GPU is needed for

@@ -5091,3 +5091,10 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 - MiniMax H3 Image：採用 NVFP4 為主（w4a8 保留 fallback）；`scripts/comfyui-h3image.py` DEFAULT_UNET 與 15 T2I＋Edit UI 工作流改指 `minimax_h3_image_pruned_nvfp4.safetensors`（已同步 Node1 user workflows）。w4a8 vs NVFP4 A/B：NVFP4 快約 20–23%、輸出皆正常。
 - `.env` 備份 `.env.bak-20261230-video-profiles`；active profiles 29：新增 `minimax-h3-t2v`、`minimax-h3-i2v`、`minimax-h3-i2v-turbo`、`wan-animate-2-distilled`、`wananimate-preprocess`；`minimax-h3-easy`／`minimax-h3-ref2v`／`ltx-2.5-latent-upscale` 原已 active 且資產齊全；補下載 `input/transparent_rgb_gaming_mouse.png`（1.38 MB）。
 - 使用者決定：MiniMax H3 使用核心 4 條＋easy＋LTX latent upscale 2×（保留音軌）；Wan Animate 2 部署 `wan-animate-2-distilled`＋`wananimate-preprocess`（資產尚未下載）；LTX-2.5 NVFP4 仍是影片第一順位，Wan 2.2 風格 LoRA 待後續。
+
+
+### 2026-12-31 — 影片模型部署與 smoke 驗證完成
+- 下載：LTX-2.5 NVFP4、Wan Animate 2、Wan 2.2 全部完成（ALL_VIDEO_DONE 01:48:16）；補齊 input `transparent_rgb_gaming_mouse.png`、`example.png`、`neon_cyborg_portrait.png`、`robot_hand_energy.png`、`robot_hand.png`、`vintage_yellow_taxi.png`、`ref_doll_realistic.png`、`drive_doll_street_dance.mp4`、`video_wan2_2_14B_i2v_input_image.jpg`。`.env.bak-20261231-video-active` 加入 `ltx-2.5-distilled-nvfp4`、`wan2.2-t2v-bundled`、`wan2.2-i2v-bundled`（active profiles 32）。
+- LTX-2.5 NVFP4 另建 `LTX-2.5-I2V-NVFP4.json`、`LTX-2.5-FLF2V-NVFP4.json`（core template 複製，UNetLoader 與外層 promoted widget 都改 NVFP4），與 jdaln `Text to Video (LTX-2.5 NVFP4)` 一併驗證：T2V 105 s、I2V 95 s、FLF2V 105 s PASS。
+- run_lanes smoke（9/10 PASS）：Wan 2.2 T2V 558 s / I2V 567 s；MiniMax H3 T2V 280 s / I2V 276 s / Ref2V 305 s / I2V-turbo 135 s / Easy 245 s；Wan Animate 2 distilled 396 s；LTX-2.5 latent upscale 145 s；`wananimate-preprocess` node example FAIL（stock JSON 硬編舊 Windows 路徑且缺 Wan2.2 Animate 14B 模型；detection 模型已齊，不影響 Wan Animate 2 直吃影片的模板）。
+- 文件更新部署 §30、remote guide §21–§22、AGENTS 影片 bullet；commit 待執行。
