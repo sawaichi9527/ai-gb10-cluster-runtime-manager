@@ -5130,3 +5130,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 ### 2026-12-31 — SCAIL-2 NVFP4 重做 Uptown Funk 10 秒版本
 - 依使用者「好」以 SCAIL-2 NVFP4 重做 `Uptown_Funk_848x480.mp4` 22.0–32.14 s（男主角換成參考照片女生、保留目標影片街景/背景）：以 `SCAIL-2-CharReplace-NVFP4` headless CLI 分兩段 121-frame 驅動片（22.0–27.05 s、27.05–32.10 s，各 262.49 s / 262.39 s）生成，SAM3 文字 driving=`man in pink suit and white hat`、reference=`woman in red striped shirt`，864×480 輸出後縮放 848×480，合併原音訊成 `C:\Users\Sawaichi\Downloads\Uptown_Funk_scail2_nvfp4_10s_848x480.mp4`（848×480、23.976 fps、241 frames、10.09 s、3,703,314 B）。街景/店面/車輛保留，女主角替換男主角；背景舞者外觀被模型重繪略有差異；兩段拼接約 5.05 s 有接縫。Node1 暫存 output/input 已清理。
+
+
+### 2026-12-31 — SCAIL-2 NVFP4 多角色版 Uptown Funk 10 秒（主角女成員＋其他成員用三張照片男生）
+- 依使用者指示，保留主角為同一女成員，其他樂團成員以三張照片的 4 位男生替換。以 Lucida 去背裁切 4 男（manA 年長者、manC 年輕眼鏡、manB 白 T 吊牌、manD 紅格襯衫）＋女生成 5 身份複合參考圖 `scail_ref5.png` 與手建彩色參考遮罩 `scail_ref5_mask.png`（左至右藍/紅/綠/洋紅/青）；用 SCAIL-2 NVFP4 core 多角色（WanSCAILToVideo 原生多參考 + 自建 reference_image_mask）配 SAM3 `man`（threshold 0.35、max_objects 6、object_indices="0,1,2,3,5"）排除背景路人，分兩段 121-frame 驅動片（22.0–27.05、27.05–32.10 s）各約 274.9 s／259.4 s 生成，輸出 864×480 後縮放 848×480、合併原音訊成 `C:\Users\Sawaichi\Downloads\Uptown_Funk_scail2_multi_10s_848x480.mp4`（848×480、23.976 fps、241 frames、10.09 s、3,635,838 B）。主角女成員穩定；其他成員由 4 位男生依 SCAIL-2 顏色順序／鏡頭位置替換（切鏡時個別男生位置可能互換，且部分鏡頭僅出現部分成員）。Node1 暫存 output/input 稍後清理；保留 input `scail_ref5.png`／`scail_ref5_mask.png` 以備後續。
