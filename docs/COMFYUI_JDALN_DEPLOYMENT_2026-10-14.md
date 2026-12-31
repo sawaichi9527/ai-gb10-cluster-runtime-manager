@@ -1109,3 +1109,10 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   | `wananimate-preprocess`（node example） | FAIL（已知） | 0 s | 107.1 GiB | 無 |
   - `wananimate-preprocess` 失敗原因：`WanAnimate_native_example_01.json` 是舊版 Wan 2.2 Animate 14B node example，硬編 Windows 路徑 `WanVideo\2_2\...` 且要求本機沒下載的 `Wan2_2-Animate-14B_high_fp8_e4m3fn_native_KJ.safetensors`（jdaln docs 已註明此 example 需在 GUI 重新選檔）；其 detection/preprocess 模型本身已下載齊全（ViTPose/YOLOv10m/SAM2），**不影響 Wan Animate 2**——`wan-animate-2-distilled` 直接吃驅動影片，smoke PASS。
   - 各 lane 皆一次只跑一個、自動 free models；最低可用記憶體 65.6–92.7 GiB（GB10 121.7 GiB 總量），符合 jdaln「run these one at a time」原則。
+
+
+## 31. 待啟用規劃：ACE Music V1 Flash（等 jdaln 升級 ComfyUI ≥0.50）
+
+- **2026-12-31 決定**：ACE Music V1 Flash 延後部署，等 jdaln 升級到 **ComfyUI ≥0.50**（Flash 節點自 0.49.0 起；Flash+YuE2 Text to Music／Music Cover 模板需 0.50.0+）後再說。
+- 現況：jdaln v1.3.0 綁 ComfyUI 0.46.2，沒有 Flash profile／模板；現有純音樂替代為 `ace-step-1.5-core`（14 GB、40 s、Apache-2.0）與 `yue2`／`yue2-cover`（13 GB、45–50 s、CC BY-NC）。
+- 未來升級後規劃：ACE Music V1 Flash 單檔 `ace_music_v1_flash_int8_convrot.safetensors` 6.92 GB（Comfy-Org，非 gated）＋YuE2 既有資產（`yue2_3b_*`、`sheetsage2_bf16`）；定位完整歌曲（10 分鐘／30 語言／48 kHz stereo）／器樂（歌詞留空）／翻唱（Flash+YuE2＋SheetSage2 ABC 樂譜）。授權：ACE Music v1 Flash Community License（商用營收門檻／需標示）；YuE2 為 CC BY-NC 4.0（商用前確認）。

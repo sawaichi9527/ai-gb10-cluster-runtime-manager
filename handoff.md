@@ -5103,3 +5103,7 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 ### 2026-12-31 — 清理舊 ComfyUI image 與社群 Qwen NVFP4 檔案
 - Node1 刪除舊 image `comfyui-dgx-spark-docker-opinionated-comfy:v1.0.0-pre-v130`（sha 49dfc620ade2，17.2 GB；Untagged+Deleted）與社群 Qwen NVFP4 兩檔：`qwen_image_2.1_turbo_nvfp4_BdB_SR.safetensors`（5.69 GB）、`qwen3vl_8b_turbo_nvfp4.safetensors`（9.33 GB），共回收約 32.2 GB。Node1 只剩 `:latest`（6b130deebf44，17.5 GB）；磁碟 1.7T 可用。
 - Node0 同步刪除舊 tag `:v1.0.0-pre-v130`（5b9bfc51ba55，10.3 GB）；Node0 沒有上述社群 Qwen NVFP4 檔案。
+
+
+### 2026-12-31 — 決定 ACE Music V1 Flash 延後
+- 使用者決定：ACE Music V1 Flash 等 jdaln 升級 ComfyUI ≥0.50 後再部署（Flash 節點 0.49.0+；Flash+YuE2/cover 模板 0.50.0+）。目前 jdaln v1.3.0（0.46.2）無 Flash profile／模板。已記錄於部署文件 §31；現有替代 `ace-step-1.5-core`／`yue2` 等尚未下載。
