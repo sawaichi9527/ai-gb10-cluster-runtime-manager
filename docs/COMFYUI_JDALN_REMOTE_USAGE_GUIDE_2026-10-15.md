@@ -80,7 +80,7 @@ Ref2V/Easy、Wan Animate 2；480p 級 × 1:1／16:9／9:16) 與 `scripts/comfyui
 agent/opencode session 都可 headless 調用，不需 UI 或 SSH。LTX-2.5 另見 §21。
 
 **SCAIL-2 character replacement (2026-12-31):** 影片中人物替換（保留原場景/動作/背景）用 `SCAIL-2-CharReplace-NVFP4`
-（預設；INT8 備用）與 `scripts/comfyui-video.py --preset SCAIL-2-CharReplace-NVFP4 --image ... --video ...`，詳見 **§24**。
+（唯一部署版本；INT8 已移除省空間）與 `scripts/comfyui-video.py --preset SCAIL-2-CharReplace-NVFP4 --image ... --video ...`，詳見 **§24**。
 
 **Building a slide deck?** Go straight to **§10** — it splits this into two independent
 workflows (Qwen-Image 2.1 for graphic/text slides, Z-Image Turbo for pure imagery), plus the
@@ -1433,12 +1433,12 @@ python scripts/comfyui-video.py --preset Wan-Animate-2-480p-832x480-16x9 \
   Wan Animate 2 無音訊，MiniMax H3 系列為 24 fps＋立體音訊。H3 Ref2V 的參考影片／音訊與 H3 Easy 的影片／音訊 media
   輸入目前模板未接，需在 UI 或直接改 API prompt；CLI 的 `--image` 只涵蓋圖片。
 
-## 24. SCAIL-2 人物替換（預設 NVFP4；INT8 備用，2026-12-31 部署）
+## 24. SCAIL-2 人物替換（NVFP4，2026-12-31 部署；INT8 已移除）
 
 SCAIL-2 是 end-to-end character replacement：輸入一張參考人物圖＋一段 driving video，**保留 driving video 的場景、燈光、動作與背景**，把被 SAM3 追蹤的原本人物替換成參考人物。與 Wan Animate 2 不同（Wan Animate 2 依參考圖/prompt 重生成背景），SCAIL-2 適合「原影片換人」。
 
-- **工作流**：`SCAIL-2-CharReplace-NVFP4.json`（預設）、`SCAIL-2-CharReplace-Int8.json`（備用），在 Node1 左側 Workflows 面板與 repo `docs/comfyui-workflows/`；結構為 core 模板 Base + Extend（單次約 121–157 frames，視輸入長度）。
-- **模型**：NVFP4 `wan2.1_14B_SCAIL_2_nvfp4_mxpf8_mix.safetensors`（11.0 GB，預設，比 INT8 快 11.5%）或 INT8 `wan2.1_14B_SCAIL_2_int8_convrot.safetensors`（16.7 GB）＋ DPO LoRA＋Lightx2v I2V LoRA＋SAM3.1；共用 UMT5/Wan2.1 VAE/CLIP Vision H。A/B 細節見部署文件 §33。
+- **工作流**：`SCAIL-2-CharReplace-NVFP4.json`（唯一），在 Node1 左側 Workflows 面板與 repo `docs/comfyui-workflows/`；結構為 core 模板 Base + Extend（單次約 121–157 frames，視輸入長度）。INT8 workflow 與 16.65 GB 模型已於 2026-12-31 依使用者指示移除；需要時可由 git 歷史取回 workflow 並用 jdaln `scail-2-int8` profile 重新下載（inactive 保留）。
+- **模型**：僅保留 NVFP4 `wan2.1_14B_SCAIL_2_nvfp4_mxpf8_mix.safetensors`（11.0 GB；A/B 比 INT8 快 11.5%）＋ DPO LoRA＋Lightx2v I2V LoRA＋SAM3.1；共用 UMT5/Wan2.1 VAE/CLIP Vision H。`.env` active profile 為自訂 `scail-2-nvfp4`。A/B 歷史細節見部署文件 §33。
 - **關鍵參數／語意**：
   - `replace_mode=true`（預設）：替換被追蹤人物；`false`=動畫模式（參考人物直接做 driving 動作）。
   - `sam3_video_object`（SAM3 追蹤 driving video 中的替換目標）與 `sam3_image_object`（參考圖中的人物）是**分開**的 open-vocabulary 文字；人多的影片（例如 Uptown Funk 街景舞群）務必把 driving 目標寫得夠特定（例：`man in pink suit and white hat`），否則 SAM3 可能追蹤錯人。
@@ -1455,9 +1455,8 @@ SCAIL-2 是 end-to-end character replacement：輸入一張參考人物圖＋一
       --sam3-image-object "woman in red striped shirt" \
       --seed 20261231 --prefix video/my_scail2 -o replaced.mp4 --timeout 1200
 
-  # 備用 INT8：更換 --preset SCAIL-2-CharReplace-Int8
   ```
-  - 其他選項：`--url`／`COMFYUI_URL`、`--list`（共 26 個影片 preset）、`--dry-run [--print-graph]`；`--image`／`--video` 本機路徑會自動 `/upload/image`（影片亦可），也接受既有 server input 檔名。
+  - 其他選項：`--url`／`COMFYUI_URL`、`--list`（共 25 個影片 preset）、`--dry-run [--print-graph]`；`--image`／`--video` 本機路徑會自動 `/upload/image`（影片亦可），也接受既有 server input 檔名。
   - 輸出：模板會同時輸出 First Segment 與 Final output；CLI 預設下載 **Final output**（`--prefix` 時 Final 用該 prefix、First 用 `<prefix>_first`）。
 - **Headless CLI 實測（NVFP4）**：由本機 Windows／opencode 直接經 `http://192.168.23.216:8188` 執行 `python scripts/comfyui-video.py --preset SCAIL-2-CharReplace-NVFP4 --width 896 --height 512 --image asian_model_in_white_clothes.png --video girl_eats_apple.mp4 --seed 1 --prompt "..." --sam3-video-object "girl, handkerchief" --sam3-image-object human -o scail_cli_check.mp4`：315.15 s 完成，下載 Final output `scail_cli_check_00001_.mp4`（1,665,705 B），First Segment 另存為 `scail_cli_check_first_00001_.mp4`；`--list`（26 個 preset）與 `--dry-run` 正常。
 - **注意**：SAM3 追蹤不穩會直接導致換錯人或遮罩錯位；更換素材時先用 `--dry-run` 檢查 prompt／SAM3 文字，必要時先用低解析度短片測試。SCAIL-2 權重（HF MIT）與 SAM3.1（other 授權）商用前請確認授權。

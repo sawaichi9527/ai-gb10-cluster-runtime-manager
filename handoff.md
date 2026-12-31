@@ -5134,3 +5134,8 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 ### 2026-12-31 — SCAIL-2 NVFP4 多角色版 Uptown Funk 10 秒（主角女成員＋其他成員用三張照片男生）
 - 依使用者指示，保留主角為同一女成員，其他樂團成員以三張照片的 4 位男生替換。以 Lucida 去背裁切 4 男（manA 年長者、manC 年輕眼鏡、manB 白 T 吊牌、manD 紅格襯衫）＋女生成 5 身份複合參考圖 `scail_ref5.png` 與手建彩色參考遮罩 `scail_ref5_mask.png`（左至右藍/紅/綠/洋紅/青）；用 SCAIL-2 NVFP4 core 多角色（WanSCAILToVideo 原生多參考 + 自建 reference_image_mask）配 SAM3 `man`（threshold 0.35、max_objects 6、object_indices="0,1,2,3,5"）排除背景路人，分兩段 121-frame 驅動片（22.0–27.05、27.05–32.10 s）各約 274.9 s／259.4 s 生成，輸出 864×480 後縮放 848×480、合併原音訊成 `C:\Users\Sawaichi\Downloads\Uptown_Funk_scail2_multi_10s_848x480.mp4`（848×480、23.976 fps、241 frames、10.09 s、3,635,838 B）。主角女成員穩定；其他成員由 4 位男生依 SCAIL-2 顏色順序／鏡頭位置替換（切鏡時個別男生位置可能互換，且部分鏡頭僅出現部分成員）。Node1 暫存 output/input 稍後清理；保留 input `scail_ref5.png`／`scail_ref5_mask.png` 以備後續。
+
+
+### 2026-12-31 — 移除 SCAIL-2 INT8 備用版節省空間
+- 使用者指示移除不需要的 INT8 備用：刪除 repo 與 Node1 user workflows 的 `SCAIL-2-CharReplace-Int8.json`（user workflows 111 → 110；CLI presets 26 → 25），並刪除 Node1 `wan2.1_14B_SCAIL_2_int8_convrot.safetensors` 16,654,506,256 B（15.51 GiB），保留 NVFP4。
+- `.env` active profile 改為自訂 `scail-2-nvfp4`（備份 `.env.bak-20261231-scail2-nvfp4`）；`asset-profiles.json` 新增 group `scail-2-nvfp4-model` 與 profile `scail-2-nvfp4`（備份 `asset-profiles.json.bak-20261231-scail2-nvfp4`；原 `scail-2-int8` profile 保留但 inactive，之後要 INT8 可重新下載）；active profiles 維持 33。文件部署 §33／remote guide §24／AGENTS／README 同步更新。

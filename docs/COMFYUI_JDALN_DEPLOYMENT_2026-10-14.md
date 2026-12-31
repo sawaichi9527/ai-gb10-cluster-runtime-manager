@@ -1148,7 +1148,7 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 
 ## 33. 2026-12-31 SCAIL-2 部署（NVFP4 vs INT8 A/B，預設 NVFP4）
 
-- **決策（2026-12-31，使用者指示）**：優先下載 SCAIL-2 **NVFP4**，同時下載 **INT8** 比較；若表現相近則預設採用 NVFP4。A/B 結果確認 NVFP4 更快、品質相近，**預設 `SCAIL-2-CharReplace-NVFP4.json`，`SCAIL-2-CharReplace-Int8.json` 保留備用**。
+- **決策（2026-12-31，使用者指示）**：優先下載 SCAIL-2 **NVFP4**，同時下載 **INT8** 比較；若表現相近則預設採用 NVFP4。A/B 結果確認 NVFP4 更快、品質相近，**預設 `SCAIL-2-CharReplace-NVFP4.json`**（INT8 版與模型已於同日稍後依使用者指示移除，見本節末；A/B 數據保留為歷史）。
 - **模型來源/授權**：`Comfy-Org/SCAIL-2`（非 gated，HF model card MIT；程式碼 zai-org/SCAIL-2 為 Apache-2.0）＋ `Comfy-Org/sam3.1`（`other` 授權）＋ Kijai lightx2v LoRA。
 - **下載（2026-12-31，全部尺寸吻合，並行續傳約 56 分鐘；合計約 31.4 GB）**：
   - `diffusion_models/wan2.1_14B_SCAIL_2_nvfp4_mxpf8_mix.safetensors` 11,023,570,536 B（預設）
@@ -1158,9 +1158,9 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   - `checkpoints/sam3.1_multiplex_fp16.safetensors` 1,745,546,848 B
   - 共用既有：UMT5 XXL fp8、`Wan2_1_VAE_bf16`、`clip_vision_h`
   - 範例輸入：`input/girl_eats_apple.mp4` 7,166,107 B、`input/asian_model_in_white_clothes.png` 3,665,486 B
-- **`.env`**：備份 `.env.bak-20261231-scail2`，`COMFY_ASSET_PROFILES` 加入 `scail-2-int8`（active profiles 32 → **33**）；NVFP4 檔案不在 jdaln `asset-profiles.json` 內，為手動下載補齊。
-- **工作流**：repo `docs/comfyui-workflows/SCAIL-2-CharReplace-NVFP4.json`（預設）與 `SCAIL-2-CharReplace-Int8.json`（備用），已安裝 Node1 `ComfyData/user/default/workflows/`（user workflows 109 → **111**）。兩者源於 core `video_wan21_scail2_character_replacement_int8.json`；保留 Base + Extend 兩個 subgraph（範例 121 frames≈5.04 s、24 fps、896×512、含原音訊）；NVFP4 版將兩個 `UNETLoader` 改指 NVFP4 檔，輸出 prefix 改為 `video/SCAIL2_nvfp4`（Int8 為 `video/SCAIL2_int8`）。
-- **Headless CLI**：`scripts/comfyui-video.py` 新增 `scail2` family（`--list` 共 **26** 個影片 preset），新增 `--sam3-video-object`／`--sam3-image-object`；`--image` 參考人物圖、`--video` 驅動影片、`--prompt` 同時套用到 Base/Extend 的正面 prompt、`--seed` 套用到 SamplerCustom、`--width/--height` 需 32 倍數（以 PrimitiveInt 同步調整 driving ResizeImageMaskNode）、`--prefix` 自動令 Final SaveVideo 用指定 prefix、First Segment 用 `<prefix>_first`。轉換器補上 shared subgraph input 值同步（供 `ComfyMathExpression` 的 `length`／`previous_frame_count` 使用），SCAIL-2 Int8 UI→API 展開結果與 jdaln `wf_smoke.ui_to_api` 完全一致，原本 24 個影片 preset 回歸 0 mismatch。
+- **`.env`**：備份 `.env.bak-20261231-scail2`，`COMFY_ASSET_PROFILES` 加入 `scail-2-int8`（active profiles 32 → **33**）；NVFP4 檔案原先不在 jdaln `asset-profiles.json` 內，當日稍後已加入自訂 profile `scail-2-nvfp4` 並用它取代 `.env` 的 `scail-2-int8`（見本節末）。
+- **工作流**：repo `docs/comfyui-workflows/SCAIL-2-CharReplace-NVFP4.json`（唯一保留，預設），已安裝 Node1 `ComfyData/user/default/workflows/`（最終 user workflows **110**）。源於 core `video_wan21_scail2_character_replacement_int8.json`；保留 Base + Extend 兩個 subgraph（範例 121 frames≈5.04 s、24 fps、896×512、含原音訊）；兩個 `UNETLoader` 改指 NVFP4 檔，輸出 prefix 為 `video/SCAIL2_nvfp4`。
+- **Headless CLI**：`scripts/comfyui-video.py` 新增 `scail2` family（`--list` 共 **25** 個影片 preset），新增 `--sam3-video-object`／`--sam3-image-object`；`--image` 參考人物圖、`--video` 驅動影片、`--prompt` 同時套用到 Base/Extend 的正面 prompt、`--seed` 套用到 SamplerCustom、`--width/--height` 需 32 倍數（以 PrimitiveInt 同步調整 driving ResizeImageMaskNode）、`--prefix` 自動令 Final SaveVideo 用指定 prefix、First Segment 用 `<prefix>_first`。轉換器補上 shared subgraph input 值同步（供 `ComfyMathExpression` 的 `length`／`previous_frame_count` 使用），SCAIL-2 Int8 UI→API 展開結果與 jdaln `wf_smoke.ui_to_api` 完全一致，原本 24 個影片 preset 回歸 0 mismatch。
 - **A/B（2026-12-31，同一範例 `girl_eats_apple.mp4`＋`asian_model_in_white_clothes.png`、固定 seed、預設替換模式、每次先 `/free` 清模型、896×512、Base+Extend=121 frames/5.04 s；單次依序執行）**：
   | 指標 | INT8 convrot | NVFP4 mxpf8 mix |
   |---|---:|---:|
@@ -1171,3 +1171,7 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
   | 與對方像素差異（ffmpeg SSIM / PSNR） | — | SSIM All 0.8363、PSNR avg 21.16 dB（視覺品質相近；髮型/衣物細節略異） |
   - 兩者皆成功替換人物並保留果園場景/動作/音訊；臉部/衣著一致，無明顯崩壞。**結論：表現相近且 NVFP4 更快、記憶體餘裕略佳 → 預設 NVFP4。**
 - **Headless CLI 實測（`SCAIL-2-CharReplace-NVFP4`）**：由本機 Windows／opencode 直接經 `http://192.168.23.216:8188` 執行 `python scripts/comfyui-video.py --preset SCAIL-2-CharReplace-NVFP4 --width 896 --height 512 --image asian_model_in_white_clothes.png --video girl_eats_apple.mp4 --seed 1 --prompt "..." --sam3-video-object "girl, handkerchief" --sam3-image-object human -o scail_cli_check.mp4`：315.15 s 完成，下載 Final output `scail_cli_check_00001_.mp4`（1,665,705 B），First Segment 另存為 `scail_cli_check_first_00001_.mp4`；`--list`（26 個 preset）與 `--dry-run` 正常。
+- **2026-12-31 稍後清理（使用者指示）**：移除備用 INT8 以節省空間。
+  - 刪除 Node1 user workflows 與 repo 的 `SCAIL-2-CharReplace-Int8.json`（user workflows 111 → **110**；CLI 影片 preset 26 → **25**）。
+  - 刪除 Node1 `diffusion_models/wan2.1_14B_SCAIL_2_int8_convrot.safetensors`（16,654,506,256 B＝15.51 GiB）。NVFP4 仍為唯一部署版本；需要 INT8 時可由舊 workflow（git 歷史）＋ `scail-2-int8` profile 重新下載。
+  - `.env` active profile 由 `scail-2-int8` 改為自訂 `scail-2-nvfp4`（備份 `.env.bak-20261231-scail2-nvfp4`）；`asset-profiles.json` 新增 group `scail-2-nvfp4-model`（NVFP4＋DPO LoRA）與 profile `scail-2-nvfp4`（備份 `asset-profiles.json.bak-20261231-scail2-nvfp4`；原 `scail-2-int8` profile 保留但 inactive），active profiles 維持 **33**，避免下次 jdaln bootstrap 重新下載 INT8。
