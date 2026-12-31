@@ -616,11 +616,11 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   Shared via relative symlinks or existing files: `qwen3vl_8b_fp8_scaled -> qwen3vl_8b_w4a8` (Ideogram),
   `qwen3vl_4b_fp8_scaled -> qwen3vl_4b_int8_convrot` (Krea 2), `qwen3vl_32b_minimax_h3_int8_convrot ->
   qwen3vl_32b_minimax_h3_nvfp4_awq` and `minimax_h3_image_pruned_int8_convrot -> ..._w4a8` (MiniMax H3 Image),
-  `qwen3.5_9b_w4a8_gptq` shared MOSS/MiniMax H3 Image; `flux2-vae` shared FLUX 2/3/Ideogram. 109 workflow JSONs live in
-  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 32 active
-  `COMFY_ASSET_PROFILES` (backup `.env.bak-20261231-video-active`; see the video bullet below).
-  Details: deployment doc §13–§32, remote guide §13–§23.
-- **ComfyUI video models deployed on Node1 (2026-12-31).** Active profiles 32 (backup `.env.bak-20261231-video-active`):
+  `qwen3.5_9b_w4a8_gptq` shared MOSS/MiniMax H3 Image; `flux2-vae` shared FLUX 2/3/Ideogram. 111 workflow JSONs live in
+  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 33 active
+  `COMFY_ASSET_PROFILES` (backup `.env.bak-20261231-scail2`; see video and SCAIL-2 bullets below).
+  Details: deployment doc §13–§33, remote guide §13–§24.
+- **ComfyUI video models deployed on Node1 (2026-12-31).** Active profiles 32 at video deploy (later 33 with `scail-2-int8`; backups `.env.bak-20261231-video-active` / `.env.bak-20261231-scail2`):
   `ltx-2.5-distilled-nvfp4` + `ltx-2.5-latent-upscale`, MiniMax H3 `t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`,
   `wan2.2-t2v-bundled`/`wan2.2-i2v-bundled`, `wan-animate-2-distilled` + `wananimate-preprocess`. Weights downloaded
   (LTX-2.5 NVFP4 transformer 18.72 GB + Gemma4 12B/E2B + audio VAE; Wan Animate 2 distilled 16.65 GB + UMT5/CLIP
@@ -641,6 +641,7 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   opencode/agents; headless verification verified from local Windows/opencode via gateway: H3 I2V-Turbo 640x640 headless run in 132.95 s (upload image, seed/prefix override, 592,751 B mp4 downloaded). Details deployment doc §30/§32 and remote guide §21–§23.
   **Node0 mirror is stale for these models/workflows** (no rsync since 2026-10-15); flagged community Qwen NVFP4 files
   were still awaiting cleanup review.
+- **SCAIL-2 deployed on Node1 (2026-12-31; default NVFP4, INT8 fallback).** Native core template `video_wan21_scail2_character_replacement` needs Base+Extend; jdaln profile `scail-2-int8` added to `.env` (backup `.env.bak-20261231-scail2`, active profiles 33) and both model files are present: `wan2.1_14B_SCAIL_2_nvfp4_mxpf8_mix.safetensors` (11.02 GB, **default**) + `wan2.1_14B_SCAIL_2_int8_convrot.safetensors` (16.65 GB, comparison/backup) + DPO LoRA (1.23 GB) + lightx2v I2V 480p LoRA (0.74 GB) + `sam3.1_multiplex_fp16.safetensors` (1.75 GB) + sample inputs `girl_eats_apple.mp4`/`asian_model_in_white_clothes.png` (~31.4 GB downloaded; Comfy-Org/SCAIL-2 MIT, code Apache-2.0, SAM3.1 other). Custom UI presets `SCAIL-2-CharReplace-{NVFP4,Int8}.json` installed in Node1 user workflows/repo (user workflows 109 → 111; user workflows now **111** JSONs). A/B same sample, fixed seed, 896×512, 121 frames/5.04 s: INT8 359.28 s / NVFP4 317.81 s (NVFP4 −11.5%, slightly better free RAM/VRAM); visual quality comparable (SSIM 0.836/PSNR 21.16 dB), so **NVFP4 is the default**. SCAIL-2 preserves driving scene/background (unlike Wan Animate 2); `sam3_video_object` / `sam3_image_object` open-vocab prompts control tracking and width/height must be multiples of 32; template has Base+Extend only (≈5–6.5 s, duplicate Extend for longer). `scripts/comfyui-video.py` now has 26 presets including both SCAIL-2 ones, supports `--sam3-video-object/--sam3-image-object` and fixed shared-subgraph input propagation (exact match to jdaln `wf_smoke.ui_to_api`; 24 old presets regression 0 mismatch). Headless CLI verified from local Windows/opencode: SCAIL-2 NVFP4 sample run 315.15 s, Final output 1,665,705 B downloaded (`scail_cli_check_00001_.mp4`). Details deployment doc §33 and remote guide §24.
 - **Node1 deployment/test rule (2026-12-30): avoid LLM outage.** When Node1 GPU is needed for
   deployment/testing (e.g. comfyui), first run `gb10-single use node0 35b` on Node0 (tears down
   TP2, keeps `:1234` `aeon` served by single-node 35b; ~3 min warm boot), do the Node1 work, then

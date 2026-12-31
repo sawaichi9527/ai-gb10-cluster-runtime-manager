@@ -15,6 +15,9 @@ Examples:
   python scripts/comfyui-video.py --preset Wan-Animate-2-480p-832x480-16x9 --image ref.png --video drive.mp4 \
       --prompt "Character appearance description: ... Background description: ..." \
       --pose-prompt "a person dancing" -o out.mp4
+  python scripts/comfyui-video.py --preset SCAIL-2-CharReplace-NVFP4 --width 864 --height 480 \
+      --image ref.png --video drive.mp4 --prompt "..." --sam3-video-object "man in pink suit" \
+      --sam3-image-object "woman in red striped shirt" -o replaced.mp4
 """
 import argparse
 import contextlib
@@ -37,6 +40,7 @@ PRESET_PREFIXES = (
     "Wan2.2-T2V-480p-", "Wan2.2-I2V-480p-",
     "MiniMax-H3-T2V-480p-", "MiniMax-H3-I2V-480p-", "MiniMax-H3-I2V-Turbo-480p-",
     "MiniMax-H3-Ref2V-480p-", "MiniMax-H3-Easy-480p-", "Wan-Animate-2-480p-",
+    "SCAIL-2-CharReplace-",
 )
 SKIP_TYPES = {"Note", "MarkdownNote", "Reroute", "PrimitiveNode", "SetNode", "GetNode"}
 WIDGET_SCALARS = ("INT", "FLOAT", "STRING", "BOOLEAN", "COMBO")
@@ -66,6 +70,8 @@ def family_of(stem):
         return "wan_i2v"
     if stem.startswith("Wan-Animate-2-"):
         return "wan_animate2"
+    if stem.startswith("SCAIL-2-CharReplace-"):
+        return "scail2"
     if stem.startswith("MiniMax-H3-I2V-Turbo-"):
         return "h3_i2v"
     if stem.startswith("MiniMax-H3-I2V-"):
@@ -89,6 +95,7 @@ def expand_subgraphs(wf):
     nodes = {str(n["id"]): copy.deepcopy(n) for n in wf["nodes"]}
     links = [list(l) for l in wf.get("links", [])]
     forced = {}
+    shared = []
     counter = itertools.count(10_000_000)
 
     def next_link():
@@ -194,17 +201,22 @@ def expand_subgraphs(wf):
                 tin = nodes[tid].get("inputs", [])
                 if tslot < len(tin):
                     forced[(tid, tin[tslot]["name"])] = v
+        for k, targets in in_links.items():
+            if len(targets) < 2 or k >= len(sg.get("inputs", [])) or sg["inputs"][k].get("name") in linked:
+                continue
+            shared.append([(tid, nodes[tid]["inputs"][tslot]["name"]) for tid, tslot in targets
+                           if tslot < len(nodes[tid].get("inputs", []))])
         for l in links[:]:
             if str(l[1]) == oid:
                 src = out_links.get(l[2])
                 links.remove(l)
                 if src:
                     links.append([next_link(), src[0], src[1], l[3], l[4], l[5]])
-    return nodes, links, forced
+    return nodes, links, forced, shared
 
 
 def ui_to_api(wf, object_info):
-    nodes, linklist, forced = expand_subgraphs(wf)
+    nodes, linklist, forced, shared = expand_subgraphs(wf)
     links = {l[0]: (str(l[1]), l[2], l[5] if len(l) > 5 else "*") for l in linklist}
     by_dst = {}
     for l in linklist:
@@ -304,6 +316,15 @@ def ui_to_api(wf, object_info):
             if isinstance(v, (list, tuple)) and len(v) == 2 and isinstance(v[0], str) and v[0] not in nodes:
                 del inputs[k]
         prompt[nid] = {"class_type": t, "inputs": inputs}
+
+    for group in shared:
+        held = [prompt[t]["inputs"][n] for t, n in group if t in prompt and n in prompt[t]["inputs"]]
+        values = [v for v in held if not (isinstance(v, list) and len(v) == 2 and isinstance(v[0], str))]
+        if not values:
+            continue
+        for t, n in group:
+            if t in prompt and n not in prompt[t]["inputs"]:
+                prompt[t]["inputs"][n] = values[0]
 
     # prune everything not reachable from an output node
     reachable = set()
@@ -420,6 +441,12 @@ def patch_workflow(graph, family, stem, args, upload):
         elif family == "h3_easy":
             _, node = _first(graph, "MiniMaxH3EasyContextSegments")
             node["inputs"]["prompt"] = text
+        elif family == "scail2":
+            for node in graph.values():
+                if node["class_type"] != "WanSCAILToVideo":
+                    continue
+                _, enc = _node_of_ref(graph, node["inputs"]["positive"], "CLIPTextEncode")
+                enc["inputs"]["text"] = text
         elif family == "wan_animate2":
             _, node = _first(graph, "WanAnimate2ToVideo")
             _, enc = _node_of_ref(graph, node["inputs"]["positive"], "CLIPTextEncode")
@@ -445,6 +472,10 @@ def patch_workflow(graph, family, stem, args, upload):
         elif family == "h3_easy":
             _, node = _first(graph, "MiniMaxH3EasySegmentRender")
             node["inputs"]["seed"] = seed
+        elif family == "scail2":
+            for node in graph.values():
+                if node["class_type"] == "SamplerCustom":
+                    node["inputs"]["noise_seed"] = seed
         elif family == "wan_animate2":
             _, node = _first(graph, "SamplerCustom")
             node["inputs"]["noise_seed"] = seed
@@ -487,6 +518,33 @@ def patch_workflow(graph, family, stem, args, upload):
             state = json.loads(node["inputs"].get("media_state") or "{}")
             state["images"] = [{"filename": name} for name in images]
             node["inputs"]["media_state"] = json.dumps(state, separators=(",", ":"))
+    elif family == "scail2":
+        if images:
+            if len(images) > 1:
+                raise SystemExit("ERROR: this preset takes one --image")
+            nid, node = _first(graph, "LoadImage")
+            if node is None:
+                raise SystemExit("ERROR: LoadImage node not found")
+            node["inputs"]["image"] = images[0]
+        if videos:
+            if len(videos) > 1:
+                raise SystemExit("ERROR: this preset takes one --video")
+            nid, node = _first(graph, "LoadVideo")
+            if node is None:
+                raise SystemExit("ERROR: LoadVideo node not found")
+            node["inputs"]["file"] = videos[0]
+        if args.sam3_video_object is not None or args.sam3_image_object is not None:
+            for node in graph.values():
+                if node["class_type"] != "SAM3_VideoTrack":
+                    continue
+                images_ref = node["inputs"].get("images")
+                src = graph.get(str(images_ref[0])) if isinstance(images_ref, list) and len(images_ref) == 2 else None
+                is_ref_track = bool(src and src["class_type"] == "LoadImage")
+                text = args.sam3_image_object if is_ref_track else args.sam3_video_object
+                if text is None:
+                    continue
+                _, enc = _node_of_ref(graph, node["inputs"]["conditioning"], "CLIPTextEncode")
+                enc["inputs"]["text"] = text
     elif family == "wan_animate2":
         if images:
             if len(images) > 1:
@@ -507,8 +565,20 @@ def patch_workflow(graph, family, stem, args, upload):
 
     if args.prefix:
         for nid, node in graph.items():
-            if node["class_type"] == "SaveVideo":
-                node["inputs"]["filename_prefix"] = args.prefix
+            if node["class_type"] != "SaveVideo":
+                continue
+            pref = args.prefix
+            if family == "scail2":
+                vref = node["inputs"].get("video")
+                src = graph.get(str(vref[0])) if isinstance(vref, list) and len(vref) == 2 else None
+                is_final = False
+                if src and src["class_type"] == "CreateVideo":
+                    iref = src["inputs"].get("images")
+                    img = graph.get(str(iref[0])) if isinstance(iref, list) and len(iref) == 2 else None
+                    is_final = bool(img and img["class_type"] == "BatchImagesNode")
+                if not is_final:
+                    pref = args.prefix + "_first"
+            node["inputs"]["filename_prefix"] = pref
 
 
 def set_output_size(graph, family, width, height):
@@ -517,7 +587,7 @@ def set_output_size(graph, family, width, height):
     if width is None or height is None:
         raise SystemExit("ERROR: --width and --height must be given together")
     w, h = int(width), int(height)
-    mult = 32 if family.startswith("h3_") else 16
+    mult = 32 if (family.startswith("h3_") or family == "scail2") else 16
     if w <= 0 or h <= 0 or w % mult or h % mult:
         raise SystemExit(f"ERROR: this model family needs positive --width/--height multiples of {mult}")
     if family == "wan_t2v":
@@ -548,6 +618,19 @@ def set_output_size(graph, family, width, height):
         _, node = _first(graph, "MiniMaxH3EasyContextSegments")
         node["inputs"]["resolution"] = "custom"
         node["inputs"]["width"], node["inputs"]["height"] = w, h
+    elif family == "scail2":
+        for node in graph.values():
+            if node["class_type"] != "ResizeImageMaskNode":
+                continue
+            for key, val in (("resize_type.width", w), ("resize_type.height", h)):
+                ref = node["inputs"].get(key)
+                src = graph.get(str(ref[0])) if isinstance(ref, list) and len(ref) == 2 else None
+                if not (src and src["class_type"] == "ComfyMathExpression"):
+                    continue
+                aref = src["inputs"].get("values.a")
+                prim = graph.get(str(aref[0])) if isinstance(aref, list) and len(aref) == 2 else None
+                if prim and prim["class_type"] == "PrimitiveInt":
+                    prim["inputs"]["value"] = val
 
 
 def pick_output(graph, history_outputs):
@@ -573,7 +656,7 @@ def pick_output(graph, history_outputs):
             return 1 if "_" not in ref[0] else 0  # direct outer CreateVideo beats subgraph stitched copy
         return 0
 
-    save_entries.sort(key=lambda e: (preferred(e), -int(e[0]) if str(e[0]).isdigit() else 0), reverse=True)
+    save_entries.sort(key=lambda e: (preferred(e), int(e[0]) if str(e[0]).isdigit() else 0), reverse=True)
     return save_entries[0], files
 
 
@@ -583,6 +666,8 @@ def main():
     ap.add_argument("--preset", help="preset stem or filename (e.g. MiniMax-H3-T2V-480p-864x480-16x9)")
     ap.add_argument("--prompt", help="override the main text prompt (Wan Animate 2: character/background prompt)")
     ap.add_argument("--pose-prompt", help="Wan Animate 2 only: override the pose/motion prompt")
+    ap.add_argument("--sam3-video-object", help="SCAIL-2 only: SAM3 open-vocabulary text for the tracked subject in the driving video")
+    ap.add_argument("--sam3-image-object", help="SCAIL-2 only: SAM3 open-vocabulary text for the subject in the reference image")
     ap.add_argument("--image", action="append", default=[], help="input image path (uploaded) or existing ComfyUI input name (repeat for Ref2V up to 2)")
     ap.add_argument("--video", action="append", default=[], help="Wan Animate 2 only: driving video path (uploaded) or existing ComfyUI input name")
     ap.add_argument("--seed", type=int, default=None, help="noise seed override (default: template seed)")
