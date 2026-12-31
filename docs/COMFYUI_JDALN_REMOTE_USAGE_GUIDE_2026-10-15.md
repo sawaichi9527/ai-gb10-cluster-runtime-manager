@@ -74,6 +74,11 @@ inside `history[<id>].status.messages` as `execution_error`, and success is
 | Cheap multi-reference edit (no text focus) | **FLUX.2 Klein 4B** | 10–20 s | §5c |
 | Extra variation / negative-prompt control on Z-Image | **Z-Image Base** (40 steps, CFG 4.5) | 60–141 s | §10.3 |
 
+**Video presets + headless CLI (2026-12-31):** 24 fixed video presets (Wan 2.2 T2V/I2V、MiniMax H3 T2V/I2V/I2V-Turbo/
+Ref2V/Easy、Wan Animate 2；480p 級 × 1:1／16:9／9:16) 與 `scripts/comfyui-video.py`（`--list`、`--preset`、`--prompt`、
+`--image`、`--video`、`--seed`、`--dry-run`，直接走 HTTP gateway 與 `/view` 下載）見 **§23**；任何能跑 Python 的
+agent/opencode session 都可 headless 調用，不需 UI 或 SSH。LTX-2.5 另見 §21。
+
 **Building a slide deck?** Go straight to **§10** — it splits this into two independent
 workflows (Qwen-Image 2.1 for graphic/text slides, Z-Image Turbo for pure imagery), plus the
 1080p 16:9 crop contract, batching rules and a QA checklist. **§12 has the fill-in-the-blank
@@ -1357,3 +1362,70 @@ is actually empty. Then place the deck's own text in the deck tool on top of the
 | wananimate-preprocess example | 舊 Wan 2.2 Animate 14B 範例 | FAIL（缺 Wan2.2 Animate 14B 模型／Windows 路徑；detection 模型已齊，不影響 Wan Animate 2） | — |
 
 所有測試一次只跑一個 lane（jdaln run_lanes free_models；最低可用記憶體 65.6–92.7 GiB）。
+
+## 23. 影片自訂 preset 工作流（2026-12-31，左側 Workflows 面板）
+
+固定命名的影片 preset 共 **24 個**，已安裝在 Node1 `ComfyData/user/default/workflows/`（左側 **Workflows** 面板直接開啟；repo 權威副本 `docs/comfyui-workflows/`）。它們由 jdaln/core 影片模板複製、只固定比例與解析度；jdaln 原生 Ours/core 模板（含 Wan 2.2 風格 LoRA、H3 VDN/pi-H3 等其他變體）仍在 **Template Browser**。
+
+共同設定：480p 級（約 0.4 MP）× 三比例；影片長度維持模板預設（Wan 2.2／MiniMax H3 5 s；H3 Easy 10 s＝5+5 s 兩段；Wan Animate 2 81 frames）。MiniMax H3 系列 24 fps＋立體音訊；Wan 2.2 與 Wan Animate 2 無音訊。
+
+| 用途 | 16:9（832×480 或 H3 864×480） | 9:16（480×832 或 H3 480×864） | 1:1（640×640） |
+|---|---|---|---|
+| Wan 2.2 T2V（文生影片） | `Wan2.2-T2V-480p-832x480-16x9.json` | `Wan2.2-T2V-480p-480x832-9x16.json` | `Wan2.2-T2V-480p-640x640-1x1.json` |
+| Wan 2.2 I2V（圖生影片；先換 LoadImage） | `Wan2.2-I2V-480p-832x480-16x9.json` | `Wan2.2-I2V-480p-480x832-9x16.json` | `Wan2.2-I2V-480p-640x640-1x1.json` |
+| MiniMax H3 T2V（文生影片＋音訊） | `MiniMax-H3-T2V-480p-864x480-16x9.json` | `MiniMax-H3-T2V-480p-480x864-9x16.json` | `MiniMax-H3-T2V-480p-640x640-1x1.json` |
+| MiniMax H3 I2V（圖生影片＋音訊） | `MiniMax-H3-I2V-480p-864x480-16x9.json` | `MiniMax-H3-I2V-480p-480x864-9x16.json` | `MiniMax-H3-I2V-480p-640x640-1x1.json` |
+| MiniMax H3 I2V Turbo（8-step 快速） | `MiniMax-H3-I2V-Turbo-480p-864x480-16x9.json` | `MiniMax-H3-I2V-Turbo-480p-480x864-9x16.json` | `MiniMax-H3-I2V-Turbo-480p-640x640-1x1.json` |
+| MiniMax H3 Ref2V（圖／影片／音訊參考） | `MiniMax-H3-Ref2V-480p-864x480-16x9.json` | `MiniMax-H3-Ref2V-480p-480x864-9x16.json` | `MiniMax-H3-Ref2V-480p-640x640-1x1.json` |
+| MiniMax H3 Easy（10 s 兩段長影片） | `MiniMax-H3-Easy-480p-864x480-16x9.json` | `MiniMax-H3-Easy-480p-480x864-9x16.json` | `MiniMax-H3-Easy-480p-640x640-1x1.json` |
+| Wan Animate 2（參考圖＋驅動影片） | `Wan-Animate-2-480p-832x480-16x9.json` | `Wan-Animate-2-480p-480x832-9x16.json` | `Wan-Animate-2-480p-640x640-1x1.json` |
+
+使用提示：
+- **比例 preset 不是限制**：可自行在 UI 複製後修改 `ResolutionSelector`（H3）或 width/height（Wan）存成新工作流；Wan Animate 2 的輸出尺寸由外層 subgraph 的 width/height 決定（同時縮放參考圖與驅動影片）。
+- **MiniMax H3 Easy**：在 `MiniMaxH3EasyContextSegments` 的 prompt 欄以獨立一行的 `---` 分隔各段提示詞；`seconds=10`、`segment_seconds=5,5` 預設為兩段各 5 秒。改比例時 `aspect_ratio` 用 `16:9`／`9:16`／`1:1`（沒有 `(Widescreen)` 後綴）。
+- **Wan Animate 2**：先在 `Load Image (Reference Image)` 與 `Load Video (Pose Video)` 換成自己的圖／驅動影片；若要加長，依模板註解啟用 bypassed 的第二個 Motion Transfer subgraph 並串接 `continue_motion` 與 `video_frame_offset`。
+- 模型載入量大，測試時仍遵守「一次一個影片工作流」原則（見 §22 與部署文件 §30）。
+
+### Headless 調用（opencode／agent／Shell）
+
+`scripts/comfyui-video.py`（stdlib only）讓任何能執行 Python 的工具（opencode、dsh、hermes-agent、一般 shell）直接透過
+LAN gateway HTTP 呼叫這 24 個影片 preset，不需要 UI 或 SSH；流程是讀 `docs/comfyui-workflows/<preset>.json` 展開子圖為
+API prompt → 套用覆寫參數 → `POST /prompt` → poll `/history/<id>` → `GET /view` 下載 mp4。
+
+```bash
+# 列出 24 個 preset
+python scripts/comfyui-video.py --list
+
+# 文生影片：MiniMax H3 T2V 16:9（覆寫 prompt/seed、輸出 prefix、下載）
+python scripts/comfyui-video.py --preset MiniMax-H3-T2V-480p-864x480-16x9 \
+    --prompt "a rain-soaked neon city with distant thunder" --seed 42 --prefix video/demo -o h3.mp4
+
+# 圖生影片：Wan 2.2 I2V 9:16（--image 本機路徑會自動上傳；也接受 server input 既有檔名）
+python scripts/comfyui-video.py --preset Wan2.2-I2V-480p-480x832-9x16 \
+    --image ./input.png --prompt "the camera slowly pushes in" -o wan.mp4
+
+# MiniMax H3 Ref2V：--image 可重複 1~2 張（對應模板的 ref_image_0/1）
+python scripts/comfyui-video.py --preset MiniMax-H3-Ref2V-480p-864x480-16x9 \
+    --image ref1.png --image ref2.png --prompt "Use <Picture 1> as the character and <Picture 2> as the style" -o ref.mp4
+
+# MiniMax H3 Easy：prompt 以獨立一行的 --- 分段（10 s = 5+5 s）
+python scripts/comfyui-video.py --preset MiniMax-H3-Easy-480p-864x480-16x9 \
+    --prompt "Segment 1: the subject walks along the pier.
+---
+Segment 2: the camera rises over the harbour." -o easy.mp4
+
+# Wan Animate 2：參考圖＋驅動影片；--prompt 是角色/背景描述，--pose-prompt 是動作描述
+python scripts/comfyui-video.py --preset Wan-Animate-2-480p-832x480-16x9 \
+    --image ref.png --video drive.mp4 \
+    --prompt "Character appearance description: ... Background description: ..." \
+    --pose-prompt "a person dancing" -o animate.mp4
+```
+
+- 選項：`--url` 或環境變數 `COMFYUI_URL` 改 endpoint（預設 `http://192.168.23.216:8188`）；`--seed`（預設保留模板 seed）；
+  `--prefix` 改 SaveVideo prefix；`--width/--height` 覆寫輸出尺寸（Wan 需 16 倍數，H3 需 32 倍數；例：`--width 848 --height 480`）；`--timeout`；`--dry-run [--print-graph]` 只轉換並印出 API payload 摘要，不送出。
+- 轉換器已對全部 24 個 preset 與 jdaln `wf_smoke.ui_to_api` 逐一比對，展開後的 API prompt 完全相同（0 mismatch）。
+- **Headless 實測（2026-12-31，腳本從 opencode 所在的本機 Windows 直接打 `http://192.168.23.216:8188`，未經 UI／SSH）**：
+  由 opencode 所在的本機 Windows 直接執行 `python scripts/comfyui-video.py --preset MiniMax-H3-I2V-Turbo-480p-640x640-1x1 --image <local png> --prompt "..." --seed 20261231 --prefix video/headless-cli-check -o headless_check.mp4`（未經 UI／SSH，直接打 `http://192.168.23.216:8188`）：成功上傳 PNG、排隊 `/prompt`、132.95 s 完成、下載 592,751 B MP4（`headless-cli-check_00001_.mp4`）；`--list`、`--dry-run`（含 24 個 preset 轉換比對）亦通過。
+- 使用限制：Wan Animate 2 會同時輸出主影片與右側並排比較（SaveVideo 246／292；CLI 預設下載主影片）；Wan 2.2 與
+  Wan Animate 2 無音訊，MiniMax H3 系列為 24 fps＋立體音訊。H3 Ref2V 的參考影片／音訊與 H3 Easy 的影片／音訊 media
+  輸入目前模板未接，需在 UI 或直接改 API prompt；CLI 的 `--image` 只涵蓋圖片。

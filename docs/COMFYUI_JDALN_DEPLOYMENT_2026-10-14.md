@@ -1116,3 +1116,32 @@ compose parses rc=0. Node0 still has no ComfyUI container (it remains a passive 
 - **2026-12-31 決定**：ACE Music V1 Flash 延後部署，等 jdaln 升級到 **ComfyUI ≥0.50**（Flash 節點自 0.49.0 起；Flash+YuE2 Text to Music／Music Cover 模板需 0.50.0+）後再說。
 - 現況：jdaln v1.3.0 綁 ComfyUI 0.46.2，沒有 Flash profile／模板；現有純音樂替代為 `ace-step-1.5-core`（14 GB、40 s、Apache-2.0）與 `yue2`／`yue2-cover`（13 GB、45–50 s、CC BY-NC）。
 - 未來升級後規劃：ACE Music V1 Flash 單檔 `ace_music_v1_flash_int8_convrot.safetensors` 6.92 GB（Comfy-Org，非 gated）＋YuE2 既有資產（`yue2_3b_*`、`sheetsage2_bf16`）；定位完整歌曲（10 分鐘／30 語言／48 kHz stereo）／器樂（歌詞留空）／翻唱（Flash+YuE2＋SheetSage2 ABC 樂譜）。授權：ACE Music v1 Flash Community License（商用營收門檻／需標示）；YuE2 為 CC BY-NC 4.0（商用前確認）。
+
+## 32. 2026-12-31 影片自訂 preset 工作流（Wan 2.2／MiniMax H3／Wan Animate 2，24 個）
+
+- **依 2026-12-31 使用者決定**：影片模型也比照生圖模型建立固定命名的自訂工作流，放在 Node1 `ComfyData/user/default/workflows/`（左側 **Workflows** 面板直接開啟）與 repo `docs/comfyui-workflows/`；jdaln 原始 Ours/core 模板仍留在 **Template Browser**，不受影響。安裝後 user workflows **85 → 109 個 JSON**（含 Ideogram caption 範本）。
+- **共同設定**：全部由 jdaln/core 原始模板複製，只改解析度／比例（與 `SaveVideo` 輸出 prefix），其餘模型檔、steps、LoRA、取樣器、seed、prompt 皆與模板相同。每個模型提供 **480p 級（約 0.4 MP）× 1:1（640×640）／16:9／9:16** 三比例；長度維持模板預設：Wan 2.2 與 MiniMax H3 為 **5 s**（MiniMax H3 24 fps＋立體音訊；Wan 2.2 16 fps 無音訊），MiniMax H3 Easy 為 **10 s（5+5 s 兩段）**，Wan Animate 2 為 **81 frames**（依 driving video fps，範例 30 fps ≈2.7 s、無音訊）。
+- **各模型 preset 與修改點**：
+
+| 模型／模式 | 比例與輸出尺寸 | 檔名（repo `docs/comfyui-workflows/`＋Node1 已安裝） |
+|---|---|---|
+| Wan 2.2 T2V | 16:9 **832×480**、9:16 **480×832**、1:1 **640×640** | `Wan2.2-T2V-480p-{832x480-16x9,480x832-9x16,640x640-1x1}.json` |
+| Wan 2.2 I2V | 同上 | `Wan2.2-I2V-480p-{832x480-16x9,480x832-9x16,640x640-1x1}.json` |
+| MiniMax H3 T2V | 16:9 **864×480**、9:16 **480×864**、1:1 **640×640** | `MiniMax-H3-T2V-480p-{864x480-16x9,480x864-9x16,640x640-1x1}.json` |
+| MiniMax H3 I2V | 同上 | `MiniMax-H3-I2V-480p-{864x480-16x9,480x864-9x16,640x640-1x1}.json` |
+| MiniMax H3 I2V Turbo（8-step） | 同上 | `MiniMax-H3-I2V-Turbo-480p-{864x480-16x9,480x864-9x16,640x640-1x1}.json` |
+| MiniMax H3 Ref2V | 同上 | `MiniMax-H3-Ref2V-480p-{864x480-16x9,480x864-9x16,640x640-1x1}.json` |
+| MiniMax H3 Easy（10 s 兩段） | 同上 | `MiniMax-H3-Easy-480p-{864x480-16x9,480x864-9x16,640x640-1x1}.json` |
+| Wan Animate 2 distilled | 16:9 **832×480**、9:16 **480×832**、1:1 **640×640** | `Wan-Animate-2-480p-{832x480-16x9,480x832-9x16,640x640-1x1}.json` |
+
+  - **Wan 2.2 T2V**：subgraph outer node 無數值，改內層 `EmptyHunyuanLatentVideo` 的 width/height（640×640 → preset 尺寸）；duration 仍 5 s（`floor(a*b)+1` → 81 frames）。
+  - **Wan 2.2 I2V**：外層 subgraph node widget（`[prompt,width,height,duration,seed,...]`）與內層 `WanImageToVideo` width/height 同步改；維持模板預設輸入圖 `video_wan2_2_14B_i2v_input_image.jpg`。
+  - **MiniMax H3 T2V／I2V／I2V Turbo**：外層 `ResolutionSelector` 設為對應 aspect_ratio、megapixels **0.4**、multiple **32**（輸出 864×480／480×864／640×640）；外層 subgraph node 與內層 `MiniMaxH3ImageToVideo` 的 width/height 預設值同步更新。I2V/Turbo 保留模板 `ImageScaleToTotalPixels` 1.0 MP 輸入縮放與預設輸入圖 `transparent_rgb_gaming_mouse.png`。
+  - **MiniMax H3 Ref2V**：`ResolutionSelector` 透過 links 控制 `MiniMaxH3ReferenceToVideo` 的 width/height；duration 5 s → length 124，其餘（最多 9 圖／3 影片／3 音訊參考、取樣器）與模板相同。
+  - **MiniMax H3 Easy**：`MiniMaxH3EasyContextSegments` 設 `resolution=480P`、`aspect_ratio` 改三比例（Easy 的選項是無後綴 `1:1`／`16:9`／`9:16`，與 ResolutionSelector 的 `(Square)`／`(Widescreen)` 標籤不同），並同步 width/height 欄位；維持 10 s、`segment_seconds="5,5"` 兩段。
+  - **Wan Animate 2**：原模板外層 width/height 預設為 **482×854**（9:16 級非標準尺寸，不是文件常寫的 832×480），本次三比例明確設為 832×480／480×832／640×640；同步更新 active 節點 261、bypassed 重複節點 603，以及兩個同名 `Motion Transfer (Wan Animate 2 Distilled)` subgraph 內的 `WanAnimate2ToVideo`／`ResizeImageMaskNode` 預設值；維持 81 frames 與模板輸入 `ref_doll_realistic.png`／`drive_doll_street_dance.mp4`。
+  - 每個 preset 的 `SaveVideo` filename prefix 改為可辨識名稱（例如 `video/minimax-h3-t2v-480p-9x16`、`video/wan2.2-t2v-480p-16x9`），方便區分輸出。
+  - **Headless CLI**：新增 `scripts/comfyui-video.py`（stdlib；UI 子圖展開→API prompt 轉換、輸入上傳、送出 `/prompt`、等待 `/history`、下載 `/view`），支援 `--list`、`--preset`、`--prompt`、`--pose-prompt`、`--seed`、`--image`、`--video`、`--prefix`、`--width/--height`（Wan 16 倍數、H3 32 倍數）、`--dry-run [--print-graph]`、`--timeout`、`--url`／`COMFYUI_URL`。轉換輸出與 jdaln `wf_smoke.ui_to_api` 對全部 24 個 preset 完全相同；已從 opencode 所在的本機 Windows 直接打 LAN gateway 做 headless 全流程實測（見 remote guide §23；由 opencode 所在的本機 Windows 直接執行 `python scripts/comfyui-video.py --preset MiniMax-H3-I2V-Turbo-480p-640x640-1x1 --image <local png> --prompt "..." --seed 20261231 --prefix video/headless-cli-check -o headless_check.mp4`（未經 UI／SSH，直接打 `http://192.168.23.216:8188`）：成功上傳 PNG、排隊 `/prompt`、132.95 s 完成、下載 592,751 B MP4（`headless-cli-check_00001_.mp4`）；`--list`、`--dry-run`（含 24 個 preset 轉換比對）亦通過。）。
+- **驗證（2026-12-31）**：
+  - 全部 24 個 preset 以 jdaln `wf_smoke.ui_to_api` 做 UI→API 展開乾跑，無錯誤／警告，展開後的 width/height、ResolutionSelector、subgraph 參數均為預期值。
+  - 實跑抽驗（`wf_smoke.py`，一次一個，Node1 ComfyUI；涵蓋每個模板家族與非預設比例）：7/7 PASS（`wf_smoke.py`，一次一個，Node1 ComfyUI，皆非預設比例）：`Wan2.2-T2V-480p-480x832-9x16` 537 s、`Wan2.2-I2V-480p-480x832-9x16` 549 s、`MiniMax-H3-T2V-480p-480x864-9x16` 271 s、`MiniMax-H3-I2V-Turbo-480p-480x864-9x16` 135 s、`MiniMax-H3-Ref2V-480p-480x864-9x16` 301 s、`MiniMax-H3-Easy-480p-480x864-9x16` 271 s、`Wan-Animate-2-480p-832x480-16x9` 386 s（全部 rc=0，輸出 prefix 與尺寸正確）。

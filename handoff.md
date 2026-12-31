@@ -5107,3 +5107,9 @@ repo：node0 與本機 checkout 均為 `cd8a28f`、working tree clean。
 
 ### 2026-12-31 — 決定 ACE Music V1 Flash 延後
 - 使用者決定：ACE Music V1 Flash 等 jdaln 升級 ComfyUI ≥0.50 後再部署（Flash 節點 0.49.0+；Flash+YuE2/cover 模板 0.50.0+）。目前 jdaln v1.3.0（0.46.2）無 Flash profile／模板。已記錄於部署文件 §31；現有替代 `ace-step-1.5-core`／`yue2` 等尚未下載。
+
+
+### 2026-12-31 — 影片自訂 preset 工作流（Wan 2.2／MiniMax H3／Wan Animate 2，24 個）
+- 依使用者要求，比照生圖模型把影片工作流做成固定命名 preset：由 jdaln/core 原始模板複製，只改解析度／比例與 SaveVideo prefix，建立 24 個 JSON（480p 級 ~0.4 MP × 1:1／16:9／9:16）：Wan 2.2 T2V/I2V（832×480、480×832、640×640）、MiniMax H3 T2V/I2V/I2V-Turbo/Ref2V/Easy（864×480、480×864、640×640）、Wan Animate 2（832×480、480×832、640×640）；已安裝 Node1 `ComfyData/user/default/workflows/`（85 → 109 JSON）與 repo `docs/comfyui-workflows/`，會直接出現在左側 Workflows 面板；jdaln 原生 Ours/core 模板維持在 Templates。
+- 全部 24 個以 wf_smoke.ui_to_api 乾跑展開為預期參數；實跑抽驗（一次一 lane）：7/7 PASS（Wan2.2 T2V/I2V 9:16 537/549 s、H3 T2V 9:16 271 s、H3 I2V-Turbo 9:16 135 s、H3 Ref2V 9:16 301 s、H3 Easy 9:16 271 s、Wan Animate 2 16:9 386 s）；另外 24 個 preset 與 jdaln `wf_smoke.ui_to_api` 轉換結果逐一比對 0 mismatch。新增 `scripts/comfyui-video.py` headless CLI（`--list/--preset/--prompt/--pose-prompt/--seed/--image/--video/--prefix/--width/--height/--dry-run`）；由本機 Windows/opencode 直接經 `http://192.168.23.216:8188` 實測 `MiniMax-H3-I2V-Turbo-480p-640x640-1x1`：上傳 PNG、seed/prefix 覆寫、132.95 s 下載 592,751 B mp4（`headless-cli-check_00001_.mp4`）成功。。
+- 文件更新部署文件 §32、remote guide §23、AGENTS.md；commit 待 smoke 完成後執行。

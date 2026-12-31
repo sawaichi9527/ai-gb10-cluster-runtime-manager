@@ -616,11 +616,10 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   Shared via relative symlinks or existing files: `qwen3vl_8b_fp8_scaled -> qwen3vl_8b_w4a8` (Ideogram),
   `qwen3vl_4b_fp8_scaled -> qwen3vl_4b_int8_convrot` (Krea 2), `qwen3vl_32b_minimax_h3_int8_convrot ->
   qwen3vl_32b_minimax_h3_nvfp4_awq` and `minimax_h3_image_pruned_int8_convrot -> ..._w4a8` (MiniMax H3 Image),
-  `qwen3.5_9b_w4a8_gptq` shared MOSS/MiniMax H3 Image; `flux2-vae` shared FLUX 2/3/Ideogram. 82 workflow JSONs live in
-  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 29 active
-  `COMFY_ASSET_PROFILES` (backups `.env.bak-20261230-*`), including the approved video profile set: `ltx-2.5-latent-upscale`,
-  MiniMax H3 `t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`, and Wan Animate 2 `wan-animate-2-distilled`/`wananimate-preprocess`
-  (Wan Animate 2 assets not downloaded yet; LTX-2.5 full distilled not deployed yet). Details: deployment doc §13–§29, remote guide §13–§20.
+  `qwen3.5_9b_w4a8_gptq` shared MOSS/MiniMax H3 Image; `flux2-vae` shared FLUX 2/3/Ideogram. 109 workflow JSONs live in
+  Node1 `ComfyData/user/default/workflows/` and repo `docs/comfyui-workflows/`; Node1 `.env` now has 32 active
+  `COMFY_ASSET_PROFILES` (backup `.env.bak-20261231-video-active`; see the video bullet below).
+  Details: deployment doc §13–§32, remote guide §13–§23.
 - **ComfyUI video models deployed on Node1 (2026-12-31).** Active profiles 32 (backup `.env.bak-20261231-video-active`):
   `ltx-2.5-distilled-nvfp4` + `ltx-2.5-latent-upscale`, MiniMax H3 `t2v`/`i2v`/`i2v-turbo`/`ref2v`/`easy`,
   `wan2.2-t2v-bundled`/`wan2.2-i2v-bundled`, `wan-animate-2-distilled` + `wananimate-preprocess`. Weights downloaded
@@ -631,8 +630,15 @@ Rules for any agent/maintainer working in this repo (DGX Spark GB10 runtime mana
   one lane at a time, 65–93 GiB available): LTX T2V 105 s / I2V 95 s / FLF2V 105 s / latent upscale 145 s; Wan 2.2
   T2V 558 s / I2V 567 s; MiniMax H3 T2V 280 s / I2V 276 s / Ref2V 305 s / I2V-turbo 135 s / Easy 245 s; Wan Animate 2
   distilled 396 s. `wananimate-preprocess` node-example lane fails on the stock JSON (stale Windows paths + missing
-  Wan 2.2 Animate 14B model); detection models are installed and Wan Animate 2 itself passes. Details deployment doc
-  §30 and remote guide §21–§22.
+  Wan 2.2 Animate 14B model); detection models are installed and Wan Animate 2 itself passes. **24 custom video preset
+  workflows** (480p ~0.4 MP × 1:1/16:9/9:16, copied from the same jdaln/core templates and installed in Node1 user
+  workflows/repo, lifting user workflows 85 → 109) appear in the left Workflows panel: `Wan2.2-{T2V,I2V}-480p-*`,
+  `MiniMax-H3-{T2V,I2V,I2V-Turbo,Ref2V,Easy}-480p-*` (864×480/480×864/640×640) and `Wan-Animate-2-480p-*`
+  (832×480/480×832/640×640); jdaln's original Ours/core templates stay in Templates. All 24 passed UI→API dry-run
+  expansion; 7/7 representative smoke PASS (Wan2.2 T2V/I2V 9:16 537/549 s; H3 T2V 271 s; H3 I2V-Turbo 9:16 135 s; H3 Ref2V 9:16 301 s; H3 Easy 9:16 271 s; Wan Animate 2 16:9 386 s). Headless: `scripts/comfyui-video.py` (stdlib) converts these UI presets to API prompts
+  (bit-identical to jdaln `wf_smoke.ui_to_api` on all 24) and supports `--list`/`--preset`/`--prompt`/`--seed`/
+  `--image`/`--video`/`--dry-run`, POST `/prompt` and `/view` download straight to the LAN gateway from
+  opencode/agents; headless verification verified from local Windows/opencode via gateway: H3 I2V-Turbo 640x640 headless run in 132.95 s (upload image, seed/prefix override, 592,751 B mp4 downloaded). Details deployment doc §30/§32 and remote guide §21–§23.
   **Node0 mirror is stale for these models/workflows** (no rsync since 2026-10-15); flagged community Qwen NVFP4 files
   were still awaiting cleanup review.
 - **Node1 deployment/test rule (2026-12-30): avoid LLM outage.** When Node1 GPU is needed for
